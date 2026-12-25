@@ -68,9 +68,11 @@ class ExpenseController {
         this.expenses = expenses;
     }
 
+    /** What money can be spent on. */
     @GetMapping("/categories")
     List<CategoryOption> categories() {
         return Arrays.stream(Category.values())
+            .filter(Category::isSpending)
             .map(category -> new CategoryOption(category, category.getLabel()))
             .toList();
     }

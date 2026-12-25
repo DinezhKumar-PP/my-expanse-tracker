@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { INCOME } from '../api.js'
+import { INCOME, SAVINGS } from '../api.js'
 import { lookOf } from '../categories.js'
-import { figure, MONTHS, shortDate } from '../format.js'
+import { figure, money, MONTHS, shortDate } from '../format.js'
 import { ledgerFor, NO_FILTERS } from '../ledger.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -23,6 +23,7 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
   const words = WORDS[ledger.kind]
   const wholeYear = ledger.kind === 'year'
   const shown = ledger.pages.reduce((count, page) => count + page.lines.length, 0)
+  const invested = summary.openingInvested + summary.invested
 
   // In the whole year's ledger each month folds away. The latest one starts open.
   const isOpen = (page) => !wholeYear || (openMonths[page.key] ?? page === ledger.pages.at(-1))
@@ -43,6 +44,9 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
             </button>
           )}
         </div>
+        {wholeYear && invested > 0 && (
+          <p className="note cash-note">This is your cash. Another {money(invested)} is in savings and investments.</p>
+        )}
 
         {entries.length > 0 && (
           <div className="filters">
@@ -60,7 +64,7 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
               onChange={(event) => onFilter({ ...filters, category: event.target.value || null })}
             >
               <option value="">All categories</option>
-              {[INCOME, ...categories.map(({ code }) => code)].map((code) => (
+              {[INCOME, ...categories.map(({ code }) => code), SAVINGS].map((code) => (
                 <option key={code} value={code} style={{ '--icon': `url(${lookOf(code).icon})` }}>{labels[code]}</option>
               ))}
             </select>

@@ -27,8 +27,10 @@ const LOOKS = {
   EDUCATION: { icon: education, color: '#906cdf' },
   TRAVEL: { icon: travel, color: '#1fabd1' },
   ENTERTAINMENT: { icon: entertainment, color: '#af5ae5' },
-  SAVINGS: { icon: savings, color: '#05804a' },
   OTHER: { icon: other, color: '#cb9128' },
+
+  // These two are not on the wheel, because nothing of them is spent.
+  SAVINGS: { icon: savings, color: '#0f9d63' },
   INCOME: { icon: income, color: '#ffb84d' },
 }
 

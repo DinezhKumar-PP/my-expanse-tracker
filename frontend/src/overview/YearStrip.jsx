@@ -7,10 +7,11 @@ import Card from '../ui/Card.jsx'
 import { SPRING } from '../ui/motion.js'
 
 const COOL = '#b4e0ff'
+const GREEN = '#0f9d63'
 const WARM = '#ff9d4a'
 const NARROWEST_BAR = 1.9 // pixels a day needs to have its own bar. With less, a bar stands for a week.
 
-/** Every day of the year: what went out, and the days on which money came in. */
+/** Every day of the year: what was spent, what was invested, and the days on which money came in. */
 export default function YearStrip({ year, entries, month, onMonth }) {
   const chart = useRef(null)
   const canvas = useRef(null)
@@ -58,14 +59,14 @@ export default function YearStrip({ year, entries, month, onMonth }) {
     <Card className="strip" flat aria-labelledby="strip-heading">
       <div className="card-heading">
         <h2 id="strip-heading">Every {size === 7 ? 'week' : 'day'} of {year}</h2>
-        <p className="legend"><span className="went-out">Went out</span><span className="came-in">Came in</span></p>
+        <p className="legend"><span>Spent</span><span className="put-in">Invested</span><span className="came-in">Came in</span></p>
       </div>
 
       <div
         ref={chart}
         className="strip-chart"
         role="img"
-        aria-label={`What went out and came in, ${size === 7 ? 'week by week' : 'day by day'}. The ledger lists the same amounts.`}
+        aria-label={`What was spent, was invested and came in, ${size === 7 ? 'week by week' : 'day by day'}. The ledger lists the same amounts.`}
         onPointerMove={point}
         onPointerDown={point}
         onPointerLeave={() => setHovered(null)}
@@ -119,10 +120,11 @@ const daysOfMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDa
 function groupsOf(days, size) {
   const groups = []
   for (let start = 0; start < days.length; start += size) {
-    const group = { cameIn: 0, wentOut: 0 }
+    const group = { cameIn: 0, spent: 0, invested: 0 }
     for (const day of days.slice(start, start + size)) {
       group.cameIn += day.cameIn
-      group.wentOut += day.wentOut
+      group.spent += day.spent
+      group.invested += day.invested
     }
     groups.push(group)
   }
@@ -135,9 +137,14 @@ function nameOf(year, index, size) {
   return `${shortDate(first)} to ${shortDate({ date: dateOfDay(year, Math.min(daysIn(year), (index + 1) * size)) })}`
 }
 
-function tipFor({ cameIn, wentOut }, isAhead) {
-  if (cameIn === 0 && wentOut === 0) return isAhead ? 'Still to come' : 'Nothing'
-  return [wentOut > 0 && `${money(wentOut)} out`, cameIn > 0 && `${money(cameIn)} in`].filter(Boolean).join(', ')
+function tipFor({ cameIn, spent, invested }, isAhead) {
+  const parts = [
+    spent > 0 && `${money(spent)} spent`,
+    invested > 0 && `${money(invested)} invested`,
+    invested < 0 && `${money(-invested)} out of savings`,
+    cameIn > 0 && `${money(cameIn)} came in`,
+  ].filter(Boolean)
+  return parts.join(', ') || (isAhead ? 'Still to come' : 'Nothing')
 }
 
 /** Heights follow the square root of the amount. A salary is a hundred times a bus ticket, and both should show. */
@@ -151,7 +158,7 @@ function drawBars(canvas, { bars, size, passed, hovered, growth }) {
   const context = canvas.getContext('2d')
   context.scale(scale, scale)
 
-  const most = Math.sqrt(Math.max(1, ...bars.map((bar) => Math.max(bar.cameIn, bar.wentOut))))
+  const most = Math.sqrt(Math.max(1, ...bars.map((bar) => Math.max(bar.cameIn, bar.spent, bar.invested))))
   const step = width / bars.length
   const thick = Math.min(9, Math.max(1, step * 0.62))
   const floor = height - 1.5
@@ -168,7 +175,9 @@ function drawBars(canvas, { bars, size, passed, hovered, growth }) {
     context.roundRect(x - thick / 2, floor - 2, thick, 2.5, 1)
     context.fill()
 
-    const pillars = [[bar.cameIn, WARM], [bar.wentOut, COOL]].filter(([amount]) => amount > 0).sort(([a], [b]) => b - a)
+    const pillars = [[bar.cameIn, WARM], [bar.spent, COOL], [bar.invested, GREEN]]
+      .filter(([amount]) => amount > 0)
+      .sort(([a], [b]) => b - a) // the lowest in front
     for (const [amount, tint] of pillars) {
       const tall = Math.max(3, (Math.sqrt(amount) / most) * (height - 4) * grown)
       const fill = context.createLinearGradient(0, floor - tall, 0, floor)

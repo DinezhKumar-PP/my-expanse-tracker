@@ -103,9 +103,9 @@ export default function MonthDial({ months, month, onMonth }) {
   )
 }
 
-function resultOf({ count, cameIn, wentOut, kept }) {
+function resultOf({ count, cameIn, spent, kept }) {
   if (count === 0) return { amount: null, words: 'Nothing yet' }
-  if (cameIn === 0) return { amount: wentOut, words: 'spent' }
+  if (cameIn === 0) return { amount: spent, words: 'spent' }
   return kept < 0 ? { amount: -kept, words: 'over' } : { amount: kept, words: 'kept' }
 }
 

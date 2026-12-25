@@ -50,6 +50,16 @@ test('a category or a search adds up only the entries it shows', () => {
   assert.deepEqual(balances(ledgerFor(ENTRIES, 500, { month: 1, category: 'INCOME', search: '' })), [100000])
 })
 
+test('money put into savings leaves the cash, and comes back when it is taken out', () => {
+  const move = (type, date, amount) => ({ type, category: 'SAVINGS', description: 'Index fund', date, amount })
+  const ledger = ledgerFor([...ENTRIES, move('investment', '2026-04-01', 150), move('withdrawal', '2026-04-02', 40.5)], 500, NO_FILTERS)
+  assert.deepEqual(balances(ledger).slice(-3), [20000, 5000, 9050])
+  assert.deepEqual([ledger.pages.at(-1).debit, ledger.pages.at(-1).credit], [15000, 4050])
+
+  const moves = ledgerFor(ledger.pages.flatMap((page) => page.lines.map((line) => line.entry)), 500, { ...NO_FILTERS, category: 'SAVINGS' })
+  assert.deepEqual(balances(moves), [-15000, -10950])
+})
+
 test('paise add up exactly', () => {
   const tenPaise = Array.from({ length: 1000 }, () => income('2026-01-01', 0.1))
   assert.equal(ledgerFor([...tenPaise, expense('2026-01-02', 0.7, 'OTHER', 'Toffee')], 0.2, NO_FILTERS).balance, 9950)

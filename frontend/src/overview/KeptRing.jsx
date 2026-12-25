@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { keptShare } from '../insights.js'
+import { investedPart, keptShare } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -7,15 +7,21 @@ import Painting from '../ui/Painting.jsx'
 import { useGlide } from '../ui/useGlide.js'
 import ring from './ring.glsl?raw'
 
-/** How much of the money that came in was kept, as liquid in a ring of glass. */
+/** How much of the money that came in was kept, as liquid in a ring of glass. The green part of it is invested. */
 export default function KeptRing({ flow, onAdd }) {
+  const { cameIn, spent, invested, kept } = flow
   const share = keptShare(flow)
   const fill = useGlide(Math.min(1, Math.max(0, share ?? 0)), { stiffness: 32, damping: 9 })
+  const green = useGlide(investedPart(flow), { stiffness: 32, damping: 12 })
   const stir = useRef(0)
 
   function values() {
     stir.current = Math.min(1, Math.max(stir.current * 0.975, Math.abs(fill.getVelocity()) * 1.6))
-    return { uFill: Math.max(0, fill.get()), uStir: stir.current < 0.004 ? 0 : stir.current }
+    return {
+      uFill: Math.max(0, fill.get()),
+      uGreen: Math.min(1, Math.max(0, green.get())),
+      uStir: stir.current < 0.004 ? 0 : stir.current,
+    }
   }
 
   return (
@@ -28,19 +34,26 @@ export default function KeptRing({ flow, onAdd }) {
       </Painting>
       <p className="kept-words">{wordsFor(share, flow)}</p>
       <dl className="stats">
-        <div><dt>Came in</dt><dd><Counter value={Math.round(flow.cameIn)} /></dd></div>
-        <div><dt>Went out</dt><dd><Counter value={Math.round(flow.wentOut)} /></dd></div>
+        <Stat name="Came in" amount={cameIn} />
+        <Stat name="Spent" amount={spent} />
+        {/* What was kept is made up of these two. */}
+        {invested !== 0 && <Stat name={invested > 0 ? 'Invested' : 'Out of savings'} amount={invested} dot="green" />}
+        {invested !== 0 && <Stat name={kept < invested ? 'Out of your cash' : 'Left in cash'} amount={kept - invested} dot="warm" />}
       </dl>
       <button type="button" className="button wide" onClick={onAdd}><Icon name="plus" />Add income</button>
     </Card>
   )
 }
 
+function Stat({ name, amount, dot }) {
+  return <div><dt data-dot={dot}>{name}</dt><dd><Counter value={Math.round(Math.abs(amount))} /></dd></div>
+}
+
 const percent = (share) => `${Math.round(share * 100)}%`
 
-function wordsFor(share, { cameIn, wentOut }) {
+function wordsFor(share, { cameIn, spent }) {
   const ofHundred = Math.round(share * 100)
-  if (share === null) return wentOut > 0 ? 'Add what came in to see how much of it you keep.' : 'Add what comes in, and watch the ring fill.'
+  if (share === null) return spent > 0 ? 'Add what came in to see how much of it you keep.' : 'Add what comes in, and watch the ring fill.'
   if (ofHundred > 0) return <>You kept <strong>₹{ofHundred}</strong> of every ₹100 that came in.</>
-  return wentOut > cameIn ? 'More went out than came in.' : 'Everything that came in went out again.'
+  return spent > cameIn ? 'You spent more than came in.' : 'Everything that came in was spent.'
 }

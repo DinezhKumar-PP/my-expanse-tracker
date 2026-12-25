@@ -10,9 +10,9 @@ function axisSteps(highest) {
 }
 
 /** A bar for each month. Clicking one opens that month in the ledger. */
-export default function MonthBars({ year, months, color, onMonth }) {
+export default function MonthBars({ year, months, color, nothing, onMonth }) {
   const highest = Math.max(...months)
-  if (highest === 0) return <p className="nothing">Nothing spent in {year}.</p>
+  if (highest === 0) return <p className="nothing">{nothing} in {year}.</p>
   const steps = axisSteps(highest)
   const top = steps.at(-1)
 
@@ -27,16 +27,16 @@ export default function MonthBars({ year, months, color, onMonth }) {
         <span key={step} className="gridline" style={{ bottom: `${(step / top) * 100}%` }} aria-hidden="true">{shortMoney(step)}</span>
       ))}
       <div className="month-columns">
-        {months.map((spent, index) => (
-          <button key={MONTHS[index]} type="button" aria-label={`${nameOf(index)}, ${money(spent)}. Open in the ledger`} onClick={() => onMonth(index + 1)}>
+        {months.map((amount, index) => (
+          <button key={MONTHS[index]} type="button" aria-label={`${nameOf(index)}, ${money(amount)}. Open in the ledger`} onClick={() => onMonth(index + 1)}>
             <motion.span
               className="month-bar"
               initial={{ height: '0%' }}
-              animate={{ height: `${(spent / top) * 100}%` }}
+              animate={{ height: `${(amount / top) * 100}%` }}
               transition={{ type: 'spring', stiffness: 130, damping: 14, delay: 0.3 + index * 0.035 }}
             >
-              {spent === highest && <span className="month-most">{shortMoney(spent)}</span>}
-              <span className="tooltip"><strong>{money(spent)}</strong>{nameOf(index)}</span>
+              {amount === highest && <span className="month-most">{shortMoney(amount)}</span>}
+              <span className="tooltip"><strong>{money(amount)}</strong>{nameOf(index)}</span>
             </motion.span>
             <span className="month-name">{MONTHS[index][0]}<span className="long">{MONTHS[index].slice(1, 3)}</span></span>
           </button>

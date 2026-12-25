@@ -10,7 +10,6 @@ import java.util.TreeMap;
 
 import com.example.expensetracker.Years;
 import com.example.expensetracker.expense.ExpenseRepository.CategoryTotal;
-import com.example.expensetracker.expense.ExpenseRepository.YearTotal;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.constraints.Max;
@@ -26,15 +25,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/years")
 class YearController {
 
+    record YearTotal(int year, BigDecimal total) {
+    }
+
     /**
-     * @param total what was spent; income only counts towards the balance
+     * Money put into savings or investments still belongs to the user. So it is not spent, but it does leave the balance.
+     *
+     * @param total what was spent
      * @param previousTotal what was spent the year before. For the current year it only counts up to
      * today's date last year, so an unfinished year is never compared with a full one.
-     * @param openingBalance what earlier years left over, below zero if more was spent than came in
-     * @param months twelve totals, January first
+     * @param invested what was put into savings and investments, less what was taken out again
+     * @param openingBalance the cash that earlier years left over, below zero if more went out than came in
+     * @param openingInvested what earlier years put into savings and investments, less what they took out
+     * @param months what was spent in each month, January first
+     * @param categories what the money was spent on, largest first
      */
-    record YearSummary(int year, BigDecimal total, long count, BigDecimal previousTotal,
-            BigDecimal openingBalance, List<BigDecimal> months, List<CategoryTotal> categories) {
+    record YearSummary(int year, BigDecimal total, long count, BigDecimal previousTotal, BigDecimal invested,
+            BigDecimal openingBalance, BigDecimal openingInvested,
+            List<BigDecimal> months, List<CategoryTotal> categories) {
     }
 
     private final ExpenseRepository expenses;
@@ -47,12 +55,13 @@ class YearController {
         this.clock = clock;
     }
 
-    /** Every year that has expenses or income, oldest first, with what was spent. */
+    /** Every year that has entries, oldest first, with what was spent. */
     @GetMapping
     List<YearTotal> years(@AuthenticationPrincipal LoggedInUser user) {
         Map<Integer, BigDecimal> spent = new TreeMap<>();
         income.years(user.getId()).forEach(year -> spent.put(year, BigDecimal.ZERO));
-        expenses.totalsByYear(user.getId()).forEach(year -> spent.put(year.year(), year.total()));
+        expenses.totalsByYear(user.getId()).forEach(part ->
+            spent.merge(part.period(), part.category().isSpending() ? part.total() : BigDecimal.ZERO, BigDecimal::add));
         return spent.entrySet().stream()
             .map(year -> new YearTotal(year.getKey(), year.getValue()))
             .toList();
@@ -66,23 +75,44 @@ class YearController {
 
         BigDecimal[] months = new BigDecimal[12];
         Arrays.fill(months, BigDecimal.ZERO);
-        expenses.totalsByMonth(user.getId(), from, to)
-            .forEach(month -> months[month.month() - 1] = month.total());
+        expenses.totalsByMonth(user.getId(), from, to).stream()
+            .filter(part -> part.category().isSpending())
+            .forEach(part -> months[part.period() - 1] = months[part.period() - 1].add(part.total()));
 
-        List<CategoryTotal> categories = expenses.totalsByCategory(user.getId(), from, to);
-        BigDecimal total = categories.stream().map(CategoryTotal::total).reduce(BigDecimal.ZERO, BigDecimal::add);
-        long count = categories.stream().mapToLong(CategoryTotal::count).sum();
+        List<CategoryTotal> totals = expenses.totalsByCategory(user.getId(), from, to);
+        List<CategoryTotal> spending = totals.stream().filter(part -> part.category().isSpending()).toList();
+        long count = spending.stream().mapToLong(CategoryTotal::count).sum();
 
         LocalDate today = LocalDate.now(clock);
         LocalDate compareUntil = year == today.getYear() ? today : to;
-        BigDecimal previousTotal = expenses.total(user.getId(), from.minusYears(1), compareUntil.minusYears(1));
+        BigDecimal previousTotal = spentIn(
+            expenses.totalsByCategory(user.getId(), from.minusYears(1), compareUntil.minusYears(1)));
 
-        return new YearSummary(year, total, count, previousTotal, balanceBefore(from, user), List.of(months), categories);
+        LocalDate first = LocalDate.of(Years.FIRST, 1, 1);
+        LocalDate dayBefore = from.minusDays(1);
+        List<CategoryTotal> earlier = expenses.totalsByCategory(user.getId(), first, dayBefore);
+        BigDecimal openingInvested = investedIn(earlier);
+        BigDecimal openingBalance = income.total(user.getId(), first, dayBefore)
+            .subtract(spentIn(earlier)).subtract(openingInvested);
+
+        return new YearSummary(year, spentIn(totals), count, previousTotal, investedIn(totals),
+            openingBalance, openingInvested, List.of(months), spending);
     }
 
-    private BigDecimal balanceBefore(LocalDate date, LoggedInUser user) {
-        LocalDate first = LocalDate.of(Years.FIRST, 1, 1);
-        LocalDate last = date.minusDays(1);
-        return income.total(user.getId(), first, last).subtract(expenses.total(user.getId(), first, last));
+    private static BigDecimal spentIn(List<CategoryTotal> totals) {
+        return totals.stream()
+            .filter(part -> part.category().isSpending())
+            .map(CategoryTotal::total)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal investedIn(List<CategoryTotal> totals) {
+        return totals.stream()
+            .map(part -> switch (part.category()) {
+                case SAVINGS -> part.total();
+                case SAVINGS_OUT -> part.total().negate();
+                default -> BigDecimal.ZERO;
+            })
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

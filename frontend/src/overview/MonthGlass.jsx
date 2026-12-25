@@ -8,13 +8,13 @@ import Painting from '../ui/Painting.jsx'
 import { useGlide } from '../ui/useGlide.js'
 import tumbler from './tumbler.glsl?raw'
 
-/** What went out in a month, poured into a glass that holds what came in. */
+/** What was spent in a month, poured into a glass that holds what came in. */
 export default function MonthGlass({ months, month, onAdd }) {
-  const { wentOut } = months[month - 1]
+  const { spent } = months[month - 1]
   const glass = glassOf(months, month)
   const fill = useGlide(Math.min(1.15, glass.share), { stiffness: 36, damping: 10 })
   const stir = useRef(0)
-  const over = useRef(0) // 1 once it has turned orange, because more went out than the glass holds
+  const over = useRef(0) // 1 once it has turned orange, because more was spent than the glass holds
 
   function values() {
     const speed = fill.getVelocity()
@@ -31,17 +31,17 @@ export default function MonthGlass({ months, month, onAdd }) {
 
   return (
     <Card className="tumbler" aria-labelledby="tumbler-heading">
-      <h2 id="tumbler-heading">Out in {MONTHS[month - 1]}</h2>
+      <h2 id="tumbler-heading">Spent in {MONTHS[month - 1]}</h2>
       <Painting className="art" shader={tumbler} values={values} />
-      <p className="value"><Counter value={wentOut} /></p>
-      <p className="note">{noteFor(glass, wentOut)}</p>
+      <p className="value"><Counter value={spent} /></p>
+      <p className="note">{noteFor(glass, spent)}</p>
       <button type="button" className="button wide warm" onClick={onAdd}><Icon name="plus" />Add expense</button>
     </Card>
   )
 }
 
-function noteFor({ holds, isIncome, share }, wentOut) {
-  if (isIncome) return share > 1 ? `${money(wentOut - holds)} more than came in` : `of ${money(holds)} that came in`
-  if (holds === 0) return 'Nothing went out yet'
+function noteFor({ holds, isIncome, share }, spent) {
+  if (isIncome) return share > 1 ? `${money(spent - holds)} more than came in` : `of ${money(holds)} that came in`
+  if (holds === 0) return 'Nothing spent yet'
   return `Usually ${money(Math.round(holds))} a month`
 }

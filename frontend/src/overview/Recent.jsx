@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { INCOME } from '../api.js'
 import { lookOf } from '../categories.js'
 import { money, shortDate } from '../format.js'
 import Card from '../ui/Card.jsx'
@@ -77,8 +76,8 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
                     <img src={lookOf(entry.category).icon} alt="" />
                     <span className="latest-name">{entry.description}</span>
                     <span className="latest-date">{shortDate(entry)}</span>
-                    <span className={entry.category === INCOME ? 'latest-amount came-in' : 'latest-amount'}>
-                      {entry.category === INCOME && '+'}{money(entry.amount)}
+                    <span className={entry.type === 'income' ? 'latest-amount came-in' : 'latest-amount'}>
+                      {(entry.type === 'income' || entry.type === 'withdrawal') && '+'}{money(entry.amount)}
                     </span>
                   </button>
                 </motion.li>

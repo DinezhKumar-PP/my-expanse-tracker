@@ -1,7 +1,8 @@
 // A ring of glass tube, seen from the front, with glowing liquid in it up to uFill (0 to 1, clockwise from the top).
 
 uniform vec2 uSize;
-uniform float uTime, uFill, uStir;   // uStir: how much the liquid sloshes, 0 to 1
+uniform float uTime, uFill;
+uniform float uGreen, uStir;   // how much of the liquid is green, from its beginning on, and how much it sloshes, 0 to 1
 
 const float TAU = 6.2831853;
 const float RADIUS = .755, GLASS = .165, LIQUID = .112;
@@ -48,14 +49,22 @@ void main() {
   float side = turn > .5 ? turn - 1. : turn;
   heat = mix(heat, smoothstep(.86, .93, end) * smoothstep(.06, -.06, side), smoothstep(.07, .05, abs(side)));
   vec3 hot = mix(vec3(1., .66, .22), vec3(1., .235, .035), heat);
+  // Its round ends have the colour of their own side, also where the two of them meet in a full ring.
+  float along = turn > .5 + .5 * end ? 0. : min(turn, end);
+  float allGreen = smoothstep(.97, 1., uGreen);
+  float border = end * uGreen + .04 * allGreen + .003 * sin(across * 38. + uTime * .9);
+  float green = smoothstep(border + .006, border - .006, along);
+  green = mix(green, max(allGreen, smoothstep(-.006, .006, side)), smoothstep(.93, .95, end) * smoothstep(.02, .01, abs(side)));
+  green *= step(.002, uGreen);
+  hot = mix(hot, mix(vec3(.13, .80, .47), vec3(.03, .58, .34), smoothstep(0., .4, along)), green);
   float stream = sin(turn * 5. * TAU - uTime * 1.1 + 2.6 * sin(across * 22. + uTime * .6)) * .5 + .5;
-  vec3 liquid = hot * (.42 + .62 * high) + vec3(1., .72, .32) * pow(high, 3.) * (.20 + .22 * stream);
+  vec3 liquid = hot * (.42 + .62 * high) + mix(vec3(1., .72, .32), vec3(.40, .95, .66), green) * pow(high, 3.) * (.20 + .22 * stream);
   liquid += vec3(1., .9, .7) * smoothstep(.55, .95, dot(vec3(outward * across / LIQUID, high), normalize(vec3(-.5, .62, .62)))) * .55;
   for (int i = 0; i < 14; i++) {      // bubbles drifting along
     float k = float(i), at = fract(hash(k) + uTime * (.006 + .012 * hash(k + 30.))) * end;
     float off = (hash(k + 60.) - .5) * LIQUID * 1.2;
     float r = length(p - (RADIUS + off) * vec2(sin(at * TAU), cos(at * TAU))) - (.009 + .014 * hash(k + 90.));
-    liquid += vec3(1., .85, .6) * (.55 * smoothstep(soft * 1.4, 0., abs(r)) + .16 * smoothstep(soft, -soft, r));
+    liquid += mix(vec3(1., .85, .6), vec3(.7, 1., .85), green) * (.55 * smoothstep(soft * 1.4, 0., abs(r)) + .16 * smoothstep(soft, -soft, r));
   }
   sum = sum * (1. - inLiquid) + vec4(liquid, 1.) * inLiquid;
 

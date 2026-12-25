@@ -569,6 +569,40 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void moneyPutIntoSavingsIsMovedAndNotSpent() {
+        Browser browser = loggedInBrowser();
+        browser.addIncome("Salary", "1000", "2025-01-01");
+        browser.addExpense("House rent", "HOUSING", "300", "2025-01-02");
+        browser.addExpense("Index fund SIP", "SAVINGS", "200.50", "2025-01-03");
+        browser.addExpense("Fixed deposit", "SAVINGS", "100", "2025-02-01");
+        browser.addExpense("Sold some of the fund", "SAVINGS_OUT", "40", "2025-02-02");
+        browser.addExpense("Index fund SIP", "SAVINGS", "50", "2026-01-03");
+
+        JsonNode summary = browser.get("/api/years/2025").body();
+        assertThat(summary.get("total").decimalValue()).isEqualByComparingTo("300");
+        assertThat(summary.get("count").asLong()).isEqualTo(1);
+        assertThat(summary.get("invested").decimalValue()).isEqualByComparingTo("260.50");
+        assertThat(summary.get("months").get(0).decimalValue()).isEqualByComparingTo("300");
+        assertThat(summary.get("months").get(1).decimalValue()).isEqualByComparingTo("0");
+        assertThat(summary.get("categories").valueStream().map(c -> c.get("category").asString()))
+            .containsExactly("HOUSING");
+
+        // It is no longer cash, so the next year opens with both.
+        JsonNode next = browser.get("/api/years/2026").body();
+        assertThat(next.get("openingBalance").decimalValue()).isEqualByComparingTo("439.50");
+        assertThat(next.get("openingInvested").decimalValue()).isEqualByComparingTo("260.50");
+        assertThat(next.get("previousTotal").decimalValue()).isEqualByComparingTo("300");
+
+        JsonNode years = browser.get("/api/years").body(); // years in which money was only moved are listed too
+        assertThat(years.valueStream().map(y -> y.get("year").asInt())).containsExactly(2025, 2026);
+        assertThat(years.get(0).get("total").decimalValue()).isEqualByComparingTo("300");
+        assertThat(years.get(1).get("total").decimalValue()).isEqualByComparingTo("0");
+
+        assertThat(browser.get("/api/categories").body().valueStream().map(c -> c.get("code").asString()))
+            .contains("HOUSING", "OTHER").doesNotContain("SAVINGS", "SAVINGS_OUT");
+    }
+
+    @Test
     void currentYearIsComparedWithTheSamePartOfLastYear() {
         Browser browser = loggedInBrowser();
         browser.addExpense("On this date last year", "OTHER", "100", "2025-03-10");

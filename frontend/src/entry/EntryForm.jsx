@@ -10,13 +10,25 @@ import { BOUNCY, SOFT } from '../ui/motion.js'
 import Pills from '../ui/Pills.jsx'
 import './entry.css'
 
-const TYPES = [{ value: 'expense', label: 'Went out' }, { value: 'income', label: 'Came in' }]
+const INCOME = { value: 'income', label: 'Came in' }
+const TYPES = [{ value: 'expense', label: 'Spent' }, { value: 'investment', label: 'Invested' }]
+const DIRECTIONS = [{ value: 'investment', label: 'Put in' }, { value: 'withdrawal', label: 'Taken out' }]
 
-/** Adds an expense or income, or edits the entry it is given. The backend decides what is valid. */
+const EXAMPLES = {
+  income: 'Such as salary, a refund, or the money you start with',
+  investment: 'Such as a SIP, a fixed deposit, shares or gold',
+  withdrawal: 'Such as fund units you sold, or a deposit that ended',
+}
+const MEANINGS = {
+  investment: 'It is still your money, so it counts as kept and not as spent.',
+  withdrawal: 'It goes back to your cash. It does not count as income, because you kept it before.',
+}
+
+/** Adds an entry, or edits the one it is given. The backend decides what is valid. */
 export default function EntryForm({ type, entry, categories, onType, onSaved, onDelete, onCancel, onSessionEnded }) {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
-  const isIncome = type === 'income'
+  const isMove = type === 'investment' || type === 'withdrawal'
   const dateField = api.DATE_FIELDS[type]
 
   async function submit(event) {
@@ -28,7 +40,7 @@ export default function EntryForm({ type, entry, categories, onType, onSaved, on
       amount: /^\d+(\.\d+)?$/.test(amount) ? amount : null,
       [dateField]: form.date,
     }
-    if (!isIncome) details.category = form.category || null
+    if (type === 'expense') details.category = form.category || null
 
     setErrors({})
     setBusy(true)
@@ -43,18 +55,21 @@ export default function EntryForm({ type, entry, categories, onType, onSaved, on
     }
   }
 
+  function choose(next) {
+    setErrors({})
+    onType(next)
+  }
+
   return (
     <form className="entry-form" onSubmit={submit} noValidate>
-      {!entry && (
+      {/* Income is kept apart from the rest, so an entry that is there already can't become income, or stop being it. */}
+      {entry?.type !== 'income' && (
         <Pills
           label="Kind of entry"
           className="entry-types"
-          options={TYPES}
-          value={type}
-          onChoose={(next) => {
-            setErrors({})
-            onType(next)
-          }}
+          options={entry ? TYPES : [...TYPES, INCOME]}
+          value={isMove ? 'investment' : type}
+          onChoose={choose}
         />
       )}
       <Field
@@ -76,23 +91,22 @@ export default function EntryForm({ type, entry, categories, onType, onSaved, on
           defaultValue={entry?.description}
           maxLength={140}
           autoComplete="off"
-          hint={isIncome ? 'Such as salary, a refund, or the money you start with' : undefined}
+          hint={EXAMPLES[type]}
           error={errors.description}
         />
         <DatePicker label="Date" name="date" defaultValue={entry?.date ?? today()} error={errors[dateField]} />
       </div>
       <AnimatePresence initial={false}>
-        {!isIncome && (
-          <motion.div
-            key="categories"
-            className="folding"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={SOFT}
-          >
+        {type === 'expense' && (
+          <Folding key="categories">
             <CategoryPicker categories={categories} chosen={entry?.category} error={errors.category} />
-          </motion.div>
+          </Folding>
+        )}
+        {isMove && (
+          <Folding key="direction">
+            <Pills label="Direction" className="entry-types" options={DIRECTIONS} value={type} onChoose={choose} />
+            <p className="hint meaning">{MEANINGS[type]}</p>
+          </Folding>
         )}
       </AnimatePresence>
 
@@ -103,10 +117,25 @@ export default function EntryForm({ type, entry, categories, onType, onSaved, on
         )}
         <button type="button" className="button" onClick={onCancel}>Cancel</button>
         <motion.button className="button warm" disabled={busy} whileTap={{ scale: 0.95 }}>
-          {entry ? 'Save changes' : isIncome ? 'Add income' : 'Add expense'}
+          {entry ? 'Save changes' : `Add ${type}`}
         </motion.button>
       </div>
     </form>
+  )
+}
+
+/** A part of the form that only one kind of entry has. */
+function Folding({ children }) {
+  return (
+    <motion.div
+      className="folding"
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={SOFT}
+    >
+      {children}
+    </motion.div>
   )
 }
 

@@ -1,7 +1,6 @@
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
-import { ledgerFor, NO_FILTERS } from '../ledger.js'
-import { climbOf, monthFlows, mostRepeated } from '../insights.js'
+import { climbOf, keptSoFar, monthFlows, mostRepeated } from '../insights.js'
 import { DECK } from '../ui/motion.js'
 import Again from './Again.jsx'
 import Climb from './Climb.jsx'
@@ -19,14 +18,8 @@ export default function Overview({ data, flow, labels, month, isThisYear, onMont
   const months = useMemo(() => monthFlows(entries), [entries])
   const habit = useMemo(() => mostRepeated(entries), [entries])
   const climb = useMemo(() => {
-    const ledger = ledgerFor(entries, summary.openingBalance, NO_FILTERS)
-    const balances = ledger.pages.flatMap((page) => page.lines.map((line) => line.balance))
-    return climbOf({
-      opening: ledger.opening / 100,
-      balance: ledger.balance / 100,
-      lowest: Math.min(ledger.opening, ...balances) / 100,
-      finished: !isThisYear,
-    })
+    const sofar = keptSoFar(entries, summary.openingBalance + summary.openingInvested)
+    return climbOf({ ...sofar, finished: !isThisYear })
   }, [entries, summary, isThisYear])
 
   return (
@@ -41,7 +34,13 @@ export default function Overview({ data, flow, labels, month, isThisYear, onMont
         onShow={(entry) => onLedger({ search: entry.description })}
         onAdd={() => onAdd('expense')}
       />
-      <Climb climb={climb} year={summary.year} finished={!isThisYear} onOpenLedger={() => onLedger({})} />
+      <Climb
+        climb={climb}
+        year={summary.year}
+        finished={!isThisYear}
+        withInvestments={summary.openingInvested + summary.invested !== 0}
+        onOpenLedger={() => onLedger({})}
+      />
       {brokers.list && (
         <Invested
           brokers={brokers.list}

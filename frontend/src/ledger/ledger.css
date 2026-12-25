@@ -1,6 +1,7 @@
 .ledger-view { display: flex; flex: 1 1 0; flex-direction: column; min-height: 30rem; }
 .ledger-card { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; padding-bottom: 0; background-color: rgb(16 22 54 / 0.3); }
 .ledger-card h2 { font-size: 1.15rem; }
+.cash-note { margin-top: 0.3rem; }
 
 .filters { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-block: 0.9rem; }
 .filters select { width: auto; padding-right: 2.2rem; appearance: none; background: rgb(8 12 34 / 0.42) var(--chevron) right 0.75rem center / 1.1rem no-repeat; cursor: pointer; }

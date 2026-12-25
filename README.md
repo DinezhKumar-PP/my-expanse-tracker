@@ -3,10 +3,11 @@
 Log in, record what you spend and what comes in, and see how each year is going. Behind the glass cards lies a
 lake: it is night while nothing is kept, and the sun rises as you keep more of what comes in.
 
-- **Overview** has the share you kept, a month's spending as a glass that fills up, the climb to your next round
-  sum, and every day of the year. Turn the dial to pick a month, and slide a button to add a regular expense again.
+- **Overview** has the share you kept and how much of it is invested, a month's spending as a glass that fills up, the
+  climb to your next round sum, and every day of the year. Turn the dial to pick a month, and slide a button to add a regular expense again.
   It also shows what you have at Groww, INDmoney and Dhan.
-- **Spending** is a wheel with a wedge for each category, next to the year month by month.
+- **Spending** is a wheel with a wedge for each category, next to the year month by month. What you invested stands
+  beside the wheel, because it was not spent.
 - **Ledger** lists every entry with its debit, credit and the running balance.
 - **Options**, under the round button at the top right, is where you change your password and connect your brokers.
 
@@ -66,10 +67,26 @@ Then write the full address into a file `.env.local` in this folder. Git leaves 
 PUBLIC_ADDRESS=expenses.example.com
 ```
 
+## Spent, invested and kept
+
+As in most expense trackers, there are three kinds of entries:
+
+| Kind | For | Your cash | What you kept |
+|---|---|---|---|
+| **Spent** | Money that is gone, such as rent or groceries | Goes down | Goes down |
+| **Invested** | Money you moved into savings or investments, such as a SIP or a fixed deposit | Goes down | Stays the same |
+| **Came in** | Salary, refunds, or the money you start with | Goes up | Goes up |
+
+- What you kept is what came in, less what you spent. Some of it is invested, and the rest is left in cash.
+- When you take money out of savings, add it under **Invested, Taken out**. It goes back to your cash. It is not income,
+  because you kept it before.
+- The climb on the overview counts your cash and what you put into investments together. The ledger's balance is cash.
+
 ## How the ledger works
 
-- An expense is a **debit** and income is a **credit**. The balance after each line is marked **Cr** when money
-  is left over, and **Dr** when more has gone out than came in.
+- An expense is a **debit** and income is a **credit**. Money you invest is a debit as well, and money you take out of
+  savings is a credit. The balance after each line is marked **Cr** when money is left over, and **Dr** when more has
+  gone out than came in.
 - Each year opens with the balance the year before it closed with. To start from money you already have, add it
   as income.
 - Pick a month to see only that month, with the balance brought forward from the months before it.

@@ -19,9 +19,9 @@ import Toast from './ui/Toast.jsx'
 import { openView, useView } from './views.js'
 
 const DIALOG_TITLES = {
-  add: { expense: 'Add an entry', income: 'Add an entry' },
-  edit: { expense: 'Edit expense', income: 'Edit income' },
-  delete: { expense: 'Delete this expense?', income: 'Delete this income?' },
+  add: () => 'Add an entry',
+  edit: (type) => `Edit ${type}`,
+  delete: (type) => `Delete this ${type}?`,
 }
 
 /** For visitors, who only get to look at the demo account. */
@@ -37,7 +37,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [category, setCategory] = useState(null) // the category that is open in the spending view
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
-  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type: 'expense' | 'income', entry }
+  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry }
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
   const [message, setMessage] = useState(user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon, undo }
 
@@ -83,7 +83,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     setMessage({ text: `${isNew ? 'Added' : 'Saved'} ${saved.description}, ${money(saved.amount)}` })
     closeDialog()
     show(saved)
-    if (isNew && saved.type === 'income') throwCoins()
+    if (isNew && (saved.type === 'income' || saved.type === 'investment')) throwCoins()
     else touchWater()
   }
 
@@ -94,10 +94,10 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     touchWater()
   }
 
-  /** Writes the same expense down again, for today. */
-  async function repeat({ description, amount, category }) {
+  /** Writes the same entry down again, for today. */
+  async function repeat({ type, description, amount, category }) {
     try {
-      const saved = await api.saveEntry('expense', undefined, { description, amount, category, spentOn: today() })
+      const saved = await api.saveEntry(type, undefined, { description, amount, category, [api.DATE_FIELDS[type]]: today() })
       setMessage({ text: `Added ${saved.description}, ${money(saved.amount)}`, undo: () => undo(saved) })
       show(saved)
       touchWater()
@@ -146,6 +146,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
   const labels = useMemo(() => ({
     [api.INCOME]: 'Income',
+    [api.SAVINGS]: 'Savings and investments',
     ...Object.fromEntries((data?.categories ?? []).map(({ code, label }) => [code, label])),
   }), [data])
   const isThisYear = data?.summary.year === thisYear()
@@ -195,6 +196,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
             <Spending
               key="spending"
               data={data}
+              flow={flow}
               labels={labels}
               isThisYear={isThisYear}
               category={category}
@@ -222,7 +224,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
       <AnimatePresence>
         {dialog && (
-          <Modal key={dialog.action} title={DIALOG_TITLES[dialog.action][dialog.type]} onClose={closeDialog}>
+          <Modal key={dialog.action} title={DIALOG_TITLES[dialog.action](dialog.type)} onClose={closeDialog}>
             {dialog.action === 'delete' ? (
               <DeleteEntry entry={dialog.entry} onDeleted={handleDeleted} onCancel={closeDialog} onSessionEnded={onSessionEnded} />
             ) : (
@@ -230,7 +232,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
                 type={dialog.type}
                 entry={dialog.entry}
                 categories={data?.categories ?? []}
-                onType={add}
+                onType={(type) => setDialog({ ...dialog, type })}
                 onSaved={handleSaved}
                 onDelete={dialog.entry && (() => remove(dialog.entry))}
                 onCancel={closeDialog}
@@ -272,7 +274,7 @@ function latestMonth(entries, isThisYear) {
  * What the year comes down to, in one line: an amount, if there is one to show, and the words after it.
  * Only the ledger's balance is given to the paisa.
  */
-function headlineFor(view, { summary, entries }, { cameIn, wentOut, kept, count }) {
+function headlineFor(view, { summary, entries }, { cameIn, spent, kept, count }) {
   const isThisYear = summary.year === thisYear()
   const when = isThisYear ? 'this year.' : `in ${summary.year}.`
   if (view === 'ledger') {
@@ -281,7 +283,7 @@ function headlineFor(view, { summary, entries }, { cameIn, wentOut, kept, count 
     return { amount: balance, words: isThisYear ? 'in hand.' : `in hand after ${summary.year}.` }
   }
   if (count === 0) return { amount: null, words: isThisYear ? 'A clear year ahead.' : `Nothing recorded in ${summary.year}.` }
-  if (view === 'spending' || cameIn === 0) return { amount: Math.round(wentOut), words: `spent ${when}` }
-  if (kept === 0) return { amount: null, words: 'Every rupee that came in went out.' }
+  if (view === 'spending' || cameIn === 0) return { amount: Math.round(spent), words: `spent ${when}` }
+  if (kept === 0) return { amount: null, words: 'Every rupee that came in was spent.' }
   return { amount: Math.round(Math.abs(kept)), words: `${kept > 0 ? 'kept' : 'over'} ${when}` }
 }

@@ -13,8 +13,11 @@ public enum Category {
     EDUCATION("Education"),
     TRAVEL("Travel"),
     ENTERTAINMENT("Entertainment"),
+    OTHER("Other"),
+
+    // Money moved into savings or investments, and money moved back from there. It still belongs to the user.
     SAVINGS("Savings and investments"),
-    OTHER("Other");
+    SAVINGS_OUT("Taken out of savings");
 
     private final String label;
 
@@ -24,5 +27,10 @@ public enum Category {
 
     public String getLabel() {
         return label;
+    }
+
+    /** Whether money in this category is gone, and not only moved. */
+    public boolean isSpending() {
+        return this != SAVINGS && this != SAVINGS_OUT;
     }
 }

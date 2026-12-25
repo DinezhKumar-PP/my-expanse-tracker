@@ -56,17 +56,22 @@ export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/t
 export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
-// The backend keeps expenses and income apart. The rest of the app sees both as ledger entries:
-// { type: 'expense' or 'income', id, description, category, amount, date }.
-const PATHS = { expense: '/expenses', income: '/income' }
-export const DATE_FIELDS = { expense: 'spentOn', income: 'receivedOn' }
+// The backend keeps income apart from everything else. The rest of the app sees all of it as ledger entries:
+// { type, id, description, category, amount, date }. The type is 'income', 'expense', 'investment' for money that was
+// put into savings or investments, or 'withdrawal' for money that was taken out of there again.
+const PATHS = { income: '/income', expense: '/expenses', investment: '/expenses', withdrawal: '/expenses' }
+export const DATE_FIELDS = { income: 'receivedOn', expense: 'spentOn', investment: 'spentOn', withdrawal: 'spentOn' }
 export const INCOME = 'INCOME' // stands in for a category on income, which has none
+export const SAVINGS = 'SAVINGS' // the category of investments and withdrawals
+const MOVES = { investment: SAVINGS, withdrawal: 'SAVINGS_OUT' } // the categories by which the backend knows them
 
 function toEntry(type, item) {
-  return { ...item, type, date: item[DATE_FIELDS[type]], category: type === 'income' ? INCOME : item.category }
+  if (type === 'income') return { ...item, type, date: item.receivedOn, category: INCOME }
+  const move = Object.keys(MOVES).find((name) => MOVES[name] === item.category)
+  return { ...item, type: move ?? 'expense', date: item.spentOn, category: move ? SAVINGS : item.category }
 }
 
-/** A year's entries, oldest first. On the same day, money that came in is written before money spent. */
+/** A year's entries, oldest first. On the same day, income is written before everything else. */
 export async function entries(year) {
   const [income, expenses] = await Promise.all([
     request('GET', `/income?year=${year}`),
@@ -80,9 +85,10 @@ export async function entries(year) {
 
 /** Changes the entry with this id, or adds a new one if there is no id. */
 export async function saveEntry(type, id, details) {
+  const item = MOVES[type] ? { ...details, category: MOVES[type] } : details
   return toEntry(type, id
-    ? await request('PUT', `${PATHS[type]}/${id}`, details)
-    : await request('POST', PATHS[type], details))
+    ? await request('PUT', `${PATHS[type]}/${id}`, item)
+    : await request('POST', PATHS[type], item))
 }
 
 export const deleteEntry = ({ type, id }) => request('DELETE', `${PATHS[type]}/${id}`)

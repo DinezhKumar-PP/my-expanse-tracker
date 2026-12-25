@@ -24,8 +24,8 @@ function pointAt(progress, axis) {
   return TRAIL[below][axis] + (TRAIL[below + 1][axis] - TRAIL[below][axis]) * (place - below)
 }
 
-/** The balance as a climb: lights come on along the ridge, up to the next round sum at the summit. */
-export default function Climb({ climb, year, finished, onOpenLedger }) {
+/** Everything kept so far as a climb: lights come on along the ridge, up to the next round sum at the summit. */
+export default function Climb({ climb, year, finished, withInvestments, onOpenLedger }) {
   const { from, to, progress, slipped, left } = climb
   const height = useGlide(progress, { stiffness: 22, damping: 11 })
   const climberX = useTransform(height, (now) => pointAt(now, 0))
@@ -71,6 +71,7 @@ export default function Climb({ climb, year, finished, onOpenLedger }) {
         <h2 id="climb-heading">{headingFor({ year, finished, slipped })}</h2>
         <p className="climb-goal"><Counter value={Math.round(to)} /></p>
         <p className="note">{noteFor({ from, slipped, left, finished })}</p>
+        {withInvestments && <p className="note">Cash and investments together</p>}
         <button type="button" className="button" onClick={onOpenLedger}>Open ledger<Icon name="arrow" /></button>
       </div>
     </Card>
