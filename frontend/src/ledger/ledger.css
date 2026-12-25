@@ -95,6 +95,7 @@
 
 .ledger-empty { display: grid; flex: 1; place-content: center; justify-items: center; gap: 1rem; padding-block: 2rem 3rem; text-align: center; }
 .ledger-empty img { width: 11rem; animation: float 5s ease-in-out infinite; }
+@keyframes float { 0%, 100% { translate: 0 -0.15rem; rotate: -2deg; } 50% { translate: 0 -0.8rem; rotate: 3deg; } }
 
 /* These repeat what is in columns that only wide screens show */
 .below, .amount-above, .totals-below { display: none; }

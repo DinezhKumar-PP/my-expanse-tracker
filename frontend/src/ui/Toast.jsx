@@ -4,15 +4,14 @@ import Icon from './Icon.jsx'
 import { SPRING } from './motion.js'
 
 const SHOWN_MS = 5000
-const SHOWN_WITH_UNDO_MS = 8000
 
-/** What just happened, in a drop of glass at the bottom of the screen: { text, icon, undo }. */
+/** What just happened, in a drop of glass at the bottom of the screen: { text, icon }. */
 export default function Toast({ message, onGone }) {
   const leave = useEffectEvent(onGone)
 
   useEffect(() => {
     if (!message) return
-    const timer = setTimeout(leave, message.undo ? SHOWN_WITH_UNDO_MS : SHOWN_MS)
+    const timer = setTimeout(leave, SHOWN_MS)
     return () => clearTimeout(timer)
   }, [message])
 
@@ -37,7 +36,6 @@ export default function Toast({ message, onGone }) {
               <Icon name={message.icon ?? 'check'} />
             </motion.span>
             <span>{message.text}</span>
-            {message.undo && <button type="button" className="link" onClick={message.undo}><Icon name="undo" />Undo</button>}
           </motion.div>
         )}
       </AnimatePresence>

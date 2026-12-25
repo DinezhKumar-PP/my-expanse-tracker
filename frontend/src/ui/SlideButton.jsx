@@ -9,7 +9,7 @@ const FAR_ENOUGH = 0.8 // of the way, when the knob is let go
  * A button that is pressed by sliding its knob to the end. A click or the keyboard slides it too, for
  * anyone who can't drag. onSlide returns a promise of true when it worked. Otherwise the knob slides back.
  */
-export default function SlideButton({ label, doneLabel, tone = 'warm', onSlide }) {
+export default function SlideButton({ label, doneLabel, onSlide }) {
   const track = useRef(null)
   const knob = useRef(null)
   const dragged = useRef(false)
@@ -45,7 +45,7 @@ export default function SlideButton({ label, doneLabel, tone = 'warm', onSlide }
   }
 
   return (
-    <div ref={track} className={`slide ${tone} ${state}`}>
+    <div ref={track} className={`slide ${state}`}>
       <motion.span className="slide-trail" style={{ width: trail }} />
       <motion.span className="slide-label" style={{ opacity: labelOpacity }} aria-hidden="true">{label}</motion.span>
       <span className="slide-done" aria-hidden="true">{doneLabel}</span>

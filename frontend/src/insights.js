@@ -126,19 +126,6 @@ export function climbOf({ opening, balance, lowest, finished }) {
   return { from, to, progress: to > from ? clamp((balance - from) / (to - from)) : 0, slipped, left: to - balance }
 }
 
-/** The expense or investment that was written down most often, with the details it had last time. Null if none came back. */
-export function mostRepeated(entries) {
-  const habits = new Map()
-  for (const entry of entries) {
-    if (entry.type === 'income' || entry.type === 'withdrawal') continue
-    const key = `${entry.category} ${entry.description.trim().toLowerCase()}`
-    const count = (habits.get(key)?.count ?? 0) + 1
-    habits.set(key, { entry, count })
-  }
-  const [favourite] = [...habits.values()].sort((a, b) => b.count - a.count)
-  return favourite?.count > 1 ? favourite : null
-}
-
 /** One category over a year: what went into it each month, its largest entry, and what was taken out again. */
 export function categoryYear(entries, category) {
   const own = entries.filter((entry) => entry.category === category && entry.type !== 'withdrawal')

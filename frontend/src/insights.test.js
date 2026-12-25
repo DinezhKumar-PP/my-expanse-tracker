@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { dateOfDay, dayOfYear, daysIn, weekday } from './format.js'
 import {
-  brightness, categoryYear, climbOf, dayFlows, glassOf, investedPart, keptShare, keptSoFar, monthFlows, mostRepeated,
+  brightness, categoryYear, climbOf, dayFlows, glassOf, investedPart, keptShare, keptSoFar, monthFlows,
   nextRoundSum, sumOf, sunHeight, yearFlow,
 } from './insights.js'
 
@@ -109,20 +109,6 @@ test('a balance that slipped climbs back to where the year began', () => {
   assert.equal(climbOf({ opening: -500, balance: -100, lowest: -500, finished: false }).to, 0)
   assert.deepEqual(climbOf({ opening: 1000, balance: 700, lowest: 200, finished: true }).progress, 0)
   assert.deepEqual(climbOf({ opening: 1000, balance: 7000, lowest: 200, finished: true }).progress, 1)
-})
-
-test('the most repeated expense keeps the details it had last time', () => {
-  const entries = [
-    expense('2026-01-01', 150, 'Auto to office', 'TRANSPORT'), expense('2026-01-02', 9000),
-    income('2026-01-03', 1), income('2026-01-04', 1), income('2026-01-05', 1),
-    expense('2026-02-01', 180, ' auto to Office', 'TRANSPORT'),
-  ]
-  assert.deepEqual([mostRepeated(entries).count, mostRepeated(entries).entry.amount], [2, 180])
-  assert.equal(mostRepeated(entries.slice(0, 5)), null)
-  assert.equal(mostRepeated([]), null)
-
-  const sips = [investment('2026-01-07', 4000), withdrawal('2026-01-08', 1), withdrawal('2026-01-09', 1), investment('2026-02-07', 4500)]
-  assert.deepEqual([mostRepeated(sips).count, mostRepeated(sips).entry.amount], [2, 4500])
 })
 
 test('a category knows its months and its largest expense', () => {

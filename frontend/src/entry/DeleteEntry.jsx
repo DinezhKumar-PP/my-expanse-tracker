@@ -40,7 +40,7 @@ export default function DeleteEntry({ entry, onDeleted, onCancel, onSessionEnded
         {money(entry.amount)} on {fullDate(entry)}. This can’t be undone.
       </p>
       {failed && <p className="error" role="alert">{failed}</p>}
-      <SlideButton label="Slide to delete" doneLabel="Deleted" tone="danger" onSlide={remove} />
+      <SlideButton label="Slide to delete" doneLabel="Deleted" onSlide={remove} />
       <button type="button" className="button wide" data-autofocus onClick={onCancel}>Keep it</button>
     </div>
   )

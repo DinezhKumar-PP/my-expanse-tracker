@@ -2,7 +2,7 @@
   display: grid;
   flex: 1;
   grid-template-areas:
-    'kept tumbler dial again recent'
+    'kept tumbler dial dial recent'
     'kept climb climb invested recent'
     'strip strip strip strip strip';
   grid-template-columns: minmax(0, 1.18fr) repeat(3, minmax(0, 0.86fr)) minmax(0, 1.2fr);
@@ -14,7 +14,6 @@
 .kept { grid-area: kept; }
 .tumbler { grid-area: tumbler; }
 .dial { grid-area: dial; }
-.again { grid-area: again; }
 .climb { grid-area: climb; }
 .invested { grid-area: invested; }
 .recent { grid-area: recent; }
@@ -22,13 +21,12 @@
 
 /* Small cards: a heading, something to look at, what it says, something to do */
 
-.kept, .tumbler, .dial, .again { display: flex; flex-direction: column; min-height: 0; }
-.tumbler, .dial, .again { text-align: center; }
-.tumbler h2, .dial h2, .again h2 { text-align: left; }
+.kept, .tumbler, .dial { display: flex; flex-direction: column; min-height: 0; }
+.tumbler, .dial { text-align: center; }
+.tumbler h2, .dial h2 { text-align: left; }
 .art { flex: 1 1 0px; width: 100%; min-height: 0; margin-block: 0.3rem 0.5rem; }
-.tumbler .value, .dial .value, .again .value { overflow-wrap: anywhere; text-wrap: balance; }
-.tumbler .button, .again .button, .again .slide { margin-top: 0.8rem; }
-.dial .note { margin-bottom: 0.3rem; }
+.tumbler .value, .dial .value { overflow-wrap: anywhere; text-wrap: balance; }
+.tumbler .button { margin-top: 0.8rem; }
 
 /* The ring */
 
@@ -45,6 +43,8 @@
 
 /* The moon and its dial */
 
+.dial-parts { display: grid; flex: 1 1 0px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.4rem; align-items: center; min-height: 0; }
+.dial .art { height: 100%; margin-block: 0; }
 .dial svg { overflow: visible; touch-action: manipulation; border-radius: 50%; }
 .dial svg:focus-visible { outline-offset: 0.2rem; }
 .dial-track { fill: none; stroke: rgb(8 12 34 / 0.45); stroke-width: 13; }
@@ -56,20 +56,19 @@
 .dial-knob { pointer-events: none; filter: drop-shadow(0 2px 5px rgb(3 6 22 / 0.6)); }
 
 .dial-pulse { fill: none; stroke: #e3d8ff; stroke-width: 1.6; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: pulse 2.8s ease-out infinite; }
-.cash { display: grid; font-size: 0.86rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.cash { display: grid; margin-bottom: 0.9rem; font-size: 0.92rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .cash > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; }
 .cash dt { color: var(--ink-soft); }
 .cash dd { margin-left: auto; font-weight: 560; }
-.cash > :last-child { margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px solid var(--line); font-size: 1.1rem; letter-spacing: -0.02em; }
+.cash > :last-child { margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px solid var(--line); font-size: 1.18rem; letter-spacing: -0.02em; }
 .cash > :last-child :is(dt, dd) { font-weight: 620; color: inherit; }
-
-/* The expense that keeps coming back */
-
-.floating { position: relative; display: grid; place-items: center; }
-.floating img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: float 5s ease-in-out infinite; }
-.floating-shadow { position: absolute; bottom: 0; width: 42%; height: 0.7rem; border-radius: 50%; background: radial-gradient(rgb(3 6 22 / 0.55), transparent 70%); animation: float-shadow 5s ease-in-out infinite; }
-@keyframes float { 0%, 100% { translate: 0 -0.15rem; rotate: -2deg; } 50% { translate: 0 -0.8rem; rotate: 3deg; } }
-@keyframes float-shadow { 50% { scale: 0.75; opacity: 0.6; } }
+.dial-words { container-type: inline-size; }
+.cash .short { display: none; }
+@container (max-width: 13rem) {
+  .cash .short { display: inline; }
+  .cash .long { display: none; }
+  .cash > :last-child { font-size: 1.06rem; }
+}
 
 /* The mountain */
 
@@ -156,7 +155,7 @@
   .overview {
     grid-template-areas:
       'kept kept kept recent recent recent'
-      'tumbler tumbler dial dial again again'
+      'tumbler tumbler dial dial dial dial'
       'climb climb climb climb invested invested'
       'strip strip strip strip strip strip';
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -170,17 +169,18 @@
     grid-template-areas:
       'kept kept'
       'tumbler dial'
-      'again again'
       'climb climb'
       'invested invested'
       'recent recent'
       'strip strip';
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 30rem 20.5rem auto 19rem 19rem auto auto;
+    grid-template-rows: 30rem 20.5rem 19rem 19rem auto auto;
   }
-  .again { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0 1rem; align-items: center; text-align: left; }
-  .again .art { grid-row: 1 / 4; height: 7.5rem; margin: 0; }
-  .again .slide, .again .button { grid-column: 1 / -1; }
+  .dial-parts { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.3rem; }
+  .dial .art { height: auto; }
+  .dial-words { width: 100%; }
+  .cash { margin: 0; font-size: 0.86rem; }
+  .cash + .note { display: none; }
   .value { font-size: 1.25rem; }
   .tumbler .button { padding-inline: 0.5rem; }
   .cash > :last-child { font-size: 1rem; }

@@ -39,7 +39,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry }
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
-  const [message, setMessage] = useState(user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon, undo }
+  const [message, setMessage] = useState(user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
 
   const brokers = useBrokers(reloads, onSessionEnded, user.lookOnly)
   const endSession = useEffectEvent(onSessionEnded)
@@ -92,32 +92,6 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     closeDialog()
     reload()
     touchWater()
-  }
-
-  /** Writes the same entry down again, for today. */
-  async function repeat({ type, description, amount, category }) {
-    try {
-      const saved = await api.saveEntry(type, undefined, { description, amount, category, [api.DATE_FIELDS[type]]: today() })
-      setMessage({ text: `Added ${saved.description}, ${money(saved.amount)}`, undo: () => undo(saved) })
-      show(saved)
-      touchWater()
-      return true
-    } catch (error) {
-      if (error.status === 401) onSessionEnded()
-      else setMessage({ text: error.errors?.form ?? `Couldn’t add ${description}. Try again in a moment.`, icon: 'close' })
-      return false
-    }
-  }
-
-  async function undo(entry) {
-    try {
-      await api.deleteEntry(entry)
-      setMessage({ text: `Took ${entry.description} out again`, icon: 'undo' })
-      reload()
-    } catch (error) {
-      if (error.status === 401) onSessionEnded()
-      else setMessage({ text: `Couldn’t undo that. ${entry.description} is still in the ledger.`, icon: 'close' })
-    }
   }
 
   function handlePasswordChanged() {
@@ -185,7 +159,6 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onMonth={setPickedMonth}
               onAdd={add}
               onEdit={edit}
-              onRepeat={repeat}
               onSpending={openSpending}
               onLedger={openLedger}
               brokers={brokers}

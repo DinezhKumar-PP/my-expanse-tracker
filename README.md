@@ -5,7 +5,7 @@ lake: it is night while nothing is kept, and the sun rises as you keep more of w
 
 - **Overview** has the share you kept and how much of it is invested, a month's spending as a glass that fills up, a
   dial with the cash of each month, the climb to your next round sum, and every day of the year. Turn the dial to pick a
-  month, and slide a button to add a regular expense again. It also shows what you have at Groww, INDmoney and Dhan.
+  month. It also shows what you have at Groww, INDmoney and Dhan.
 - **Spending** is a wheel with a wedge for each category, next to the year month by month. What you invested stands
   beside the wheel, because it was not spent.
 - **Ledger** lists every entry with its debit, credit and the running balance.
