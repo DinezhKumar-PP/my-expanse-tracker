@@ -1,0 +1,82 @@
+/* The date field and its calendar, which floats above the dialog */
+
+.date-button { display: flex; align-items: center; gap: 0.6rem; text-align: left; white-space: nowrap; anchor-name: --date-button; }
+.date-button .icon { flex: none; width: 1.3rem; height: 1.3rem; color: var(--warm-pale); transition: transform 0.5s cubic-bezier(0.2, 2, 0.4, 1); }
+.date-button:hover .icon { transform: rotate(-9deg) scale(1.14); }
+.date-words, .calendar-title > span:first-child { position: relative; overflow: clip; overflow-clip-margin: 0.2rem; }
+.rolling-words { display: inline-block; white-space: nowrap; }
+
+.calendar {
+  position: fixed;
+  inset: auto;
+  position-anchor: --date-button;
+  top: anchor(bottom);
+  right: anchor(right);
+  position-try-fallbacks: flip-block, --calendar-middle;
+  width: 21.5rem;
+  margin: 0.6rem 0;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+  --glass-blur: 2.2rem;
+  background-color: rgb(20 26 60 / 0.62);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-0.7rem) scale(0.92);
+  transition: opacity 0.2s, transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1), display 0.45s allow-discrete, overlay 0.45s allow-discrete;
+}
+.calendar:popover-open { opacity: 1; pointer-events: auto; transform: none; }
+@starting-style { .calendar:popover-open { opacity: 0; transform: translateY(-0.9rem) scale(0.88); } }
+/* on a screen that is too low to show it above or below the field */
+@position-try --calendar-middle { top: 0; bottom: 0; right: anchor(right); margin: auto 0; }
+@supports not (anchor-name: --date-button) { .calendar { inset: 0; margin: auto; } }
+
+.calendar-head { display: flex; align-items: center; gap: 0.5rem; }
+.calendar-title { display: flex; align-items: center; gap: 0.35rem; margin: 0 auto 0 0.4rem; border-radius: 0.6rem; font-size: 1.15rem; font-weight: 640; letter-spacing: -0.03em; }
+.calendar-title .icon { width: 1.1rem; height: 1.1rem; }
+.calendar-turn { display: grid; }
+.calendar-head .round-button { width: 2.35rem; height: 2.35rem; backdrop-filter: none; }
+.calendar-head .round-button .icon { width: 1.15rem; height: 1.15rem; }
+.calendar-back { display: grid; transform: scaleX(-1); }
+
+/* The days slide behind the edges of this window and fade there. */
+.calendar-window {
+  position: relative;
+  height: 17.4rem;
+  margin: 0.6rem -1.1rem 0;
+  overflow: clip;
+  mask: linear-gradient(90deg, transparent, #000 1.1rem calc(100% - 1.1rem), transparent);
+  touch-action: pan-y;
+}
+.calendar-weekdays, .calendar-days > div { display: grid; grid-template-columns: repeat(7, 1fr); place-items: center; }
+.calendar-weekdays { position: absolute; inset: 0 1.1rem auto; height: 1.7rem; font-size: 0.76rem; font-weight: 550; color: var(--ink-soft); transition: opacity 0.2s; }
+.calendar-weekdays[data-hidden] { opacity: 0; }
+.calendar-panel { position: absolute; inset: 0 1.1rem 0.8rem; } /* the space below is for the glow of a chosen month */
+
+.calendar-days { display: grid; grid-auto-rows: 1fr; height: 100%; padding-top: 1.8rem; }
+.calendar-day { position: relative; display: grid; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: 50%; font-weight: 540; font-variant-numeric: tabular-nums; transition: background 0.2s; }
+.calendar-day > span:last-child { position: relative; }
+.calendar-day:hover { background: rgb(255 255 255 / 0.16); }
+.calendar-day:focus-visible { outline-offset: 2px; }
+.calendar-day[data-outside] { color: rgb(255 255 255 / 0.55); }
+.calendar-day[aria-current] { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.65); }
+.calendar-day:has(.thumb), .calendar-months .pill:has(.thumb) { color: #2b1002; font-weight: 700; }
+.calendar .thumb { background: linear-gradient(#ffc27d, #ff9443 55%, #ff8131); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.8), 0 0 1.5rem -0.1rem rgb(255 130 50 / 0.95); }
+
+.calendar-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; height: 100%; padding-block: 0.4rem; }
+.calendar-months .pill { height: auto; background: rgb(255 255 255 / 0.08); font-weight: 580; }
+.calendar-months .pill[aria-current]:not(:has(.thumb)) { color: inherit; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.65); }
+
+.calendar-day, .calendar-months .pill { animation: pop-up 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) backwards; animation-delay: calc(var(--order) * 14ms); }
+
+.calendar-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.calendar-shortcuts .button { min-height: 2.5rem; font-size: 0.94rem; }
+
+/* On a phone it rises from the bottom of the screen, with room for a thumb. */
+@media (max-width: 47.5rem) {
+  .calendar { position-try-fallbacks: none; inset: auto 0.6rem calc(0.6rem + env(safe-area-inset-bottom)); width: auto; margin: 0; }
+  .calendar-window { height: 19.8rem; }
+  .calendar-day { width: 2.6rem; height: 2.6rem; }
+  .calendar-shortcuts .button { min-height: 2.8rem; }
+}

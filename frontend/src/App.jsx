@@ -1,7 +1,14 @@
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import * as api from './api.js'
-import AuthPage from './AuthPage.jsx'
+import AuthPage from './auth/AuthPage.jsx'
 import Dashboard from './Dashboard.jsx'
+import ring from './overview/ring.glsl?raw'
+import tumbler from './overview/tumbler.glsl?raw'
+import Scene from './scene/Scene.jsx'
+import wheel from './spending/wheel.glsl?raw'
+import Safety from './ui/Safety.jsx'
+import { prepare } from './ui/workshop.js'
 
 const RETRY_MS = 2000
 
@@ -31,22 +38,35 @@ export default function App() {
     }
   }, [])
 
+  // The glass objects are ready by the time someone has logged in.
+  useEffect(() => { [ring, tumbler, wheel].forEach(prepare) }, [])
+
   function showLogin(message) {
     setNotice(message)
     setUser(null)
   }
 
-  if (user === undefined) {
-    return <p className="startup" role="status">{waiting && 'Waiting for the server to start…'}</p>
-  }
-  if (user === null) {
-    return <AuthPage notice={notice} onLogin={setUser} />
-  }
   return (
-    <Dashboard
-      user={user}
-      onLoggedOut={() => showLogin('')}
-      onSessionEnded={() => showLogin('Your login has expired. Log in again to continue.')}
-    />
+    <MotionConfig reducedMotion="user">
+      <Scene />
+      <Safety>
+        <AnimatePresence mode="wait">
+          {user === undefined ? (
+            <motion.p key="start" className="startup" role="status" exit={{ opacity: 0 }}>
+              {waiting && 'Waiting for the server to start…'}
+            </motion.p>
+          ) : user === null ? (
+            <AuthPage key="login" notice={notice} onLogin={setUser} />
+          ) : (
+            <Dashboard
+              key="ledger"
+              user={user}
+              onLoggedOut={() => showLogin('')}
+              onSessionEnded={() => showLogin('Your login has expired. Log in again to continue.')}
+            />
+          )}
+        </AnimatePresence>
+      </Safety>
+    </MotionConfig>
   )
 }

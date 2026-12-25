@@ -1,7 +1,12 @@
 # Expense Tracker
 
-Log in, record what you spend and what comes in, and see each year as a ledger with a running balance,
-along with its spending by month and by category.
+Log in, record what you spend and what comes in, and see how each year is going. Behind the glass cards lies a
+lake: it is night while nothing is kept, and the sun rises as you keep more of what comes in.
+
+- **Overview** has the share you kept, a month's spending as a glass that fills up, the climb to your next round
+  sum, and every day of the year. Turn the dial to pick a month, and slide a button to add a regular expense again.
+- **Spending** is a wheel with a wedge for each category, next to the year month by month.
+- **Ledger** lists every entry with its debit, credit and the running balance.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses and income.
 
@@ -61,10 +66,18 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances, and `insights.js` what the overview says. |
+| `frontend/src/overview`, `spending`, `ledger` | The three views. Forms are in `entry` and `auth`, shared pieces in `ui`. |
+| `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
 | `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | Starts the project's MySQL server. |
+
+## Animation
+
+Glass, water and the lake are drawn on the graphics card, at the full speed of the screen while something moves and
+at about 30 frames a second while it is calm. On a slow computer the lake gets softer instead of slower. Without
+WebGL a still picture stands in, and people who set their system to reduce motion get the same app standing still.
 
 ## Before putting it online
 

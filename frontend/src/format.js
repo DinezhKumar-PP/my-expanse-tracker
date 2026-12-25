@@ -59,3 +59,27 @@ export function shortDate(entry) {
 export function fullDate(entry) {
   return `${dayOf(entry)} ${MONTHS[monthOf(entry) - 1]} ${yearOf(entry)}`
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** 1 for 1 January, 359 for "2026-12-25". Counted in UTC, where every day is 24 hours long. */
+export function dayOfYear(date) {
+  const [year, month, day] = date.split('-').map(Number)
+  return (Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / DAY_MS + 1
+}
+
+/** 365, or 366 in a leap year. */
+export function daysIn(year) {
+  return dayOfYear(`${year}-12-31`)
+}
+
+/** The date of a year's day: 359 in 2026 is "2026-12-25". */
+export function dateOfDay(year, day) {
+  return new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10)
+}
+
+/** "Friday" */
+export function weekday(date) {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(year, month - 1, day))
+}

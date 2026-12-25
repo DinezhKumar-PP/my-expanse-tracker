@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { dateOfDay, dayOfYear, daysIn, weekday } from './format.js'
+import {
+  brightness, categoryYear, climbOf, dayFlows, glassOf, keptShare, monthFlows, mostRepeated, nextRoundSum, sunHeight, yearFlow,
+} from './insights.js'
+
+const income = (date, amount) => ({ type: 'income', category: 'INCOME', description: 'Salary', date, amount })
+const expense = (date, amount, description = 'Rent', category = 'HOUSING') => ({ type: 'expense', category, description, date, amount })
+
+test('days of the year are counted from 1, with a 29 February in leap years', () => {
+  assert.deepEqual(['2026-01-01', '2026-12-25', '2026-12-31', '2024-12-31'].map(dayOfYear), [1, 359, 365, 366])
+  assert.deepEqual([daysIn(2024), daysIn(2025), daysIn(1900)], [366, 365, 365])
+  assert.deepEqual([dateOfDay(2026, 359), dateOfDay(2024, 60)], ['2026-12-25', '2024-02-29'])
+  assert.equal(weekday('2026-12-25'), 'Friday')
+})
+
+test('money is added up by year, month and day', () => {
+  const entries = [income('2026-01-01', 1000.1), expense('2026-01-01', 0.2), expense('2026-12-31', 300.3)]
+  assert.deepEqual(yearFlow(entries), { cameIn: 1000.1, wentOut: 300.5, kept: 699.6, count: 3 })
+
+  const months = monthFlows(entries)
+  assert.deepEqual([months.length, months[0].kept, months[5].count, months[11].kept], [12, 999.9, 0, -300.3])
+
+  const days = dayFlows(entries, 2026)
+  assert.deepEqual([days.length, days[0].count, days[364].wentOut], [365, 2, 300.3])
+})
+
+test('the sun rises with the share that was kept', () => {
+  const kept = (cameIn, wentOut) => ({ cameIn, wentOut, kept: cameIn - wentOut })
+  assert.equal(keptShare(kept(100, 69)), 0.31)
+  assert.equal(keptShare(kept(100, 150)), -0.5)
+  assert.equal(keptShare(kept(0, 150)), null)
+  assert.deepEqual([kept(0, 0), kept(0, 9), kept(100, 100), kept(100, 200)].map(sunHeight), [0, 0, 0, 0])
+  assert.equal(brightness(kept(100, 70)), 0.5)
+  assert.deepEqual([kept(100, 40), kept(100, 0)].map(sunHeight), [1, 1])
+  assert.ok(sunHeight(kept(100, 80)) < sunHeight(kept(100, 70)))
+})
+
+test("a month's glass holds its income or, without any, a usual month's spending", () => {
+  const months = monthFlows([income('2026-01-01', 200), expense('2026-01-02', 50), expense('2026-02-02', 150)])
+  assert.deepEqual(glassOf(months, 1), { holds: 200, isIncome: true, share: 0.25 })
+  assert.deepEqual(glassOf(months, 2), { holds: 100, isIncome: false, share: 1.5 })
+  assert.deepEqual(glassOf(months, 3), { holds: 100, isIncome: false, share: 0 })
+  assert.deepEqual(glassOf(monthFlows([]), 3), { holds: 0, isIncome: false, share: 0 })
+})
+
+test('the climb goes to the next round sum', () => {
+  assert.deepEqual(
+    [468243.4, 106270, 95000, 100000, 500000, 999, 1000, 0, -5].map(nextRoundSum),
+    [500000, 150000, 100000, 150000, 600000, 1000, 1500, 1000, 0],
+  )
+  const rising = climbOf({ opening: 200000, balance: 275000, lowest: 190000, finished: false })
+  assert.deepEqual(rising, { from: 200000, to: 300000, progress: 0.75, slipped: false, left: 25000 })
+})
+
+test('a balance that slipped climbs back to where the year began', () => {
+  const back = climbOf({ opening: 1000, balance: 700, lowest: 200, finished: false })
+  assert.deepEqual(back, { from: 200, to: 1000, progress: 0.625, slipped: true, left: 300 })
+  assert.equal(climbOf({ opening: 1000, balance: 700, lowest: 700, finished: false }).progress, 0)
+  assert.equal(climbOf({ opening: -500, balance: -100, lowest: -500, finished: false }).to, 0)
+  assert.deepEqual(climbOf({ opening: 1000, balance: 700, lowest: 200, finished: true }).progress, 0)
+  assert.deepEqual(climbOf({ opening: 1000, balance: 7000, lowest: 200, finished: true }).progress, 1)
+})
+
+test('the most repeated expense keeps the details it had last time', () => {
+  const entries = [
+    expense('2026-01-01', 150, 'Auto to office', 'TRANSPORT'), expense('2026-01-02', 9000),
+    income('2026-01-03', 1), income('2026-01-04', 1), income('2026-01-05', 1),
+    expense('2026-02-01', 180, ' auto to Office', 'TRANSPORT'),
+  ]
+  assert.deepEqual([mostRepeated(entries).count, mostRepeated(entries).entry.amount], [2, 180])
+  assert.equal(mostRepeated(entries.slice(0, 5)), null)
+  assert.equal(mostRepeated([]), null)
+})
+
+test('a category knows its months and its largest expense', () => {
+  const entries = [expense('2026-01-01', 90), expense('2026-01-09', 10.5), expense('2026-03-01', 200), expense('2026-03-02', 999, 'Bus', 'TRANSPORT')]
+  const housing = categoryYear(entries, 'HOUSING')
+  assert.deepEqual([housing.months.slice(0, 3), housing.largest.amount, housing.count], [[100.5, 0, 200], 200, 3])
+  assert.deepEqual([categoryYear([], 'HOUSING').largest, categoryYear([], 'HOUSING').count], [null, 0])
+})
