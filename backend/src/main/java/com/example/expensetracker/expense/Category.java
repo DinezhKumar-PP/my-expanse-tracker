@@ -13,6 +13,7 @@ public enum Category {
     EDUCATION("Education"),
     TRAVEL("Travel"),
     ENTERTAINMENT("Entertainment"),
+    SAVINGS("Savings and investments"),
     OTHER("Other");
 
     private final String label;

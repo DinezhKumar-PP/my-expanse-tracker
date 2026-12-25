@@ -109,7 +109,7 @@
 .top-category { grid-template-columns: 2.7rem minmax(0, 1fr) auto; gap: 0.25rem 0.6rem; }
 .top-category img { grid-row: 1 / 3; transition: transform 0.5s cubic-bezier(0.2, 2, 0.4, 1); }
 .top-category:hover img, .latest-entry:hover img, .ranked:hover img { transform: scale(1.18) rotate(-6deg); }
-.top-name { align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.top-name { align-self: end; font-weight: 550; line-height: 1.2; }
 .top-total { align-self: end; font-weight: 580; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .top-category .tube { grid-column: 2 / 4; align-self: start; margin-top: 0.15rem; }
 .latest-box { flex: 1 1 0px; min-height: 13.5rem; margin-top: 0.5rem; }

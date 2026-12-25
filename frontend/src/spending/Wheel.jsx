@@ -8,7 +8,7 @@ import Painting from '../ui/Painting.jsx'
 import { BOUNCY, SOFT } from '../ui/motion.js'
 import shader from './wheel.glsl?raw'
 
-const PLACES = 11 // as many as wheel.glsl draws
+const PLACES = 12 // as many as wheel.glsl draws
 const HUB = 0.235, RIM = 0.9 // of half the painting's width, the same as in wheel.glsl
 const ICON_RADIUS = 44.5 // percent of the wheel's width
 

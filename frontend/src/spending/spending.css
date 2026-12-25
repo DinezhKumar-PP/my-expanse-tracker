@@ -19,7 +19,7 @@
 .wheel-surface { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; }
 .wheel-hub { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; text-align: center; }
 .wheel-hub strong { font-size: clamp(0.95rem, 3.5cqmin, 1.7rem); font-weight: 660; letter-spacing: -0.045em; line-height: 1.1; }
-.wheel-hub span { max-width: 14cqmin; font-size: clamp(0.66rem, 1.6cqmin, 0.86rem); line-height: 1.15; color: var(--ink-soft); }
+.wheel-hub span { max-width: max(14cqmin, 4.4rem); font-size: clamp(0.66rem, 1.6cqmin, 0.86rem); line-height: 1.15; color: var(--ink-soft); }
 .wheel-category { position: absolute; display: grid; justify-items: center; width: 11cqmin; min-width: 2.5rem; }
 .wheel-category img { width: 9cqmin; min-width: 2rem; filter: drop-shadow(0 0.5rem 0.7rem rgb(3 6 22 / 0.5)); animation: float 5s ease-in-out infinite; transition: scale 0.5s cubic-bezier(0.2, 2, 0.4, 1); }
 .wheel-category[data-shown] img { scale: 1.22; }

@@ -9,6 +9,7 @@ import health from './art/health.webp'
 import housing from './art/housing.webp'
 import income from './art/income.webp'
 import other from './art/other.webp'
+import savings from './art/savings.webp'
 import shopping from './art/shopping.webp'
 import transport from './art/transport.webp'
 import travel from './art/travel.webp'
@@ -26,6 +27,7 @@ const LOOKS = {
   EDUCATION: { icon: education, color: '#906cdf' },
   TRAVEL: { icon: travel, color: '#1fabd1' },
   ENTERTAINMENT: { icon: entertainment, color: '#af5ae5' },
+  SAVINGS: { icon: savings, color: '#05804a' },
   OTHER: { icon: other, color: '#cb9128' },
   INCOME: { icon: income, color: '#ffb84d' },
 }

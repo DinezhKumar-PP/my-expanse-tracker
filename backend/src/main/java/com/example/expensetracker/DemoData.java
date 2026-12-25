@@ -65,9 +65,12 @@ class DemoData implements ApplicationRunner {
             userId = users.register("Demo User", email, password).getId();
             expenses.saveAll(sampleExpenses(userId, today));
         }
-        // Checked separately: demo accounts from before the ledger have expenses but no income.
+        // Checked separately: older demo accounts have expenses, but may not have these yet.
         if (!income.existsByUserId(userId)) {
             income.saveAll(sampleIncome(userId, today));
+        }
+        if (!expenses.existsByUserIdAndCategory(userId, Category.SAVINGS)) {
+            expenses.saveAll(sampleSavings(userId, today));
         }
     }
 
@@ -96,6 +99,17 @@ class DemoData implements ApplicationRunner {
                 addMonth(sample, userId, year, month, yearsAgo);
             }
             addYearlyItems(sample, userId, year);
+        }
+        sample.removeIf(expense -> expense.getSpentOn().isAfter(today));
+        return sample;
+    }
+
+    private static List<Expense> sampleSavings(Long userId, LocalDate today) {
+        List<Expense> sample = new ArrayList<>();
+        for (int year = today.getYear() - 2; year <= today.getYear(); year++) {
+            for (int month = 1; month <= 12; month++) {
+                add(sample, userId, year, month, 7, Category.SAVINGS, "Index fund SIP", 4000 - 500 * (today.getYear() - year));
+            }
         }
         sample.removeIf(expense -> expense.getSpentOn().isAfter(today));
         return sample;
@@ -133,7 +147,7 @@ class DemoData implements ApplicationRunner {
         add(sample, userId, year, 12, 20, Category.TRAVEL, "Year-end trip to Goa", between(16500, 24500));
     }
 
-    private void add(List<Expense> sample, Long userId, int year, int month, int day, Category category,
+    private static void add(List<Expense> sample, Long userId, int year, int month, int day, Category category,
             String description, int rupees) {
         sample.add(new Expense(userId, description, category, BigDecimal.valueOf(rupees), LocalDate.of(year, month, day)));
     }
