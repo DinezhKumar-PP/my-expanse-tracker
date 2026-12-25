@@ -38,6 +38,7 @@ async function request(method, path, body) {
 export const me = () => request('GET', '/auth/me')
 export const register = (account) => request('POST', '/auth/register', account)
 export const logout = () => request('POST', '/auth/logout')
+export const changePassword = (passwords) => request('PUT', '/auth/password', passwords)
 
 export async function login(email, password) {
   await request('POST', '/auth/login', new URLSearchParams({ email, password }))
@@ -47,6 +48,13 @@ export async function login(email, password) {
 export const categories = () => request('GET', '/categories')
 export const years = () => request('GET', '/years')
 export const yearSummary = (year) => request('GET', `/years/${year}`)
+
+// The money at each broker: { code, label, connected, shares, cash, readAt }. The last three are null until a token
+// has worked, and stay as they were when it stops working. Every call answers with the broker as it is afterwards.
+export const brokers = () => request('GET', '/brokers')
+export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/token`, { token })
+export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
+export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
 // The backend keeps expenses and income apart. The rest of the app sees both as ledger entries:
 // { type: 'expense' or 'income', id, description, category, amount, date }.

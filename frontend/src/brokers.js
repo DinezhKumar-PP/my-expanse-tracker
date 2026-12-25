@@ -1,0 +1,82 @@
+// The brokers and the money in them. The backend decides which there are, what they are called, and reads them.
+
+import { useEffect, useEffectEvent, useState } from 'react'
+import * as api from './api.js'
+import { sumOf } from './insights.js'
+
+// What each looks like, and where it hands out tokens. Next to each other, these colours stay easy to tell apart
+// for colour-blind people too. Check again when changing one.
+const LOOKS = {
+  GROWW: {
+    letters: 'G',
+    color: '#1bb690',
+    page: 'https://groww.in/user/profile/trading-apis',
+    path: 'On groww.in: Trading APIs, Generate API keys',
+  },
+  INDMONEY: {
+    letters: 'IN',
+    color: '#8b7bf0',
+    page: 'https://www.indstocks.com/app/api-trading/access-tokens',
+    path: 'On indstocks.com: API trading, Access tokens',
+  },
+  DHAN: {
+    letters: 'D',
+    color: '#e0709a',
+    page: 'https://web.dhan.co',
+    path: 'On web.dhan.co: Profile, Trading & Data APIs',
+  },
+}
+
+/** A broker the backend has gained since gets the first letter of its name. */
+export const lookOf = ({ code, label }) => LOOKS[code] ?? { letters: label[0], color: '#cb9128' }
+
+export const totalOf = ({ shares, cash }) => sumOf([shares, cash])
+
+/**
+ * The brokers as they were last read and, a moment later, as they are now. loads goes up whenever the page loads
+ * its data again, which is another chance if this did not work the first time.
+ */
+export function useBrokers(loads, onSessionEnded) {
+  const [list, setList] = useState(null) // null until they are known
+  const [asking, setAsking] = useState(false)
+  const [silent, setSilent] = useState([]) // the codes of those that did not answer the last time
+
+  /** Takes over what the backend says about one of them. */
+  function keep(broker) {
+    setList((all) => all.map((old) => (old.code === broker.code ? broker : old)))
+    setSilent((codes) => codes.filter((code) => code !== broker.code))
+  }
+
+  /** Reads all that have a token, at the same time. */
+  async function ask(all = list) {
+    setAsking(true)
+    await Promise.all(all.filter(({ connected }) => connected).map(async ({ code }) => {
+      try {
+        keep(await api.readBroker(code))
+      } catch (error) {
+        if (error.status === 401) onSessionEnded()
+        else setSilent((codes) => [...codes.filter((other) => other !== code), code])
+      }
+    }))
+    setAsking(false)
+  }
+
+  const askAll = useEffectEvent(ask)
+  const endSession = useEffectEvent(onSessionEnded)
+  const missing = list === null
+
+  useEffect(() => {
+    if (!missing) return
+    let outdated = false
+    api.brokers()
+      .then((all) => {
+        if (outdated) return
+        setList(all)
+        askAll(all)
+      })
+      .catch((error) => { if (error.status === 401 && !outdated) endSession() })
+    return () => { outdated = true }
+  }, [loads, missing])
+
+  return { list, asking, silent, ask, keep }
+}

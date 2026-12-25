@@ -1,0 +1,104 @@
+import { useRef } from 'react'
+import { lookOf, totalOf } from '../brokers.js'
+import { shortMoney, timeOrDay } from '../format.js'
+import { sumOf } from '../insights.js'
+import { prefersStillness } from '../scene/sky.js'
+import Card from '../ui/Card.jsx'
+import Counter from '../ui/Counter.jsx'
+import { rgbOf } from '../ui/gl.js'
+import Icon from '../ui/Icon.jsx'
+import Painting from '../ui/Painting.jsx'
+import { useGlide } from '../ui/useGlide.js'
+import vial from './vial.glsl?raw'
+
+const LEAST = 0.05 // so that a small amount does not look like none
+
+/** The money at the brokers, with a test tube for each. It is the same whichever year is shown. */
+export default function Invested({ brokers, asking, silent, onRefresh, onConnect }) {
+  const read = brokers.filter(({ readAt }) => readAt)
+  const largest = Math.max(0, ...read.map(totalOf))
+  return (
+    <Card className="invested" aria-labelledby="invested-heading" aria-busy={asking}>
+      <div className="card-heading">
+        <h2 id="invested-heading">Investments</h2>
+        {read.some(({ connected }) => connected) && (
+          <button type="button" className="link refresh" disabled={asking} onClick={onRefresh}>
+            <Icon name="refresh" />{asking ? 'Reading…' : 'Refresh'}
+          </button>
+        )}
+      </div>
+      {read.length > 0 ? (
+        <>
+          <p className="invested-total"><Counter value={Math.round(sumOf(read.map(totalOf)))} /></p>
+          <p className="note"><Details read={read} silent={silent} onConnect={onConnect} /></p>
+        </>
+      ) : (
+        <p className="note">Paste a token from your broker, and the money you have there shows up here.</p>
+      )}
+      <ul className="vials">
+        {brokers.map((broker) => (
+          <Vial
+            key={broker.code}
+            broker={broker}
+            share={largest > 0 ? Math.max(0, totalOf(broker)) / largest : 0}
+            asking={asking && broker.connected}
+            onConnect={read.length > 0 ? onConnect : undefined}
+          />
+        ))}
+      </ul>
+      {read.length === 0 && <button type="button" className="button wide" onClick={onConnect}><Icon name="plus" />Connect a broker</button>}
+    </Card>
+  )
+}
+
+/** What the total is made of or, when part of it is old, how old that is and why. */
+function Details({ read, silent, onConnect }) {
+  const expired = read.filter(({ connected }) => !connected)
+  const old = expired.length > 0 ? expired : read.filter(({ code }) => silent.includes(code))
+  if (old.length === 0) {
+    const [shares, cash] = ['shares', 'cash'].map((kind) => shortMoney(sumOf(read.map((broker) => broker[kind]))))
+    return `${shares} in shares, ${cash} in cash`
+  }
+  const [since] = old.map(({ readAt }) => readAt).sort()
+  const many = old.length > 1
+  const who = many ? `${old.length} brokers` : old[0].label
+  return (
+    <>
+      As of {timeOrDay(since)}.{' '}
+      {expired.length > 0
+        ? <button type="button" className="link" onClick={onConnect}>{who} {many ? 'need new tokens' : 'needs a new token'}</button>
+        : `${who} ${many ? 'aren’t' : 'isn’t'} answering`}
+    </>
+  )
+}
+
+function Vial({ broker, share, asking, onConnect }) {
+  const { label, connected, readAt } = broker
+  const amount = totalOf(broker)
+  const fill = useGlide(share > 0 ? Math.max(LEAST, share) : 0, { stiffness: 38, damping: 9 })
+  const stir = useRef(0)
+  const color = rgbOf(lookOf(broker).color)
+
+  function values() {
+    const least = asking && !prefersStillness() ? 0.45 : 0 // it sloshes until the broker has answered
+    stir.current = Math.min(1, Math.max(stir.current * 0.975, Math.abs(fill.getVelocity()) * 1.4, least))
+    return { uFill: Math.max(0, fill.get()), uStir: stir.current < 0.004 ? 0 : stir.current, uColor: color }
+  }
+
+  return (
+    <li className={readAt && !connected ? 'old' : undefined}>
+      <span className="vial-amount">
+        {readAt ? (
+          <>
+            <span className="long"><Counter value={Math.round(amount)} /></span>
+            <span className="short" aria-hidden="true">{shortMoney(amount)}</span>
+          </>
+        ) : (
+          onConnect && <button type="button" className="link" aria-label={`Connect ${label}`} onClick={onConnect}>Connect</button>
+        )}
+      </span>
+      <Painting className="vial" shader={vial} values={values} />
+      <span className="vial-name">{label}</span>
+    </li>
+  )
+}

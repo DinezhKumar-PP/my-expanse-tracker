@@ -29,9 +29,7 @@ public class UserService implements UserDetailsService {
     }
 
     public UserAccount register(String name, String email, String password) {
-        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "password", "Use a shorter password (72 characters at most)");
-        }
+        checkLength("password", password);
         String normalizedEmail = normalize(email);
         if (accounts.existsByEmail(normalizedEmail)) {
             throw emailTaken();
@@ -44,12 +42,32 @@ public class UserService implements UserDetailsService {
         }
     }
 
+    /** Asks for the current password, because a browser that was left open is not proof of who is using it. */
+    void changePassword(Long userId, String currentPassword, String newPassword) {
+        checkLength("newPassword", newPassword);
+        UserAccount account = accounts.findById(userId).orElseThrow();
+        if (!passwordEncoder.matches(currentPassword, account.getPasswordHash())) {
+            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "currentPassword", "That isn’t your current password");
+        }
+        if (newPassword.equals(currentPassword)) {
+            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "newPassword", "That is the password you have now");
+        }
+        account.setPasswordHash(passwordEncoder.encode(newPassword));
+        accounts.save(account);
+    }
+
     /** Called by Spring Security when someone logs in. */
     @Override
     public UserDetails loadUserByUsername(String email) {
         return accounts.findByEmail(normalize(email))
             .map(LoggedInUser::new)
             .orElseThrow(() -> new UsernameNotFoundException("No account with this email"));
+    }
+
+    private static void checkLength(String field, String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, field, "Use a shorter password (72 characters at most)");
+        }
     }
 
     private static String normalize(String email) {

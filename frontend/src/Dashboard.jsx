@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import * as api from './api.js'
+import { useBrokers } from './brokers.js'
 import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
 import { money, monthOf, thisYear, today, yearOf } from './format.js'
@@ -8,6 +9,7 @@ import Header from './Header.jsx'
 import { sunHeight, yearFlow } from './insights.js'
 import { ledgerFor, NO_FILTERS } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
+import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
@@ -33,8 +35,10 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type: 'expense' | 'income', entry }
+  const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
   const [message, setMessage] = useState(null) // { text, icon, undo }
 
+  const brokers = useBrokers(reloads, onSessionEnded)
   const endSession = useEffectEvent(onSessionEnded)
 
   useEffect(() => {
@@ -113,6 +117,11 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     }
   }
 
+  function handlePasswordChanged() {
+    setMessage({ text: 'Password changed. Other devices were logged out.' })
+    setOptions(null)
+  }
+
   async function handleLogout() {
     try {
       await api.logout()
@@ -148,6 +157,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         headline={data ? headlineFor(view, data, flow) : { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }}
         onYear={setYear}
         onAdd={() => add('expense')}
+        onOptions={() => setOptions('password')}
         onLogout={handleLogout}
       />
 
@@ -174,6 +184,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onRepeat={repeat}
               onSpending={openSpending}
               onLedger={openLedger}
+              brokers={brokers}
+              onConnect={() => setOptions('investments')}
             />
           )}
           {data && view === 'spending' && (
@@ -222,6 +234,22 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
                 onSessionEnded={onSessionEnded}
               />
             )}
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {data && options && (
+          <Modal title="Options" onClose={() => setOptions(null)}>
+            <Options
+              user={user}
+              brokers={brokers.list ?? []}
+              startOn={options}
+              onPasswordChanged={handlePasswordChanged}
+              onBroker={brokers.keep}
+              onCancel={() => setOptions(null)}
+              onSessionEnded={onSessionEnded}
+            />
           </Modal>
         )}
       </AnimatePresence>

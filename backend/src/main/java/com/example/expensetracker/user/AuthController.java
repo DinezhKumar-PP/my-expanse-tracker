@@ -1,15 +1,19 @@
 package com.example.expensetracker.user;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -35,13 +39,24 @@ class AuthController {
         String password) {
     }
 
+    record PasswordRequest(
+        @NotEmpty(message = "Enter your current password")
+        String currentPassword,
+
+        @NotNull(message = "Enter a new password")
+        @Size(min = 8, message = "Use at least 8 characters")
+        String newPassword) {
+    }
+
     record Profile(String name, String email) {
     }
 
     private final UserService users;
+    private final FindByIndexNameSessionRepository<?> sessions;
 
-    AuthController(UserService users) {
+    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions) {
         this.users = users;
+        this.sessions = sessions;
     }
 
     @PostMapping("/register")
@@ -55,5 +70,18 @@ class AuthController {
     @GetMapping("/me")
     Profile me(@AuthenticationPrincipal LoggedInUser user) {
         return user == null ? null : new Profile(user.getName(), user.getEmail());
+    }
+
+    /** Changes the password and logs out every other browser, in case someone else was using the account. */
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@Valid @RequestBody PasswordRequest request, @AuthenticationPrincipal LoggedInUser user,
+            HttpServletRequest http) {
+        users.changePassword(user.getId(), request.currentPassword(), request.newPassword());
+        String thisSession = http.getSession().getId();
+        sessions.findByPrincipalName(user.getUsername()).keySet().stream()
+            .filter(id -> !id.equals(thisSession))
+            .forEach(sessions::deleteById);
+        http.changeSessionId();
     }
 }

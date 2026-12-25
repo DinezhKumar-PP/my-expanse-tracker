@@ -5,6 +5,7 @@ import { climbOf, monthFlows, mostRepeated } from '../insights.js'
 import { DECK } from '../ui/motion.js'
 import Again from './Again.jsx'
 import Climb from './Climb.jsx'
+import Invested from './Invested.jsx'
 import KeptRing from './KeptRing.jsx'
 import MonthDial from './MonthDial.jsx'
 import MonthGlass from './MonthGlass.jsx'
@@ -13,7 +14,7 @@ import YearStrip from './YearStrip.jsx'
 import './overview.css'
 
 /** The year at a glance. */
-export default function Overview({ data, flow, labels, month, isThisYear, onMonth, onAdd, onEdit, onRepeat, onSpending, onLedger }) {
+export default function Overview({ data, flow, labels, month, isThisYear, onMonth, onAdd, onEdit, onRepeat, onSpending, onLedger, brokers, onConnect }) {
   const { summary, entries } = data
   const months = useMemo(() => monthFlows(entries), [entries])
   const habit = useMemo(() => mostRepeated(entries), [entries])
@@ -41,6 +42,15 @@ export default function Overview({ data, flow, labels, month, isThisYear, onMont
         onAdd={() => onAdd('expense')}
       />
       <Climb climb={climb} year={summary.year} finished={!isThisYear} onOpenLedger={() => onLedger({})} />
+      {brokers.list && (
+        <Invested
+          brokers={brokers.list}
+          asking={brokers.asking}
+          silent={brokers.silent}
+          onRefresh={() => brokers.ask()}
+          onConnect={onConnect}
+        />
+      )}
       <Recent
         summary={summary}
         entries={entries}

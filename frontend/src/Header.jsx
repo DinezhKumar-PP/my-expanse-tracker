@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { daysIn, dayOfYear, fullDate, money, thisYear, today, weekday } from './format.js'
 import Icon from './ui/Icon.jsx'
 import { SOFT, SPRING } from './ui/motion.js'
@@ -8,7 +8,7 @@ import RollingNumber from './ui/RollingNumber.jsx'
 import { VIEWS } from './views.js'
 
 /** The date, what the year comes down to, and the way to everything else. */
-export default function Header({ user, year, years, view, headline, onYear, onAdd, onLogout }) {
+export default function Header({ user, year, years, view, headline, onYear, onAdd, onOptions, onLogout }) {
   return (
     <header className="top-bar">
       <Dateline year={year} />
@@ -22,7 +22,7 @@ export default function Header({ user, year, years, view, headline, onYear, onAd
         />
         <Views view={view} onAdd={onAdd} />
         <button type="button" className="round-button add" aria-label="Add an entry" onClick={onAdd}><Icon name="plus" /></button>
-        <Account user={user} onLogout={onLogout} />
+        <Account user={user} onOptions={onOptions} onLogout={onLogout} />
       </div>
       <Headline {...headline} />
     </header>
@@ -93,15 +93,25 @@ function Views({ view, onAdd }) {
   )
 }
 
-function Account({ user, onLogout }) {
+function Account({ user, onOptions, onLogout }) {
   const id = useId()
+  const menu = useRef(null)
+
+  function openOptions() {
+    menu.current.hidePopover() // first, so that the focus goes back to the button once the options are closed
+    onOptions()
+  }
+
   return (
     <div className="account">
       <button type="button" className="round-button" popoverTarget={id} aria-label="Your account">
         {user.name.trim().charAt(0).toUpperCase()}
       </button>
-      <div id={id} popover="auto" className="account-menu glass">
+      <div ref={menu} id={id} popover="auto" className="account-menu glass">
         <p><strong>{user.name}</strong><span>{user.email}</span></p>
+        <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={openOptions}>
+          <Icon name="options" />Options
+        </motion.button>
         <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={onLogout}>
           <Icon name="logout" />Log out
         </motion.button>

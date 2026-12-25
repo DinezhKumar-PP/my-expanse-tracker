@@ -15,6 +15,7 @@ export function money(amount) {
 
 /** ₹950, ₹45K, ₹1.2L, ₹3Cr: for chart labels, where the full amount does not fit. */
 export function shortMoney(amount) {
+  if (amount < 0) return `-${shortMoney(-amount)}`
   const [size, unit] = amount >= 1e7 ? [1e7, 'Cr'] : amount >= 1e5 ? [1e5, 'L'] : amount >= 1e3 ? [1e3, 'K'] : [1, '']
   return `₹${Number((amount / size).toFixed(size === 1e3 ? 1 : 2))}${unit}`
 }
@@ -27,10 +28,22 @@ export function figure(paise) {
 // Dates travel as "2026-12-25". They are split by hand because new Date('2026-12-25') means
 // midnight in London, which is the wrong day in some time zones.
 
-export function today() {
-  const now = new Date()
+function dateAt(moment) {
   const pad = (number) => String(number).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`
+}
+
+export function today() {
+  return dateAt(new Date())
+}
+
+/** When something happened, from "2026-12-25T11:42:08Z": "5:12 pm" if that was today, "24 Dec" if it was not. */
+export function timeOrDay(happenedAt) {
+  const moment = new Date(happenedAt)
+  const date = dateAt(moment)
+  return date === today()
+    ? moment.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    : shortDate({ date })
 }
 
 export function thisYear() {

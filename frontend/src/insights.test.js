@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { dateOfDay, dayOfYear, daysIn, weekday } from './format.js'
 import {
-  brightness, categoryYear, climbOf, dayFlows, glassOf, keptShare, monthFlows, mostRepeated, nextRoundSum, sunHeight, yearFlow,
+  brightness, categoryYear, climbOf, dayFlows, glassOf, keptShare, monthFlows, mostRepeated, nextRoundSum, sumOf, sunHeight, yearFlow,
 } from './insights.js'
 
 const income = (date, amount) => ({ type: 'income', category: 'INCOME', description: 'Salary', date, amount })
@@ -79,4 +79,10 @@ test('a category knows its months and its largest expense', () => {
   const housing = categoryYear(entries, 'HOUSING')
   assert.deepEqual([housing.months.slice(0, 3), housing.largest.amount, housing.count], [[100.5, 0, 200], 200, 3])
   assert.deepEqual([categoryYear([], 'HOUSING').largest, categoryYear([], 'HOUSING').count], [null, 0])
+})
+
+test('amounts add up to the paisa', () => {
+  assert.equal(sumOf([0.1, 0.2]), 0.3)
+  assert.equal(sumOf([150000, 75000.5, 40000.25]), 265000.75)
+  assert.equal(sumOf([]), 0)
 })

@@ -5,8 +5,10 @@ lake: it is night while nothing is kept, and the sun rises as you keep more of w
 
 - **Overview** has the share you kept, a month's spending as a glass that fills up, the climb to your next round
   sum, and every day of the year. Turn the dial to pick a month, and slide a button to add a regular expense again.
+  It also shows what you have at Groww, INDmoney and Dhan.
 - **Spending** is a wheel with a wedge for each category, next to the year month by month.
 - **Ledger** lists every entry with its debit, credit and the running balance.
+- **Options**, under the round button at the top right, is where you change your password and connect your brokers.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses and income.
 
@@ -40,6 +42,27 @@ Create an account, or press **Open the demo account** on the login page to see t
 - Pick a month to see only that month, with the balance brought forward from the months before it.
 - Pick a category, or search, to add up only the entries that match, starting from zero.
 
+## Money at your brokers
+
+Paste an access token for each broker under **Options, Investments**. The app then reads what you have there and shows
+it on the overview, each time you open the page or press **Refresh**.
+
+| Broker | Where to get a token | How long it lasts |
+|---|---|---|
+| Groww | [groww.in](https://groww.in/user/profile/trading-apis): Trading APIs, Generate API keys. Groww charges for this. | Until 6 in the morning |
+| INDmoney | [indstocks.com](https://www.indstocks.com/app/api-trading/access-tokens): API trading, Access tokens | Until 7 the next morning |
+| Dhan | [web.dhan.co](https://web.dhan.co): Profile, Trading & Data APIs | 24 hours |
+
+- Counted are your Indian shares at their latest price, and the cash you can withdraw. Mutual funds and US stocks are
+  not. Shares you buy today are listed by the brokers from the next day, and a share without a price counts at what
+  you paid for it.
+- These are investments, not income or spending: the ledger and what you kept stay as they are.
+- When a token has expired, the last amounts stay, with their date, until you paste a new one.
+- The app can only read. It sends nothing but `GET` requests, and only to these three brokers. The tokens themselves
+  could also place orders, so treat them like passwords. They are encrypted in the database and never sent back to the
+  browser. The key is a file outside this folder, `.expense-tracker/token.key` in your user folder. Without that file,
+  paste new tokens.
+
 ## The database
 
 Everything is in the database `expense_tracker` on this PC's MySQL server. In MySQL Workbench it is in the list
@@ -65,10 +88,10 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances, and `insights.js` what the overview says. |
-| `frontend/src/overview`, `spending`, `ledger` | The three views. Forms are in `entry` and `auth`, shared pieces in `ui`. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances, `insights.js` what the overview says, and `brokers.js` reads the brokers. |
+| `frontend/src/overview`, `spending`, `ledger` | The three views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in. |
+| `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, and `broker/` the brokers and their tokens. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | Creates the database and the app's MySQL user. |
 
@@ -82,6 +105,7 @@ WebGL a still picture stands in, and people who set their system to reduce motio
 
 This is set up for local development. To run it for real:
 
-- Serve it over HTTPS, and set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for the backend. The demo account and
-  the password in `application-dev.properties` are only used by `npm start`, never by the packaged jar.
+- Serve it over HTTPS, and set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for the backend, and `TOKEN_KEY_FILE` for
+  where to keep the key to the brokers' tokens. The demo account and the password in `application-dev.properties` are
+  only used by `npm start`, never by the packaged jar.
 - Add a way to reset a forgotten password, and a limit on failed login attempts. Neither exists yet.

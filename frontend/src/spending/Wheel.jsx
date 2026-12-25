@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { lookOf } from '../categories.js'
 import { money, shortMoney } from '../format.js'
 import { prefersStillness } from '../scene/sky.js'
+import { rgbOf } from '../ui/gl.js'
 import Painting from '../ui/Painting.jsx'
 import { BOUNCY, SOFT } from '../ui/motion.js'
 import shader from './wheel.glsl?raw'
@@ -20,7 +21,7 @@ export default function Wheel({ categories, labels, now, before, year, picked, o
   const reachOf = (amounts) => places.map(({ code }) => Math.sqrt((amounts[code] ?? 0) / most)) // so that its area is its share
 
   const colors = useMemo(() => {
-    const parts = places.flatMap(({ code }) => [1, 3, 5].map((at) => parseInt(lookOf(code).color.slice(at, at + 2), 16) / 255))
+    const parts = places.flatMap(({ code }) => rgbOf(lookOf(code).color))
     return Float32Array.from({ length: PLACES * 3 }, (_, index) => parts[index] ?? 0)
   }, [places])
 

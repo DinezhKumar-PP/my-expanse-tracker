@@ -34,3 +34,16 @@ CREATE TABLE IF NOT EXISTS income (
     CONSTRAINT ck_income_amount CHECK (amount > 0),
     INDEX ix_income_user_date (user_id, received_on)
 );
+
+-- Accounts at brokers. The token is encrypted, and goes once the broker refuses it; the amounts stay as last read.
+CREATE TABLE IF NOT EXISTS broker_accounts (
+    id           BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id      BIGINT         NOT NULL,
+    broker       VARCHAR(30)    NOT NULL,
+    locked_token VARCHAR(8100),
+    shares       DECIMAL(14, 2) NOT NULL,
+    cash         DECIMAL(14, 2) NOT NULL,
+    read_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_broker_accounts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_broker_accounts_broker UNIQUE (user_id, broker)
+);

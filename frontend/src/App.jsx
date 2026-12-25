@@ -5,6 +5,7 @@ import AuthPage from './auth/AuthPage.jsx'
 import Dashboard from './Dashboard.jsx'
 import ring from './overview/ring.glsl?raw'
 import tumbler from './overview/tumbler.glsl?raw'
+import vial from './overview/vial.glsl?raw'
 import Scene from './scene/Scene.jsx'
 import wheel from './spending/wheel.glsl?raw'
 import Safety from './ui/Safety.jsx'
@@ -39,7 +40,7 @@ export default function App() {
   }, [])
 
   // The glass objects are ready by the time someone has logged in.
-  useEffect(() => { [ring, tumbler, wheel].forEach(prepare) }, [])
+  useEffect(() => { [ring, tumbler, vial, wheel].forEach(prepare) }, [])
 
   function showLogin(message) {
     setNotice(message)

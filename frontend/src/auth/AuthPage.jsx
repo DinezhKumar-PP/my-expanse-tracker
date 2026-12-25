@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
 import { moveSun } from '../scene/sky.js'
@@ -25,10 +25,11 @@ export default function AuthPage({ notice, onLogin }) {
   const [signingUp, setSigningUp] = useState(false)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
+  const form = useRef(null)
 
   useEffect(() => moveSun(0), [])
 
-  async function attempt(action) {
+  async function attempt(action, refused = 'That email and password don’t match. Check both and try again.') {
     setErrors({})
     setBusy(true)
     try {
@@ -36,7 +37,7 @@ export default function AuthPage({ notice, onLogin }) {
     } catch (error) {
       setBusy(false)
       if (error.status === 401) {
-        setErrors({ form: 'That email and password don’t match. Check both and try again.' })
+        setErrors({ form: refused })
       } else if (Object.keys(error.errors ?? {}).length > 0) {
         setErrors(error.errors)
       } else {
@@ -52,6 +53,12 @@ export default function AuthPage({ notice, onLogin }) {
       if (signingUp) await api.register({ name, email, password })
       return api.login(email, password)
     })
+  }
+
+  /** The demo account is like any other: once its password has been changed, only the new one opens it. */
+  async function openDemo() {
+    form.current.elements.email.value = DEMO_EMAIL
+    await attempt(() => api.login(DEMO_EMAIL, DEMO_PASSWORD), 'The demo account’s password was changed. Log in with the new one.')
   }
 
   /** The sky gets lighter with every field that is filled in. */
@@ -88,7 +95,7 @@ export default function AuthPage({ notice, onLogin }) {
       </motion.div>
 
       <Card as="main" className="auth-card">
-        <form onSubmit={submit} onInput={brighten}>
+        <form ref={form} onSubmit={submit} onInput={brighten}>
           <h1>{signingUp ? 'Create your account' : 'Log in'}</h1>
           {notice && !signingUp && <p className="notice" role="status">{notice}</p>}
 
@@ -139,7 +146,7 @@ export default function AuthPage({ notice, onLogin }) {
               type="button"
               className="button wide"
               disabled={busy}
-              onClick={() => attempt(() => api.login(DEMO_EMAIL, DEMO_PASSWORD))}
+              onClick={openDemo}
             >
               Open the demo account
             </button>

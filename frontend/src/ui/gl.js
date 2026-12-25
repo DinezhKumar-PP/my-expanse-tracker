@@ -44,6 +44,9 @@ export function createProgram(gl, fragment) {
   return { isReady, draw }
 }
 
+/** '#ff8000' as a shader wants it: [1, 0.5, 0]. */
+export const rgbOf = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+
 function uniformSetters(gl, program) {
   const setters = new Map()
   let unit = 0

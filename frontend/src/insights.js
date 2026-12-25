@@ -6,6 +6,8 @@ import { dayOfYear, daysIn, monthOf } from './format.js'
 const toPaise = (rupees) => Math.round(rupees * 100)
 const clamp = (number) => Math.min(1, Math.max(0, number))
 
+export const sumOf = (amounts) => amounts.reduce((paise, amount) => paise + toPaise(amount), 0) / 100
+
 /** Adds up entries in groups: groupOf gives an entry's place in the list. */
 function flows(entries, length, groupOf) {
   const list = Array.from({ length }, () => ({ cameIn: 0, wentOut: 0, count: 0 }))

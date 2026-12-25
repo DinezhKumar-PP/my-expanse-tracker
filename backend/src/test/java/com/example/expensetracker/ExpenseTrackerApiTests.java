@@ -16,9 +16,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,7 +30,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
 /** Runs the whole API over real HTTP, with cookies, the way the frontend uses it. */
@@ -36,6 +42,7 @@ import org.springframework.test.context.bean.override.convention.TestBean;
 class ExpenseTrackerApiTests {
 
     private static final String PASSWORD = "correct-horse";
+    private static final PretendBrokers BROKERS = new PretendBrokers();
 
     @LocalServerPort
     int port;
@@ -43,12 +50,32 @@ class ExpenseTrackerApiTests {
     @Autowired
     JsonMapper json;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     /** "Today" is 10 March 2026 in every test. */
     @TestBean
     Clock clock;
 
     static Clock clock() {
         return Clock.fixed(Instant.parse("2026-03-10T06:00:00Z"), ZoneOffset.UTC);
+    }
+
+    @DynamicPropertySource
+    static void addresses(DynamicPropertyRegistry settings) {
+        for (String broker : List.of("groww", "indmoney", "dhan")) {
+            settings.add("app.brokers." + broker, () -> BROKERS.address() + "/" + broker);
+        }
+    }
+
+    @BeforeEach
+    void openTheMarket() {
+        BROKERS.priceOfReliance = "1400.50";
+    }
+
+    @AfterAll
+    static void stopTheBrokers() {
+        BROKERS.stop();
     }
 
     @Test
@@ -63,6 +90,9 @@ class ExpenseTrackerApiTests {
         assertThat(visitor.addExpense("Tea", "GROCERIES", "20", "2025-01-01").status()).isEqualTo(401);
         assertThat(visitor.get("/api/income?year=2025").status()).isEqualTo(401);
         assertThat(visitor.addIncome("Salary", "50000", "2025-01-01").status()).isEqualTo(401);
+        assertThat(visitor.get("/api/brokers").status()).isEqualTo(401);
+        assertThat(visitor.connect("GROWW", BROKERS.newToken()).status()).isEqualTo(401);
+        assertThat(visitor.changePassword(PASSWORD, "battery-staple").status()).isEqualTo(401);
     }
 
     @Test
@@ -121,6 +151,146 @@ class ExpenseTrackerApiTests {
         Response tooLong = browser.register("Asha", newEmail(), "₹".repeat(30));
         assertThat(tooLong.status()).isEqualTo(400);
         assertThat(tooLong.fieldError("password")).isNotBlank();
+    }
+
+    @Test
+    void aNewPasswordNeedsTheCurrentOne() {
+        Browser browser = loggedInBrowser();
+
+        Response wrong = browser.changePassword("not-my-password", "battery-staple");
+        assertThat(wrong.status()).isEqualTo(400);
+        assertThat(wrong.fieldError("currentPassword")).isEqualTo("That isn’t your current password");
+        assertThat(browser.changePassword("", "battery-staple").fieldError("currentPassword")).isNotBlank();
+        assertThat(browser.changePassword(PASSWORD, "short").fieldError("newPassword")).isEqualTo("Use at least 8 characters");
+        assertThat(browser.changePassword(PASSWORD, "₹".repeat(30)).fieldError("newPassword")).isNotBlank();
+        assertThat(browser.changePassword(PASSWORD, PASSWORD).fieldError("newPassword")).isNotBlank();
+
+        assertThat(browser.login(browser.email, PASSWORD).status()).isEqualTo(204); // nothing has changed
+    }
+
+    @Test
+    void changingThePasswordLogsOutEveryOtherBrowser() {
+        Browser browser = loggedInBrowser();
+        Browser phone = new Browser();
+        phone.login(browser.email, PASSWORD);
+        Browser someoneElse = loggedInBrowser();
+        String session = browser.cookie("EXPENSE_SESSION").getValue();
+
+        assertThat(browser.changePassword(PASSWORD, "battery-staple").status()).isEqualTo(204);
+
+        assertThat(browser.get("/api/years").status()).isEqualTo(200);
+        assertThat(browser.cookie("EXPENSE_SESSION").getValue()).isNotEqualTo(session);
+        assertThat(phone.get("/api/years").status()).isEqualTo(401);
+        assertThat(someoneElse.get("/api/years").status()).isEqualTo(200);
+
+        assertThat(phone.login(browser.email, PASSWORD).status()).isEqualTo(401);
+        assertThat(phone.login(browser.email, "battery-staple").status()).isEqualTo(204);
+    }
+
+    @Test
+    void aTokenIsEnoughToReadTheMoneyAtABroker() {
+        Browser browser = loggedInBrowser();
+        JsonNode atFirst = browser.get("/api/brokers").body();
+        assertThat(atFirst.valueStream().map(broker -> broker.get("label").asString()))
+            .containsExactly("Groww", "INDmoney", "Dhan");
+        assertThat(atFirst.valueStream().map(broker -> broker.get("connected").asBoolean())).containsOnly(false);
+        assertThat(atFirst.get(0).get("shares").isNull()).isTrue();
+
+        JsonNode groww = browser.connect("GROWW", BROKERS.newToken()).body();
+        assertThat(groww.get("connected").asBoolean()).isTrue();
+        assertThat(groww.get("readAt").asString()).isEqualTo("2026-03-10T06:00:00Z");
+        assertMoney(groww, "14605.00", "1500.25"); // 10 x 1400.50 + 5 x 100 + 2 x 50, which was paid for the unpriced ones
+        assertMoney(browser.connect("INDMONEY", BROKERS.newToken()).body(), "5223.00", "2983.47");
+        assertMoney(browser.connect("DHAN", BROKERS.newToken()).body(), "2901.50", "24287.03");
+
+        JsonNode saved = browser.get("/api/brokers").body();
+        assertThat(saved.get(0)).isEqualTo(groww);
+        assertThat(saved.valueStream().map(broker -> broker.get("connected").asBoolean())).containsOnly(true);
+
+        // It is neither income nor spending, and nothing but reading was asked of the brokers.
+        assertThat(browser.get("/api/years").body()).isEmpty();
+        assertThat(openingBalance(browser, 2027)).isEqualByComparingTo("0");
+        assertThat(BROKERS.methods).containsOnly("GET");
+    }
+
+    @Test
+    void aTokenHasToWorkToBeKept() {
+        Browser browser = loggedInBrowser();
+        String token = BROKERS.newToken();
+
+        Response refused = browser.connect("GROWW", "not-a-token");
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.fieldError("token")).isEqualTo("Groww didn’t accept this token. Make a new one there");
+        assertThat(browser.connect("GROWW", " ").fieldError("token")).isEqualTo("Paste the token here");
+        assertThat(browser.connect("GROWW", token + "\n" + token).fieldError("token")).startsWith("That doesn’t look like a token");
+        assertThat(browser.connect("GROWW", "x".repeat(4001)).fieldError("token")).isEqualTo("That is too long to be a token");
+        assertThat(browser.connect("SOMEWHERE_ELSE", token).status()).isEqualTo(400);
+
+        BROKERS.down = true;
+        Response unanswered = browser.connect("DHAN", token);
+        BROKERS.down = false;
+        assertThat(unanswered.status()).isEqualTo(502);
+        assertThat(unanswered.fieldError("token")).isEqualTo("Dhan isn’t answering. Try again in a moment");
+
+        assertThat(browser.get("/api/brokers").body().valueStream().map(broker -> broker.get("connected").asBoolean()))
+            .containsOnly(false);
+        assertThat(browser.connect("DHAN", "  Bearer " + token + "\n").status()).isEqualTo(200); // copied along with it
+    }
+
+    @Test
+    void amountsStayWhenATokenStopsWorking() {
+        Browser browser = loggedInBrowser();
+        String token = BROKERS.newToken();
+        browser.connect("DHAN", token);
+
+        BROKERS.priceOfReliance = "1500";
+        assertMoney(browser.send("POST", "/api/brokers/DHAN/read", null).body(), "3100.50", "24287.03");
+
+        BROKERS.priceOfReliance = "1600";
+        BROKERS.down = true;
+        assertThat(browser.send("POST", "/api/brokers/DHAN/read", null).status()).isEqualTo(502);
+        BROKERS.down = false;
+        assertThat(browser.get("/api/brokers").body().get(2).get("connected").asBoolean()).isTrue(); // it may work again
+
+        BROKERS.noSharesAtDhan = true;
+        assertMoney(browser.send("POST", "/api/brokers/DHAN/read", null).body(), "0", "24287.03");
+        BROKERS.noSharesAtDhan = false;
+        browser.send("POST", "/api/brokers/DHAN/read", null);
+
+        BROKERS.revoke(token);
+        JsonNode expired = browser.send("POST", "/api/brokers/DHAN/read", null).body();
+        assertThat(expired.get("connected").asBoolean()).isFalse();
+        assertMoney(expired, "3300.50", "24287.03");
+        assertThat(browser.get("/api/brokers").body().get(2)).isEqualTo(expired);
+        assertThat(browser.send("POST", "/api/brokers/DHAN/read", null).body()).isEqualTo(expired);
+        assertThat(browser.connect("DHAN", BROKERS.newToken()).body().get("connected").asBoolean()).isTrue();
+    }
+
+    @Test
+    void tokensAreEncryptedAndNeverSentBack() {
+        Browser browser = loggedInBrowser();
+        String token = BROKERS.newToken();
+
+        assertThat(browser.connect("INDMONEY", token).body().toString()).doesNotContain(token);
+        assertThat(browser.get("/api/brokers").body().toString()).doesNotContain(token);
+        assertThat(jdbc.queryForList("SELECT locked_token FROM broker_accounts WHERE locked_token IS NOT NULL", String.class))
+            .isNotEmpty().allSatisfy(locked -> assertThat(locked).matches("[0-9a-f]+"));
+    }
+
+    @Test
+    void peopleCannotSeeOrChangeEachOthersBrokers() {
+        Browser asha = loggedInBrowser();
+        Browser ravi = loggedInBrowser();
+        asha.connect("GROWW", BROKERS.newToken());
+
+        assertThat(ravi.get("/api/brokers").body().get(0).get("shares").isNull()).isTrue();
+        assertThat(ravi.send("POST", "/api/brokers/GROWW/read", null).body().get("shares").isNull()).isTrue();
+        assertThat(ravi.send("DELETE", "/api/brokers/GROWW", null).status()).isEqualTo(200); // there was nothing of theirs
+
+        assertThat(asha.get("/api/brokers").body().get(0).get("connected").asBoolean()).isTrue();
+        JsonNode removed = asha.send("DELETE", "/api/brokers/GROWW", null).body();
+        assertThat(removed.get("shares").isNull()).isTrue();
+        assertThat(asha.get("/api/brokers").body().get(0)).isEqualTo(removed);
     }
 
     @Test
@@ -329,6 +499,11 @@ class ExpenseTrackerApiTests {
         return "user-" + UUID.randomUUID() + "@example.com";
     }
 
+    private static void assertMoney(JsonNode broker, String shares, String cash) {
+        assertThat(broker.get("shares").decimalValue()).isEqualByComparingTo(shares);
+        assertThat(broker.get("cash").decimalValue()).isEqualByComparingTo(cash);
+    }
+
     private static BigDecimal openingBalance(Browser browser, int year) {
         return browser.get("/api/years/" + year).body().get("openingBalance").decimalValue();
     }
@@ -388,6 +563,14 @@ class ExpenseTrackerApiTests {
 
         Response addIncome(String description, String amount, String receivedOn) {
             return send("POST", "/api/income", income(description, amount, receivedOn));
+        }
+
+        Response changePassword(String currentPassword, String newPassword) {
+            return send("PUT", "/api/auth/password", Map.of("currentPassword", currentPassword, "newPassword", newPassword));
+        }
+
+        Response connect(String broker, String token) {
+            return send("PUT", "/api/brokers/" + broker + "/token", Map.of("token", token));
         }
 
         HttpCookie cookie(String name) {
