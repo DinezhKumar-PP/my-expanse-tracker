@@ -45,6 +45,7 @@ export default function Overview({ data, flow, labels, month, isThisYear, onMont
       {brokers.list && (
         <Invested
           brokers={brokers.list}
+          areSamples={brokers.areSamples}
           asking={brokers.asking}
           silent={brokers.silent}
           onRefresh={() => brokers.ask()}

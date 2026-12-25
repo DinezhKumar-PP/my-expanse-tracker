@@ -14,14 +14,14 @@ import vial from './vial.glsl?raw'
 const LEAST = 0.05 // so that a small amount does not look like none
 
 /** The money at the brokers, with a test tube for each. It is the same whichever year is shown. */
-export default function Invested({ brokers, asking, silent, onRefresh, onConnect }) {
+export default function Invested({ brokers, areSamples, asking, silent, onRefresh, onConnect }) {
   const read = brokers.filter(({ readAt }) => readAt)
   const largest = Math.max(0, ...read.map(totalOf))
   return (
     <Card className="invested" aria-labelledby="invested-heading" aria-busy={asking}>
       <div className="card-heading">
         <h2 id="invested-heading">Investments</h2>
-        {read.some(({ connected }) => connected) && (
+        {!areSamples && read.some(({ connected }) => connected) && (
           <button type="button" className="link refresh" disabled={asking} onClick={onRefresh}>
             <Icon name="refresh" />{asking ? 'Reading…' : 'Refresh'}
           </button>
@@ -30,7 +30,11 @@ export default function Invested({ brokers, asking, silent, onRefresh, onConnect
       {read.length > 0 ? (
         <>
           <p className="invested-total"><Counter value={Math.round(sumOf(read.map(totalOf)))} /></p>
-          <p className="note"><Details read={read} silent={silent} onConnect={onConnect} /></p>
+          <p className="note">
+            {areSamples
+              ? 'Sample amounts. To see yours, create an account.'
+              : <Details read={read} silent={silent} onConnect={onConnect} />}
+          </p>
         </>
       ) : (
         <p className="note">Paste a token from your broker, and the money you have there shows up here.</p>

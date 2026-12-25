@@ -41,7 +41,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
   const [message, setMessage] = useState(user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon, undo }
 
-  const brokers = useBrokers(reloads, onSessionEnded)
+  const brokers = useBrokers(reloads, onSessionEnded, user.lookOnly)
   const endSession = useEffectEvent(onSessionEnded)
 
   useEffect(() => {

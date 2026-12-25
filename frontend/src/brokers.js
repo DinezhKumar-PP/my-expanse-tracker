@@ -27,6 +27,13 @@ const LOOKS = {
   },
 }
 
+/** What visitors see in the demo account, where the backend tells them nothing about brokers. */
+const SAMPLES = [
+  { code: 'GROWW', label: 'Groww', shares: 184250, cash: 3420 },
+  { code: 'INDMONEY', label: 'INDmoney', shares: 96400, cash: 1180 },
+  { code: 'DHAN', label: 'Dhan', shares: 42300, cash: 8650 },
+].map((broker) => ({ ...broker, connected: true, readAt: new Date().toISOString() }))
+
 /** A broker the backend has gained since gets the first letter of its name. */
 export const lookOf = ({ code, label }) => LOOKS[code] ?? { letters: label[0], color: '#cb9128' }
 
@@ -36,8 +43,8 @@ export const totalOf = ({ shares, cash }) => sumOf([shares, cash])
  * The brokers as they were last read and, a moment later, as they are now. loads goes up whenever the page loads
  * its data again, which is another chance if this did not work the first time.
  */
-export function useBrokers(loads, onSessionEnded) {
-  const [list, setList] = useState(null) // null until they are known
+export function useBrokers(loads, onSessionEnded, lookOnly) {
+  const [list, setList] = useState(lookOnly ? SAMPLES : null) // null until they are known
   const [asking, setAsking] = useState(false)
   const [silent, setSilent] = useState([]) // the codes of those that did not answer the last time
 
@@ -78,5 +85,5 @@ export function useBrokers(loads, onSessionEnded) {
     return () => { outdated = true }
   }, [loads, missing])
 
-  return { list, asking, silent, ask, keep }
+  return { list, asking, silent, areSamples: lookOnly, ask, keep }
 }
