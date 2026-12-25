@@ -85,7 +85,7 @@ export default function Spending({ data, flow, labels, isThisYear, category, onC
             <Ranking
               key="all"
               summary={summary}
-              previousYear={previous.year}
+              previous={previous}
               before={before}
               cameIn={flow.cameIn}
               labels={labels}
@@ -107,7 +107,8 @@ const PANEL = {
   variants: LINES,
 }
 
-function Ranking({ summary, before, previousYear, cameIn, labels, isThisYear, onCategory, onAdd }) {
+/** Each bar is a share of everything that was spent, so it is as long as the percentage next to it. */
+function Ranking({ summary, previous, before, cameIn, labels, isThisYear, onCategory, onAdd }) {
   const invested = summary.invested !== 0 && (
     <motion.div className="not-spent" variants={LINE}>
       <h2>Kept, not spent</h2>
@@ -128,12 +129,13 @@ function Ranking({ summary, before, previousYear, cameIn, labels, isThisYear, on
       </motion.div>
     )
   }
-  const largest = Math.max(...summary.categories.map(({ total }) => total), ...Object.values(before))
+  const hasLines = summary.categories.some(({ category }) => before[category] > 0)
   return (
     <motion.div {...PANEL}>
-      <div className="card-heading">
+      <div className="card-heading ranking-heading">
         <h2>Where it went</h2>
         <Comparison summary={summary} isThisYear={isThisYear} />
+        {hasLines && <p className="note ranking-key"><span aria-hidden="true" />Share in {previous.year}</p>}
       </div>
       <ol className="ranking">
         {summary.categories.map(({ category, total }) => (
@@ -144,9 +146,13 @@ function Ranking({ summary, before, previousYear, cameIn, labels, isThisYear, on
               <span className="ranked-share">{shareOf(total, summary.total)}</span>
               <span className="ranked-total">{money(total)}</span>
               <span className="tube" style={{ '--gel': lookOf(category).color }}>
-                <motion.span initial={{ width: 0 }} animate={{ width: `${(total / largest) * 100}%` }} transition={{ ...SOFT, delay: 0.35 }} />
+                <motion.span initial={{ width: 0 }} animate={{ width: `${(total / summary.total) * 100}%` }} transition={{ ...SOFT, delay: 0.35 }} />
                 {before[category] > 0 && (
-                  <span className="tube-before" style={{ left: `${(before[category] / largest) * 100}%` }} title={`${money(before[category])} in ${previousYear}`} />
+                  <span
+                    className="tube-before"
+                    style={{ left: `${(before[category] / previous.total) * 100}%` }}
+                    title={`${shareOf(before[category], previous.total)} in ${previous.year}, ${money(before[category])}`}
+                  />
                 )}
               </span>
             </button>
@@ -214,6 +220,6 @@ function Comparison({ summary, isThisYear }) {
   if (summary.previousTotal === 0) return null
   const period = isThisYear ? `at this point in ${summary.year - 1}` : `in ${summary.year - 1}`
   const difference = summary.total - summary.previousTotal
-  if (difference === 0) return <p className="note">The same as {period}</p>
-  return <p className="note">{money(Math.abs(difference))} {difference > 0 ? 'more' : 'less'} than {period}</p>
+  if (difference === 0) return <p className="note comparison">The same as {period}</p>
+  return <p className="note comparison">{money(Math.abs(difference))} {difference > 0 ? 'more' : 'less'} than {period}</p>
 }

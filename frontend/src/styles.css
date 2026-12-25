@@ -259,13 +259,13 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .slide.ready .slide-knob .icon { animation: beckon 2.4s ease-in-out infinite; }
 @keyframes beckon { 0%, 60%, 100% { transform: none; } 75% { transform: translateX(0.25rem); } }
 
-/* A thin glass tube with coloured gel in it */
+/* A thin glass tube with coloured gel in it. It starts flat, so that even a little gel shows its true length. */
 
-.tube { position: relative; display: block; height: 0.56rem; border-radius: 99rem; background: rgb(8 12 34 / 0.42); box-shadow: inset 0 1px 3px rgb(3 6 22 / 0.6), inset 0 -1px 1px rgb(255 255 255 / 0.28); }
+.tube { position: relative; display: block; height: 0.56rem; border-radius: 0.12rem 0.28rem 0.28rem 0.12rem; background: rgb(8 12 34 / 0.42); box-shadow: inset 0 1px 3px rgb(3 6 22 / 0.6), inset 0 -1px 1px rgb(255 255 255 / 0.28); }
 .tube > :first-child {
   position: absolute;
   inset: 1px auto 1px 1px;
-  min-width: 0.56rem;
+  min-width: 2px;
   max-width: calc(100% - 2px);
   border-radius: inherit;
   background: linear-gradient(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0) 55%), linear-gradient(90deg, color-mix(in oklab, var(--gel), #000 14%), color-mix(in oklab, var(--gel), #fff 24%));

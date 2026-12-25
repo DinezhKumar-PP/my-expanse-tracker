@@ -14,7 +14,6 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
   const box = useRef(null)
   const [room, setRoom] = useState(4)
   const latest = entries.slice(-room).reverse()
-  const largest = summary.categories[0]?.total
 
   // Shows as many of the newest entries as there is room for.
   useLayoutEffect(() => {
@@ -30,9 +29,9 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
     <Card className="recent" aria-labelledby="top-heading">
       <div className="card-heading">
         <h2 id="top-heading">Where it went</h2>
-        {largest > 0 && <button type="button" className="link" onClick={onShowSpending}>See all</button>}
+        {summary.total > 0 && <button type="button" className="link" onClick={onShowSpending}>See all</button>}
       </div>
-      {largest > 0 ? (
+      {summary.total > 0 ? (
         <motion.ol className="top" variants={LINES}>
           {summary.categories.slice(0, TOP).map(({ category, total }) => (
             <motion.li key={category} variants={LINE} layout transition={SPRING}>
@@ -43,7 +42,7 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
                 <span className="tube" style={{ '--gel': lookOf(category).color }}>
                   <motion.span
                     initial={{ width: 0 }}
-                    animate={{ width: `${(total / largest) * 100}%` }}
+                    animate={{ width: `${(total / summary.total) * 100}%` }}
                     transition={{ ...SOFT, delay: 0.45 }}
                   />
                 </span>
