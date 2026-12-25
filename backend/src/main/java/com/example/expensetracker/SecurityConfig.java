@@ -1,8 +1,11 @@
 package com.example.expensetracker;
 
+import java.io.IOException;
 import java.util.Map;
 
+import com.example.expensetracker.user.Visitors;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.context.annotation.Bean;
@@ -29,12 +32,15 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json, Visitors visitors) throws Exception {
         http
             .authorizeHttpRequests(requests -> requests
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").permitAll()
+                // All that a visitor in the demo account gets to see. The line after it closes the rest to them.
+                .requestMatchers(HttpMethod.GET, "/api/categories", "/api/years/**", "/api/expenses", "/api/income").authenticated()
+                .requestMatchers(visitors::mayOnlyLook).denyAll()
                 .anyRequest().authenticated())
             .csrf(CsrfConfigurer::spa)
             .formLogin(login -> login
@@ -44,11 +50,7 @@ class SecurityConfig {
                     response.setStatus(HttpStatus.NO_CONTENT.value()))
                 .failureHandler((request, response, failure) -> {
                     switch (failure) {
-                        case AccountStatusException closed -> { // LoginGuard says why
-                            response.setStatus(HttpStatus.FORBIDDEN.value());
-                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            json.writeValue(response.getOutputStream(), Map.of("errors", Map.of("form", closed.getMessage())));
-                        }
+                        case AccountStatusException closed -> refuse(response, json, closed.getMessage()); // LoginGuard says why
                         // A database problem must not be reported as a wrong password.
                         case AuthenticationServiceException ours -> response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
                         default -> response.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -59,9 +61,24 @@ class SecurityConfig {
                 .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
             // This is an API: answer 401 instead of redirecting to a login page.
             .exceptionHandling(errors -> errors
-                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                .accessDeniedHandler((request, response, denied) -> {
+                    if (visitors.mayOnlyLook(request)) {
+                        refuse(response, json, "This demo is only to look at. Create an account to keep your own entries.");
+                    }
+                    else {
+                        response.sendError(HttpStatus.FORBIDDEN.value());
+                    }
+                }))
             .requestCache(RequestCacheConfigurer::disable);
         return http.build();
+    }
+
+    /** Says no in the way the forms expect it. */
+    private static void refuse(HttpServletResponse response, JsonMapper json, String reason) throws IOException {
+        response.setStatus(HttpStatus.FORBIDDEN.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        json.writeValue(response.getOutputStream(), Map.of("errors", Map.of("form", reason)));
     }
 
     @Bean

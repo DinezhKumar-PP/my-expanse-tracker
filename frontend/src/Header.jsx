@@ -109,9 +109,11 @@ function Account({ user, onOptions, onLogout }) {
       </button>
       <div ref={menu} id={id} popover="auto" className="account-menu glass">
         <p><strong>{user.name}</strong><span>{user.email}</span></p>
-        <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={openOptions}>
-          <Icon name="options" />Options
-        </motion.button>
+        {!user.lookOnly && (
+          <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={openOptions}>
+            <Icon name="options" />Options
+          </motion.button>
+        )}
         <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={onLogout}>
           <Icon name="logout" />Log out
         </motion.button>

@@ -170,18 +170,44 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
-    void theDemoAccountOnlyOpensOnThisPc() {
-        Browser visitor = new Browser();
-        visitor.register("Demo User", "demo@example.com", PASSWORD);
-        visitor.fromOutside = true;
-        for (String spelling : List.of("demo@example.com", " Demo@Example.com", "demo@example.com\u0001")) {
-            Response refused = visitor.login(spelling, PASSWORD);
-            assertThat(refused.status()).isEqualTo(403);
-            assertThat(refused.fieldError("form")).isEqualTo("The demo account only opens on the PC that runs this app");
+    void visitorsOnlyLookAtTheDemoAccount() {
+        Browser demo = new Browser();
+        demo.register("Demo User", "demo@example.com", PASSWORD);
+        demo.login("demo@example.com", PASSWORD);
+        String rent = "/api/expenses/" + demo.addExpense("Rent", "HOUSING", "18500", "2026-12-01").body().get("id").asLong();
+        JsonNode year = demo.get("/api/years/2026").body();
+        assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isFalse();
+        assertThat(demo.get("/api/brokers").status()).isEqualTo(200);
+
+        demo.fromOutside = true;
+        assertThat(demo.login(" Demo@Example.com", PASSWORD).status()).isEqualTo(204);
+        assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
+        for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026")) {
+            assertThat(demo.get(open).status()).as(open).isEqualTo(200);
         }
-        assertThat(visitor.get("/api/years").status()).isEqualTo(401);
-        visitor.fromOutside = false;
-        assertThat(visitor.login("demo@example.com", PASSWORD).status()).isEqualTo(204);
+        for (Response refused : List.of(
+                demo.addExpense("Tea", "EATING_OUT", "20", "2026-12-02"),
+                demo.addIncome("Salary", "100", "2026-12-02"),
+                demo.send("PUT", rent, expense("Tea", "EATING_OUT", "20", "2026-12-02")),
+                demo.send("DELETE", rent, null),
+                demo.changePassword(PASSWORD, "another " + PASSWORD),
+                demo.get("/api/brokers"),
+                demo.get("/api/%62rokers"),
+                demo.connect("DHAN", "a token"))) {
+            assertThat(refused.status()).isEqualTo(403);
+            assertThat(refused.fieldError("form")).startsWith("This demo is only to look at.");
+        }
+        assertThat(demo.get("/api/years/2026").body()).isEqualTo(year);
+        assertThat(demo.send("POST", "/api/auth/logout", null).status()).isEqualTo(204);
+
+        Browser visitor = new Browser();
+        visitor.fromOutside = true;
+        String email = newEmail();
+        visitor.register("Asha", email, PASSWORD);
+        visitor.login(email, PASSWORD);
+        assertThat(visitor.get("/api/auth/me").body().get("lookOnly").asBoolean()).isFalse();
+        assertThat(visitor.addExpense("Tea", "EATING_OUT", "20", "2026-12-02").status()).isEqualTo(201);
+        assertThat(visitor.get("/api/brokers").status()).isEqualTo(200);
     }
 
     @Test

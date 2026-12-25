@@ -48,28 +48,30 @@ class AuthController {
         String newPassword) {
     }
 
-    record Profile(String name, String email) {
+    record Profile(String name, String email, boolean lookOnly) {
     }
 
     private final UserService users;
     private final FindByIndexNameSessionRepository<?> sessions;
+    private final Visitors visitors;
 
-    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions) {
+    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions, Visitors visitors) {
         this.users = users;
         this.sessions = sessions;
+        this.visitors = visitors;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     Profile register(@Valid @RequestBody RegisterRequest request) {
         UserAccount account = users.register(request.name(), request.email(), request.password());
-        return new Profile(account.getName(), account.getEmail());
+        return new Profile(account.getName(), account.getEmail(), false);
     }
 
     /** Who is logged in. Visitors get an empty answer. */
     @GetMapping("/me")
-    Profile me(@AuthenticationPrincipal LoggedInUser user) {
-        return user == null ? null : new Profile(user.getName(), user.getEmail());
+    Profile me(@AuthenticationPrincipal LoggedInUser user, HttpServletRequest request) {
+        return user == null ? null : new Profile(user.getName(), user.getEmail(), visitors.mayOnlyLook(request));
     }
 
     /** Changes the password and logs out every other browser, in case someone else was using the account. */

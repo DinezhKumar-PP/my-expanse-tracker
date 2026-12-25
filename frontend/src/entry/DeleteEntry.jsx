@@ -7,10 +7,10 @@ import SlideButton from '../ui/SlideButton.jsx'
 import './entry.css'
 
 export default function DeleteEntry({ entry, onDeleted, onCancel, onSessionEnded }) {
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState(null) // says why
 
   async function remove() {
-    setFailed(false)
+    setFailed(null)
     try {
       await api.deleteEntry(entry)
     } catch (error) {
@@ -19,7 +19,7 @@ export default function DeleteEntry({ entry, onDeleted, onCancel, onSessionEnded
         return false
       }
       if (error.status !== 404) { // 404: it is already gone, which is what was asked for
-        setFailed(true)
+        setFailed(error.errors?.form ?? `Couldn’t delete this ${entry.type}. Try again in a moment.`)
         return false
       }
     }
@@ -39,7 +39,7 @@ export default function DeleteEntry({ entry, onDeleted, onCancel, onSessionEnded
         <strong>{entry.description}</strong>
         {money(entry.amount)} on {fullDate(entry)}. This can’t be undone.
       </p>
-      {failed && <p className="error" role="alert">Couldn’t delete this {entry.type}. Try again in a moment.</p>}
+      {failed && <p className="error" role="alert">{failed}</p>}
       <SlideButton label="Slide to delete" doneLabel="Deleted" tone="danger" onSlide={remove} />
       <button type="button" className="button wide" data-autofocus onClick={onCancel}>Keep it</button>
     </div>

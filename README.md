@@ -47,7 +47,8 @@ Cloudflare's program: `winget install Cloudflare.cloudflared`.
 - The address works while this PC is on and both commands are running.
 - Everyone who has the address can open the login page and create an account. Nobody can see another account.
 - Visitors get the finished app, never the project's files.
-- The demo account opens on this PC only, because its password is in this repository.
+- The demo account is there too, but only to look at, because its password is in this repository. Changing anything
+  in it, and its brokers, stay closed.
 - Ten wrong passwords close an account's login to visitors for 15 minutes.
 
 Every start gives a new address. With a domain of your own on Cloudflare, you can have one that stays. Do this once,

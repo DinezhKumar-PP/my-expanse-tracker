@@ -24,6 +24,9 @@ const DIALOG_TITLES = {
   delete: { expense: 'Delete this expense?', income: 'Delete this income?' },
 }
 
+/** For visitors, who only get to look at the demo account. */
+const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
+
 export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const view = useView()
   const [year, setYear] = useState(thisYear)
@@ -36,7 +39,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type: 'expense' | 'income', entry }
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
-  const [message, setMessage] = useState(null) // { text, icon, undo }
+  const [message, setMessage] = useState(user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon, undo }
 
   const brokers = useBrokers(reloads, onSessionEnded)
   const endSession = useEffectEvent(onSessionEnded)
@@ -101,7 +104,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       return true
     } catch (error) {
       if (error.status === 401) onSessionEnded()
-      else setMessage({ text: `Couldn’t add ${description}. Try again in a moment.`, icon: 'close' })
+      else setMessage({ text: error.errors?.form ?? `Couldn’t add ${description}. Try again in a moment.`, icon: 'close' })
       return false
     }
   }
