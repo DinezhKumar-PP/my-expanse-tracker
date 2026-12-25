@@ -10,7 +10,7 @@
     "api": "mvn -q -f backend/pom.xml spring-boot:run",
     "web": "npm run dev --workspace frontend",
     "web:after-api": "node scripts/wait-for-port.mjs 8080 && npm run web",
-    "test": "mvn -q -f backend/pom.xml test"
+    "test": "npm test --workspace frontend && mvn -q -f backend/pom.xml test"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

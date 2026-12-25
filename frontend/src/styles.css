@@ -25,6 +25,7 @@
   line-height: 1.5;
   color: var(--ink);
   background: var(--desk);
+  overflow-wrap: break-word;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -394,10 +395,9 @@ form {
   letter-spacing: -0.02em;
 }
 
-.empty {
-  margin-top: 40px;
-  padding-top: 40px;
-  border-top: 1px solid var(--rule);
+.headline-actions {
+  display: flex;
+  gap: 12px;
 }
 
 .section-heading {
@@ -627,13 +627,14 @@ button:focus-visible > .column-bar > .tooltip {
   font-weight: 400;
 }
 
-/* The list of expenses */
+/* The ledger, ruled like account-book paper: blue lines across, red lines down */
 
-.expenses {
+.ledger-section {
   padding-top: 40px;
 }
 
-.expenses .section-heading p {
+.ledger-section .section-heading p {
+  margin-left: auto;
   color: var(--ink-soft);
 }
 
@@ -650,43 +651,55 @@ button:focus-visible > .column-bar > .tooltip {
   max-width: 320px;
 }
 
-.no-matches {
+.nothing {
   padding-block: 28px;
   color: var(--ink-soft);
 }
 
-.expense-table {
+.ledger {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate; /* collapsed lines would scroll away from under the sticky headings */
+  border-spacing: 0;
 }
 
-.expense-table th,
-.expense-table td {
-  padding: 9px 16px 9px 0;
+.ledger th,
+.ledger td {
+  padding: 9px 14px;
   border-bottom: 1px solid var(--rule);
+  font-weight: 400;
   text-align: left;
   vertical-align: baseline;
 }
 
-.expense-table thead th {
+.ledger thead th {
+  position: sticky;
+  top: 0;
+  border-top: 3px double var(--margin-rule);
+  border-bottom-color: var(--rule-strong);
+  background: var(--sheet);
   color: var(--ink-soft);
-  font-weight: 400;
 }
 
-.expense-table .month-row > * {
-  padding-top: 28px;
-  border-bottom-color: var(--rule-strong);
+.ledger tbody th,
+.ledger tfoot th,
+.ledger tfoot td {
   font-weight: 700;
 }
 
-.expense-table tbody tr:not(.month-row):hover {
-  background: var(--blue-wash);
+.ledger .date {
+  width: 80px;
+  padding-left: 4px;
+  border-right: 1px solid var(--margin-rule);
+  white-space: nowrap;
 }
 
-.expense-table .date {
-  width: 88px;
+.ledger .particulars {
+  overflow-wrap: anywhere; /* so one very long word can't push the money off the page */
+}
+
+.ledger .category-name {
+  width: 178px;
   color: var(--ink-soft);
-  white-space: nowrap;
 }
 
 .amount {
@@ -694,21 +707,80 @@ button:focus-visible > .column-bar > .tooltip {
   white-space: nowrap;
 }
 
-.expense-table .amount,
 .month-table .amount {
   text-align: right;
 }
 
-/* The red margin rule of an account book */
-.expense-table .amount {
+.ledger .amount {
   width: 132px;
-  padding-inline: 16px 8px;
   border-left: 1px solid var(--margin-rule);
+  text-align: right;
 }
 
-.expense-table .row-actions {
-  width: 84px;
+/* A double line sets the money columns apart from the words */
+.ledger .category-name + .amount {
+  border-left: 3px double var(--margin-rule);
+}
+
+.ledger .balance-column {
+  width: 160px;
+  border-right: 1px solid var(--margin-rule);
+}
+
+.dr-cr {
+  display: inline-block;
+  width: 1.3em; /* the same for Dr, Cr and nothing, so the figures stay in line */
+  color: var(--ink-soft);
+  font-weight: 400;
+  text-align: left;
+}
+
+.ledger .month-row {
+  cursor: pointer;
+}
+
+.ledger .month-row:hover,
+.ledger .entry-row:hover {
+  background: var(--blue-wash);
+}
+
+.month-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+}
+
+.month-toggle::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid var(--ink-soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.month-toggle[aria-expanded='true']::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+/* Totals are ruled off with a line above, and the last one with a double line below */
+.ledger .month-total .amount {
+  border-top: 1px solid var(--rule-strong);
+  font-weight: 600;
+}
+
+.ledger tfoot .amount {
+  border-top: 1px solid var(--ink);
+  border-bottom: 3px double var(--ink);
+}
+
+.ledger .row-actions {
+  width: 84px;
+  padding: 0 0 0 8px;
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -739,13 +811,11 @@ button:focus-visible > .column-bar > .tooltip {
   stroke-linejoin: round;
 }
 
-.narrow-only {
+/* These repeat what is in columns that only wide screens show */
+.ledger .below,
+.ledger .amount-above,
+.ledger .totals-below {
   display: none;
-}
-
-.show-more {
-  display: block;
-  margin: 28px auto 0;
 }
 
 /* Dialogs and messages */
@@ -801,6 +871,23 @@ button:focus-visible > .column-bar > .tooltip {
 
 /* Smaller screens */
 
+@media (max-width: 1000px) {
+  .ledger .category-name {
+    display: none;
+  }
+
+  .ledger .below {
+    display: block;
+    overflow-wrap: normal;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+  }
+
+  .ledger .date-below {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .charts {
     grid-template-columns: minmax(0, 1fr);
@@ -831,6 +918,47 @@ button:focus-visible > .column-bar > .tooltip {
   }
 }
 
+@media (max-width: 800px) {
+  .ledger .date,
+  .ledger .debit-credit {
+    display: none;
+  }
+
+  .ledger .date-below {
+    display: inline;
+  }
+
+  .ledger .date-below::after {
+    content: ' · ';
+  }
+
+  .ledger .amount-above,
+  .ledger .totals-below {
+    display: block;
+  }
+
+  .ledger .totals-below,
+  .ledger .balance {
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  .ledger .totals-below {
+    margin-top: 4px;
+  }
+
+  .totals-below span {
+    display: inline-block; /* so a line breaks between the two totals, not inside one */
+    margin-right: 4px;
+  }
+
+  .ledger .balance-column {
+    width: 1%;
+    border-left: 3px double var(--margin-rule);
+  }
+}
+
 @media (max-width: 640px) {
   .topbar {
     gap: 12px;
@@ -845,8 +973,12 @@ button:focus-visible > .column-bar > .tooltip {
     padding-top: 28px;
   }
 
-  .headline .button {
+  .headline-actions {
     width: 100%;
+  }
+
+  .headline-actions .button {
+    flex: 1;
   }
 
   .plot {
@@ -870,32 +1002,14 @@ button:focus-visible > .column-bar > .tooltip {
     max-width: none;
   }
 
-  .wide-only {
-    display: none;
+  .ledger th,
+  .ledger td {
+    padding-inline: 4px 8px;
   }
 
-  .narrow-only {
-    display: block;
-    color: var(--ink-soft);
-    font-size: 0.875rem;
-  }
-
-  .expense-table th,
-  .expense-table td {
-    padding-right: 10px;
-  }
-
-  .expense-table .date {
-    width: 60px;
-  }
-
-  .expense-table .amount {
-    width: 88px;
-    padding-inline: 8px 4px;
-  }
-
-  .expense-table .row-actions {
+  .ledger .row-actions {
     width: 68px;
+    padding: 0 0 0 4px;
   }
 
   .icon-button {

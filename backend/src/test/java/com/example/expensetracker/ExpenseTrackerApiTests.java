@@ -2,6 +2,7 @@ package com.example.expensetracker;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -60,6 +61,8 @@ class ExpenseTrackerApiTests {
         assertThat(visitor.get("/api/categories").status()).isEqualTo(401);
         assertThat(visitor.get("/api/years").status()).isEqualTo(401);
         assertThat(visitor.addExpense("Tea", "GROCERIES", "20", "2025-01-01").status()).isEqualTo(401);
+        assertThat(visitor.get("/api/income?year=2025").status()).isEqualTo(401);
+        assertThat(visitor.addIncome("Salary", "50000", "2025-01-01").status()).isEqualTo(401);
     }
 
     @Test
@@ -188,6 +191,96 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void addEditAndDeleteIncome() {
+        Browser browser = loggedInBrowser();
+
+        Response created = browser.addIncome("  Salary ", "54000.50", "2025-06-01");
+        assertThat(created.status()).isEqualTo(201);
+        assertThat(created.body().get("description").asString()).isEqualTo("Salary");
+        String path = "/api/income/" + created.body().get("id").asLong();
+
+        Response updated = browser.send("PUT", path, income("Bonus", "60000", "2024-12-31"));
+        assertThat(updated.status()).isEqualTo(200);
+        assertThat(browser.get("/api/income?year=2025").body()).isEmpty();
+        JsonNode moved = browser.get("/api/income?year=2024").body().get(0);
+        assertThat(moved.get("description").asString()).isEqualTo("Bonus");
+        assertThat(moved.get("amount").decimalValue()).isEqualByComparingTo("60000");
+        assertThat(moved.get("receivedOn").asString()).isEqualTo("2024-12-31");
+
+        assertThat(browser.send("DELETE", path, null).status()).isEqualTo(204);
+        assertThat(browser.get("/api/income?year=2024").body()).isEmpty();
+        assertThat(browser.send("DELETE", path, null).status()).isEqualTo(404);
+    }
+
+    @Test
+    void rejectsInvalidIncome() {
+        Browser browser = loggedInBrowser();
+
+        Response empty = browser.send("POST", "/api/income", Map.of());
+        assertThat(empty.status()).isEqualTo(400);
+        assertThat(empty.fieldError("description")).isEqualTo("Enter a description");
+        assertThat(empty.fieldError("amount")).isEqualTo("Enter an amount");
+        assertThat(empty.fieldError("receivedOn")).isEqualTo("Choose a date");
+
+        assertThat(browser.addIncome("Salary", "0", "2025-01-01").fieldError("amount")).isNotBlank();
+        assertThat(browser.addIncome("Salary", "1.005", "2025-01-01").fieldError("amount")).isNotBlank();
+        assertThat(browser.addIncome("Salary", "20", "0206-01-01").fieldError("receivedOn")).isNotBlank();
+        assertThat(browser.get("/api/years").body()).isEmpty();
+    }
+
+    @Test
+    void peopleCannotSeeOrChangeEachOthersIncome() {
+        Browser asha = loggedInBrowser();
+        Browser ravi = loggedInBrowser();
+        long id = asha.addIncome("Salary", "54000", "2025-04-01").body().get("id").asLong();
+
+        assertThat(ravi.get("/api/income?year=2025").body()).isEmpty();
+        assertThat(ravi.get("/api/years").body()).isEmpty();
+        assertThat(openingBalance(ravi, 2026)).isEqualByComparingTo("0");
+        assertThat(ravi.send("PUT", "/api/income/" + id, income("Mine now", "1", "2025-04-01")).status()).isEqualTo(404);
+        assertThat(ravi.send("DELETE", "/api/income/" + id, null).status()).isEqualTo(404);
+
+        assertThat(asha.get("/api/income?year=2025").body().get(0).get("description").asString()).isEqualTo("Salary");
+    }
+
+    @Test
+    void entriesAreListedInLedgerOrder() {
+        Browser browser = loggedInBrowser();
+        browser.addExpense("Third", "OTHER", "3", "2025-05-02");
+        browser.addExpense("First", "OTHER", "1", "2025-01-31");
+        browser.addExpense("Fourth, same day", "OTHER", "4", "2025-05-02");
+        browser.addExpense("Second", "OTHER", "2", "2025-02-01");
+        browser.addIncome("Later", "20", "2025-12-31");
+        browser.addIncome("Earlier", "10", "2025-01-01");
+
+        assertThat(browser.get("/api/expenses?year=2025").body().valueStream().map(e -> e.get("description").asString()))
+            .containsExactly("First", "Second", "Third", "Fourth, same day");
+        assertThat(browser.get("/api/income?year=2025").body().valueStream().map(i -> i.get("description").asString()))
+            .containsExactly("Earlier", "Later");
+    }
+
+    @Test
+    void eachYearOpensWithWhatEarlierYearsLeftOver() {
+        Browser browser = loggedInBrowser();
+        browser.addIncome("Savings", "1000", "2023-12-31");
+        browser.addExpense("Tea", "GROCERIES", "100.25", "2024-01-01");
+        browser.addExpense("House rent", "HOUSING", "2000", "2024-12-31");
+        browser.addIncome("Salary", "5000", "2025-01-01");
+
+        assertThat(openingBalance(browser, 2000)).isEqualByComparingTo("0");
+        assertThat(openingBalance(browser, 2023)).isEqualByComparingTo("0");
+        assertThat(openingBalance(browser, 2024)).isEqualByComparingTo("1000");
+        assertThat(openingBalance(browser, 2025)).isEqualByComparingTo("-1100.25"); // spent more than came in
+        assertThat(openingBalance(browser, 2026)).isEqualByComparingTo("3899.75");
+
+        JsonNode years = browser.get("/api/years").body(); // years with only income are listed too
+        assertThat(years.valueStream().map(y -> y.get("year").asInt())).containsExactly(2023, 2024, 2025);
+        assertThat(years.get(0).get("total").decimalValue()).isEqualByComparingTo("0");
+        assertThat(years.get(1).get("total").decimalValue()).isEqualByComparingTo("2100.25");
+        assertThat(browser.get("/api/years/2025").body().get("total").decimalValue()).isEqualByComparingTo("0");
+    }
+
+    @Test
     void yearSummaryAddsUpOnlyThatYear() {
         Browser browser = loggedInBrowser();
         browser.addExpense("Last day of 2023", "OTHER", "1000", "2023-12-31");
@@ -234,6 +327,14 @@ class ExpenseTrackerApiTests {
 
     private static String newEmail() {
         return "user-" + UUID.randomUUID() + "@example.com";
+    }
+
+    private static BigDecimal openingBalance(Browser browser, int year) {
+        return browser.get("/api/years/" + year).body().get("openingBalance").decimalValue();
+    }
+
+    private static Map<String, String> income(String description, String amount, String receivedOn) {
+        return Map.of("description", description, "amount", amount, "receivedOn", receivedOn);
     }
 
     private static Map<String, String> expense(String description, String category, String amount, String spentOn) {
@@ -283,6 +384,10 @@ class ExpenseTrackerApiTests {
 
         Response addExpense(String description, String category, String amount, String spentOn) {
             return send("POST", "/api/expenses", expense(description, category, amount, spentOn));
+        }
+
+        Response addIncome(String description, String amount, String receivedOn) {
+            return send("POST", "/api/income", income(description, amount, receivedOn));
         }
 
         HttpCookie cookie(String name) {

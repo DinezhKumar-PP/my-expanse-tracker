@@ -48,7 +48,7 @@ export default function AuthPage({ notice, onLogin }) {
       <div className="auth-cover">
         <div>
           <p className="auth-title">Expense Tracker</p>
-          <p>Your spending, year by year.</p>
+          <p>Your money, year by year.</p>
         </div>
         <p className="auth-year" aria-hidden="true">{thisYear()}</p>
       </div>
@@ -87,7 +87,7 @@ export default function AuthPage({ notice, onLogin }) {
 
         {DEMO_EMAIL && (
           <div className="auth-demo">
-            <p>Just looking? The demo account has three years of sample expenses.</p>
+            <p>Just looking? The demo account has three years of sample entries.</p>
             <button
               type="button"
               className="button quiet"

@@ -1,8 +1,9 @@
 # Expense Tracker
 
-Log in, record what you spend, and see each year's total by month and by category.
+Log in, record what you spend and what comes in, and see each year as a ledger with a running balance,
+along with its spending by month and by category.
 
-React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions and expenses.
+React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses and income.
 
 ## Run it
 
@@ -16,7 +17,16 @@ npm start
 Open http://localhost:5174 when the link appears, after about half a minute. The first start also creates the
 database, so allow a minute for it. Press Ctrl+C to stop everything.
 
-Create an account, or press **Open the demo account** on the login page to see three years of sample expenses.
+Create an account, or press **Open the demo account** on the login page to see three years of sample entries.
+
+## How the ledger works
+
+- An expense is a **debit** and income is a **credit**. The balance after each line is marked **Cr** when money
+  is left over, and **Dr** when more has gone out than came in.
+- Each year opens with the balance the year before it closed with. To start from money you already have, add it
+  as income.
+- Pick a month to see only that month, with the balance brought forward from the months before it.
+- Pick a category, or search, to add up only the entries that match, starting from zero.
 
 ## The database
 
@@ -44,14 +54,15 @@ then change `3307` to `3306` in `application-dev.properties`.
 npm test
 ```
 
-They run the whole backend over HTTP with an in-memory database, so MySQL does not need to be running.
+They check the ledger's sums, then run the whole backend over HTTP with an in-memory database, so MySQL does
+not need to be running.
 
 ## Where things are
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend. |
-| `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances. |
+| `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | Starts the project's MySQL server. |
 

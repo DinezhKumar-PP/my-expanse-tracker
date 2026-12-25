@@ -47,7 +47,34 @@ export async function login(email, password) {
 export const categories = () => request('GET', '/categories')
 export const years = () => request('GET', '/years')
 export const yearSummary = (year) => request('GET', `/years/${year}`)
-export const expenses = (year) => request('GET', `/expenses?year=${year}`)
-export const addExpense = (expense) => request('POST', '/expenses', expense)
-export const updateExpense = (id, expense) => request('PUT', `/expenses/${id}`, expense)
-export const deleteExpense = (id) => request('DELETE', `/expenses/${id}`)
+
+// The backend keeps expenses and income apart. The rest of the app sees both as ledger entries:
+// { type: 'expense' or 'income', id, description, category, amount, date }.
+const PATHS = { expense: '/expenses', income: '/income' }
+export const DATE_FIELDS = { expense: 'spentOn', income: 'receivedOn' }
+export const INCOME = 'INCOME' // stands in for a category on income, which has none
+
+function toEntry(type, item) {
+  return { ...item, type, date: item[DATE_FIELDS[type]], category: type === 'income' ? INCOME : item.category }
+}
+
+/** A year's entries, oldest first. On the same day, money that came in is written before money spent. */
+export async function entries(year) {
+  const [income, expenses] = await Promise.all([
+    request('GET', `/income?year=${year}`),
+    request('GET', `/expenses?year=${year}`),
+  ])
+  return [
+    ...income.map((item) => toEntry('income', item)),
+    ...expenses.map((item) => toEntry('expense', item)),
+  ].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** Changes the entry with this id, or adds a new one if there is no id. */
+export async function saveEntry(type, id, details) {
+  return toEntry(type, id
+    ? await request('PUT', `${PATHS[type]}/${id}`, details)
+    : await request('POST', PATHS[type], details))
+}
+
+export const deleteEntry = ({ type, id }) => request('DELETE', `${PATHS[type]}/${id}`)

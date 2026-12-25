@@ -22,3 +22,15 @@ CREATE TABLE IF NOT EXISTS expenses (
     CONSTRAINT ck_expenses_amount CHECK (amount > 0),
     INDEX ix_expenses_user_date (user_id, spent_on)
 );
+
+CREATE TABLE IF NOT EXISTS income (
+    id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT         NOT NULL,
+    description VARCHAR(140)   NOT NULL,
+    amount      DECIMAL(12, 2) NOT NULL,
+    received_on DATE           NOT NULL,
+    created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_income_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT ck_income_amount CHECK (amount > 0),
+    INDEX ix_income_user_date (user_id, received_on)
+);

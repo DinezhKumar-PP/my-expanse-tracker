@@ -3,12 +3,13 @@ import { money } from './format.js'
 /** Where the year's money went, largest first. */
 export default function CategoryBars({ summary, labels, selected, onSelect }) {
   const largest = summary.categories[0].total
+  const picked = summary.categories.some(({ category }) => category === selected)
   return (
     <section aria-labelledby="categories-heading">
       <div className="section-heading">
         <h2 id="categories-heading">Where it went</h2>
       </div>
-      <ul className={selected ? 'categories filtered' : 'categories'}>
+      <ul className={picked ? 'categories filtered' : 'categories'}>
         {summary.categories.map(({ category, total, count }) => {
           const share = (total / summary.total) * 100
           const details = `${share < 1 ? 'Under 1' : Math.round(share)}% of ${summary.year}, ${count} ${count === 1 ? 'expense' : 'expenses'}`

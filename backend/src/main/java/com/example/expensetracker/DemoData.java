@@ -3,6 +3,7 @@ package com.example.expensetracker;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -10,6 +11,9 @@ import java.util.Random;
 import com.example.expensetracker.expense.Category;
 import com.example.expensetracker.expense.Expense;
 import com.example.expensetracker.expense.ExpenseRepository;
+import com.example.expensetracker.income.Income;
+import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.user.UserAccount;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
 
@@ -20,7 +24,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** On the first start in development, creates a demo account with sample expenses for this year and the two before. */
+/** In development, creates a demo account with sample expenses and income for this year and the two before. */
 @Component
 @Profile("dev")
 class DemoData implements ApplicationRunner {
@@ -30,20 +34,23 @@ class DemoData implements ApplicationRunner {
     private static final String[] RIDES = { "Petrol", "Metro card top-up", "Auto to the station", "Cab to the airport" };
     private static final String[] FUN = { "Movie tickets", "Streaming subscription", "Concert tickets", "Board game" };
     private static final String[] SHOPS = { "New shoes", "Kitchen shelf", "Winter jacket", "Headphones" };
+    private static final String[] QUARTERLY_INTEREST = { "412.35", "468.90", "505.15", "537.60" };
 
     private final UserService users;
     private final UserAccountRepository accounts;
     private final ExpenseRepository expenses;
+    private final IncomeRepository income;
     private final Clock clock;
     private final String email;
     private final String password;
     private final Random random = new Random(2026); // fixed seed: everyone gets the same sample data
 
-    DemoData(UserService users, UserAccountRepository accounts, ExpenseRepository expenses, Clock clock,
-            @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
+    DemoData(UserService users, UserAccountRepository accounts, ExpenseRepository expenses, IncomeRepository income,
+            Clock clock, @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
         this.users = users;
         this.accounts = accounts;
         this.expenses = expenses;
+        this.income = income;
         this.clock = clock;
         this.email = email;
         this.password = password;
@@ -52,11 +59,36 @@ class DemoData implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (accounts.existsByEmail(email)) {
-            return;
-        }
-        Long userId = users.register("Demo User", email, password).getId();
         LocalDate today = LocalDate.now(clock);
+        Long userId = accounts.findByEmail(email).map(UserAccount::getId).orElse(null);
+        if (userId == null) {
+            userId = users.register("Demo User", email, password).getId();
+            expenses.saveAll(sampleExpenses(userId, today));
+        }
+        // Checked separately: demo accounts from before the ledger have expenses but no income.
+        if (!income.existsByUserId(userId)) {
+            income.saveAll(sampleIncome(userId, today));
+        }
+    }
+
+    private static List<Income> sampleIncome(Long userId, LocalDate today) {
+        List<Income> sample = new ArrayList<>();
+        for (int year = today.getYear() - 2; year <= today.getYear(); year++) {
+            int yearsAgo = today.getYear() - year;
+            for (int month = 1; month <= 12; month++) {
+                sample.add(new Income(userId, "Salary", BigDecimal.valueOf(54000 - 4000 * yearsAgo), LocalDate.of(year, month, 1)));
+            }
+            for (int quarter = 1; quarter <= 4; quarter++) {
+                sample.add(new Income(userId, "Savings account interest", new BigDecimal(QUARTERLY_INTEREST[quarter - 1]),
+                    YearMonth.of(year, quarter * 3).atEndOfMonth()));
+            }
+            sample.add(new Income(userId, "Diwali bonus", BigDecimal.valueOf(20000 - 2500 * yearsAgo), LocalDate.of(year, 10, 15)));
+        }
+        sample.removeIf(entry -> entry.getReceivedOn().isAfter(today));
+        return sample;
+    }
+
+    private List<Expense> sampleExpenses(Long userId, LocalDate today) {
         List<Expense> sample = new ArrayList<>();
         for (int year = today.getYear() - 2; year <= today.getYear(); year++) {
             int yearsAgo = today.getYear() - year;
@@ -66,7 +98,7 @@ class DemoData implements ApplicationRunner {
             addYearlyItems(sample, userId, year);
         }
         sample.removeIf(expense -> expense.getSpentOn().isAfter(today));
-        expenses.saveAll(sample);
+        return sample;
     }
 
     private void addMonth(List<Expense> sample, Long userId, int year, int month, int yearsAgo) {

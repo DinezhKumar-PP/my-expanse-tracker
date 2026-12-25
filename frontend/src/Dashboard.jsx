@@ -1,15 +1,21 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import * as api from './api.js'
 import CategoryBars from './CategoryBars.jsx'
-import DeleteExpense from './DeleteExpense.jsx'
-import ExpenseForm from './ExpenseForm.jsx'
-import ExpenseList from './ExpenseList.jsx'
-import { NO_FILTERS } from './filters.js'
+import DeleteEntry from './DeleteEntry.jsx'
+import EntryForm from './EntryForm.jsx'
 import { money, thisYear, yearOf } from './format.js'
+import { NO_FILTERS } from './ledger.js'
+import Ledger from './Ledger.jsx'
 import Modal from './Modal.jsx'
 import MonthChart from './MonthChart.jsx'
 
 const MESSAGE_MS = 5000
+
+const DIALOG_TITLES = {
+  add: { expense: 'Add an expense', income: 'Add income' },
+  edit: { expense: 'Edit expense', income: 'Edit income' },
+  delete: { expense: 'Delete this expense?', income: 'Delete this income?' },
+}
 
 export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [year, setYear] = useState(thisYear)
@@ -17,17 +23,18 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [data, setData] = useState(null)
   const [failed, setFailed] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
-  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', expense }
+  const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
+  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type: 'expense' | 'income', entry }
   const [message, setMessage] = useState('')
 
   const endSession = useEffectEvent(onSessionEnded)
 
   useEffect(() => {
     let outdated = false // the user has already moved on to another year
-    Promise.all([api.categories(), api.years(), api.yearSummary(year), api.expenses(year)])
-      .then(([categories, years, summary, expenses]) => {
+    Promise.all([api.categories(), api.years(), api.yearSummary(year), api.entries(year)])
+      .then(([categories, years, summary, entries]) => {
         if (outdated) return
-        setData({ categories, years, summary, expenses })
+        setData({ categories, years, summary, entries })
         setFailed(false)
       })
       .catch((error) => {
@@ -49,18 +56,19 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
   function handleSaved(saved) {
     if (dialog.action === 'add') {
-      setFilters(NO_FILTERS) // so the new expense is not filtered out of view
+      setFilters(NO_FILTERS) // so the new entry is not filtered out of view
       setMessage(`Added ${saved.description}, ${money(saved.amount)}`)
     } else {
       setMessage(`Saved ${saved.description}, ${money(saved.amount)}`)
     }
+    setOpenMonths({ ...openMonths, [saved.date.slice(0, 7)]: true })
     closeDialog()
     setYear(yearOf(saved))
     reload()
   }
 
-  function handleDeleted(expense) {
-    setMessage(`Deleted ${expense.description}`)
+  function handleDeleted(entry) {
+    setMessage(`Deleted ${entry.description}`)
     closeDialog()
     reload()
   }
@@ -88,7 +96,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       <main className="sheet">
         {failed && (
           <div className="banner" role="alert">
-            <p>Couldn’t load your expenses. The server may be restarting.</p>
+            <p>Couldn’t load your ledger. The server may be restarting.</p>
             <button type="button" className="link" onClick={reload}>Try again</button>
           </div>
         )}
@@ -98,35 +106,37 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               data={data}
               filters={filters}
               onFilter={setFilters}
-              onAdd={() => setDialog({ action: 'add' })}
-              onEdit={(expense) => setDialog({ action: 'edit', expense })}
-              onDelete={(expense) => setDialog({ action: 'delete', expense })}
+              openMonths={openMonths}
+              onOpenMonths={setOpenMonths}
+              onAdd={(type) => setDialog({ action: 'add', type })}
+              onEdit={(entry) => setDialog({ action: 'edit', type: entry.type, entry })}
+              onDelete={(entry) => setDialog({ action: 'delete', type: entry.type, entry })}
             />
           </div>
         ) : (
-          !failed && <p role="status">Loading your expenses…</p>
+          !failed && <p role="status">Loading your ledger…</p>
         )}
       </main>
 
-      {(dialog?.action === 'add' || dialog?.action === 'edit') && (
-        <Modal title={dialog.action === 'add' ? 'Add an expense' : 'Edit expense'} onClose={closeDialog}>
-          <ExpenseForm
-            expense={dialog.expense}
-            categories={data.categories}
-            onSaved={handleSaved}
-            onCancel={closeDialog}
-            onSessionEnded={onSessionEnded}
-          />
-        </Modal>
-      )}
-      {dialog?.action === 'delete' && (
-        <Modal title="Delete this expense?" onClose={closeDialog}>
-          <DeleteExpense
-            expense={dialog.expense}
-            onDeleted={handleDeleted}
-            onCancel={closeDialog}
-            onSessionEnded={onSessionEnded}
-          />
+      {dialog && (
+        <Modal title={DIALOG_TITLES[dialog.action][dialog.type]} onClose={closeDialog}>
+          {dialog.action === 'delete' ? (
+            <DeleteEntry
+              entry={dialog.entry}
+              onDeleted={handleDeleted}
+              onCancel={closeDialog}
+              onSessionEnded={onSessionEnded}
+            />
+          ) : (
+            <EntryForm
+              type={dialog.type}
+              entry={dialog.entry}
+              categories={data.categories}
+              onSaved={handleSaved}
+              onCancel={closeDialog}
+              onSessionEnded={onSessionEnded}
+            />
+          )}
         </Modal>
       )}
 
@@ -135,7 +145,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   )
 }
 
-/** One tab per year, newest first. This year always has one, even before its first expense. */
+/** One tab per year, newest first. This year always has one, even before its first entry. */
 function YearTabs({ years, selected, onSelect }) {
   const totals = new Map(years.map(({ year, total }) => [year, total]))
   for (const year of [thisYear(), selected]) {
@@ -159,9 +169,9 @@ function YearTabs({ years, selected, onSelect }) {
   )
 }
 
-function YearOverview({ data, filters, onFilter, onAdd, onEdit, onDelete }) {
-  const { categories, summary, expenses } = data
-  const labels = Object.fromEntries(categories.map(({ code, label }) => [code, label]))
+function YearOverview({ data, filters, onFilter, openMonths, onOpenMonths, onAdd, onEdit, onDelete }) {
+  const { categories, summary } = data
+  const labels = { [api.INCOME]: 'Income', ...Object.fromEntries(categories.map(({ code, label }) => [code, label])) }
   const isThisYear = summary.year === thisYear()
 
   return (
@@ -172,41 +182,38 @@ function YearOverview({ data, filters, onFilter, onAdd, onEdit, onDelete }) {
           <p className="headline-total">{money(summary.total)}</p>
           <Comparison summary={summary} isThisYear={isThisYear} />
         </div>
-        <button type="button" className="button" onClick={onAdd}>Add expense</button>
+        <div className="headline-actions">
+          <button type="button" className="button quiet" onClick={() => onAdd('income')}>Add income</button>
+          <button type="button" className="button" onClick={() => onAdd('expense')}>Add expense</button>
+        </div>
       </div>
 
-      {summary.count === 0 ? (
-        <div className="empty">
-          <h2>Nothing recorded for {summary.year} yet</h2>
-          <p>Add your first expense to see where the year’s money goes, month by month.</p>
-        </div>
-      ) : (
-        <>
-          <div className="charts">
-            <MonthChart
-              year={summary.year}
-              months={summary.months}
-              selected={filters.month}
-              onSelect={(month) => onFilter({ ...filters, month })}
-            />
-            <CategoryBars
-              summary={summary}
-              labels={labels}
-              selected={filters.category}
-              onSelect={(category) => onFilter({ ...filters, category })}
-            />
-          </div>
-          <ExpenseList
-            expenses={expenses}
-            categories={categories}
-            labels={labels}
-            filters={filters}
-            onFilter={onFilter}
-            onEdit={onEdit}
-            onDelete={onDelete}
+      {summary.count > 0 && (
+        <div className="charts">
+          <MonthChart
+            year={summary.year}
+            months={summary.months}
+            selected={filters.month}
+            onSelect={(month) => onFilter({ ...filters, month })}
           />
-        </>
+          <CategoryBars
+            summary={summary}
+            labels={labels}
+            selected={filters.category}
+            onSelect={(category) => onFilter({ ...filters, category })}
+          />
+        </div>
       )}
+      <Ledger
+        data={data}
+        labels={labels}
+        filters={filters}
+        onFilter={onFilter}
+        openMonths={openMonths}
+        onOpenMonths={onOpenMonths}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
     </>
   )
 }

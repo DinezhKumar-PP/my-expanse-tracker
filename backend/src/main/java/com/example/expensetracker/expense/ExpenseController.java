@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
-import com.example.expensetracker.ApiErrors;
+import com.example.expensetracker.Years;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -33,9 +33,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 class ExpenseController {
-
-    static final int FIRST_YEAR = 2000;
-    static final int LAST_YEAR = 2100;
 
     record ExpenseRequest(
         @NotBlank(message = "Enter a description")
@@ -78,11 +75,12 @@ class ExpenseController {
             .toList();
     }
 
+    /** Oldest first, the order of a ledger. */
     @GetMapping("/expenses")
-    List<ExpenseResponse> list(@RequestParam @Min(FIRST_YEAR) @Max(LAST_YEAR) int year,
+    List<ExpenseResponse> list(@RequestParam @Min(Years.FIRST) @Max(Years.LAST) int year,
             @AuthenticationPrincipal LoggedInUser user) {
         return expenses
-            .findByUserIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(user.getId(),
+            .findByUserIdAndSpentOnBetweenOrderBySpentOnAscIdAsc(user.getId(),
                 LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
             .stream()
             .map(ExpenseResponse::of)
@@ -92,7 +90,7 @@ class ExpenseController {
     @PostMapping("/expenses")
     @ResponseStatus(HttpStatus.CREATED)
     ExpenseResponse create(@Valid @RequestBody ExpenseRequest request, @AuthenticationPrincipal LoggedInUser user) {
-        checkDate(request.spentOn());
+        Years.check("spentOn", request.spentOn());
         Expense expense = new Expense(user.getId(), request.description(), request.category(),
             request.amount(), request.spentOn());
         return ExpenseResponse.of(expenses.save(expense));
@@ -101,7 +99,7 @@ class ExpenseController {
     @PutMapping("/expenses/{id}")
     ExpenseResponse update(@PathVariable Long id, @Valid @RequestBody ExpenseRequest request,
             @AuthenticationPrincipal LoggedInUser user) {
-        checkDate(request.spentOn());
+        Years.check("spentOn", request.spentOn());
         Expense expense = find(id, user);
         expense.update(request.description(), request.category(), request.amount(), request.spentOn());
         return ExpenseResponse.of(expenses.save(expense));
@@ -116,13 +114,5 @@ class ExpenseController {
     private Expense find(Long id, LoggedInUser user) {
         return expenses.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    }
-
-    /** Catches typos such as the year 0206, which would otherwise be saved where nobody looks. */
-    private static void checkDate(LocalDate date) {
-        if (date.getYear() < FIRST_YEAR || date.getYear() > LAST_YEAR) {
-            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "spentOn",
-                "Use a date between " + FIRST_YEAR + " and " + LAST_YEAR);
-        }
     }
 }
