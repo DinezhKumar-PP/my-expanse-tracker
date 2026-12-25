@@ -3,9 +3,9 @@
 Log in, record what you spend and what comes in, and see how each year is going. Behind the glass cards lies a
 lake: it is night while nothing is kept, and the sun rises as you keep more of what comes in.
 
-- **Overview** has the share you kept and how much of it is invested, a month's spending as a glass that fills up, the
-  climb to your next round sum, and every day of the year. Turn the dial to pick a month, and slide a button to add a regular expense again.
-  It also shows what you have at Groww, INDmoney and Dhan.
+- **Overview** has the share you kept and how much of it is invested, a month's spending as a glass that fills up, a
+  dial with the cash of each month, the climb to your next round sum, and every day of the year. Turn the dial to pick a
+  month, and slide a button to add a regular expense again. It also shows what you have at Groww, INDmoney and Dhan.
 - **Spending** is a wheel with a wedge for each category, next to the year month by month. What you invested stands
   beside the wheel, because it was not spent.
 - **Ledger** lists every entry with its debit, credit and the running balance.
@@ -77,7 +77,10 @@ As in most expense trackers, there are three kinds of entries:
 | **Invested** | Money you moved into savings or investments, such as a SIP or a fixed deposit | Goes down | Stays the same |
 | **Came in** | Salary, refunds, or the money you start with | Goes up | Goes up |
 
-- What you kept is what came in, less what you spent. Some of it is invested, and the rest is left in cash.
+- What you kept is what came in, less what you spent. Some of it is invested, and the rest is cash.
+- What is left at the end of a month is carried over into the next one, and from December into the new year. It does not
+  count as income again. The month's card on the overview starts with it, and pays from it what the income of the month
+  does not cover. A shortage is carried over as well.
 - When you take money out of savings, add it under **Invested, Taken out**. It goes back to your cash. It is not income,
   because you kept it before.
 - The climb on the overview counts your cash and what you put into investments together. The ledger's balance is cash.

@@ -55,6 +55,14 @@
 .dial-grip:active { cursor: grabbing; }
 .dial-knob { pointer-events: none; filter: drop-shadow(0 2px 5px rgb(3 6 22 / 0.6)); }
 
+.dial-pulse { fill: none; stroke: #e3d8ff; stroke-width: 1.6; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: pulse 2.8s ease-out infinite; }
+.cash { display: grid; font-size: 0.86rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.cash > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; }
+.cash dt { color: var(--ink-soft); }
+.cash dd { margin-left: auto; font-weight: 560; }
+.cash > :last-child { margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px solid var(--line); font-size: 1.1rem; letter-spacing: -0.02em; }
+.cash > :last-child :is(dt, dd) { font-weight: 620; color: inherit; }
+
 /* The expense that keeps coming back */
 
 .floating { position: relative; display: grid; place-items: center; }
@@ -175,10 +183,14 @@
   .again .slide, .again .button { grid-column: 1 / -1; }
   .value { font-size: 1.25rem; }
   .tumbler .button { padding-inline: 0.5rem; }
+  .cash > :last-child { font-size: 1rem; }
   .climb-words { width: 100%; padding: 1.1rem; background: linear-gradient(rgb(16 20 52 / 0.5), rgb(16 20 52 / 0.18) 36%, rgb(16 20 52 / 0.62) 72%, rgb(16 20 52 / 0.8)); }
   .strip-months .short { display: inline; }
   .strip-months .long { display: none; }
 }
 @media (max-width: 24.5rem) {
   .tumbler .button .icon { display: none; }
+  .dial { padding-inline: 1rem; }
+  .cash { font-size: 0.82rem; }
+  .cash > :last-child { font-size: 0.94rem; }
 }

@@ -285,5 +285,6 @@ function headlineFor(view, { summary, entries }, { cameIn, spent, kept, count })
   if (count === 0) return { amount: null, words: isThisYear ? 'A clear year ahead.' : `Nothing recorded in ${summary.year}.` }
   if (view === 'spending' || cameIn === 0) return { amount: Math.round(spent), words: `spent ${when}` }
   if (kept === 0) return { amount: null, words: 'Every rupee that came in was spent.' }
+  if (kept < 0 && summary.openingBalance + kept >= 0) return { amount: Math.round(-kept), words: 'used from earlier years.' }
   return { amount: Math.round(Math.abs(kept)), words: `${kept > 0 ? 'kept' : 'over'} ${when}` }
 }

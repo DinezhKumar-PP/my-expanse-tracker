@@ -63,11 +63,34 @@ test('the sun rises with the share that was kept', () => {
 })
 
 test("a month's glass holds its income or, without any, a usual month's spending", () => {
-  const months = monthFlows([income('2026-01-01', 200), expense('2026-01-02', 50), expense('2026-02-02', 150)])
-  assert.deepEqual(glassOf(months, 1), { holds: 200, isIncome: true, share: 0.25 })
-  assert.deepEqual(glassOf(months, 2), { holds: 100, isIncome: false, share: 1.5 })
-  assert.deepEqual(glassOf(months, 3), { holds: 100, isIncome: false, share: 0 })
-  assert.deepEqual(glassOf(monthFlows([]), 3), { holds: 0, isIncome: false, share: 0 })
+  const months = monthFlows([income('2026-01-01', 200), expense('2026-01-02', 50)])
+  assert.deepEqual(glassOf(months, 1), { holds: 200, of: 'income', share: 0.25, fromBefore: 0, over: 0 })
+  assert.deepEqual(glassOf(monthFlows([]), 3), { holds: 0, of: 'usual', share: 0, fromBefore: 0, over: 0 })
+
+  const withoutIncome = monthFlows([expense('2026-01-02', 50), expense('2026-02-02', 150)])
+  assert.deepEqual(glassOf(withoutIncome, 2), { holds: 100, of: 'usual', share: 1.5, fromBefore: 0, over: 0 })
+  assert.deepEqual(glassOf(withoutIncome, 3), { holds: 100, of: 'usual', share: 0, fromBefore: 0, over: 0 })
+})
+
+test('what a month leaves over is carried into the next one, across years too', () => {
+  const months = monthFlows([
+    income('2026-01-01', 1000), expense('2026-01-02', 600.1), investment('2026-01-07', 100),
+    expense('2026-03-02', 450), withdrawal('2026-04-01', 60.05),
+  ], 200.2)
+  assert.deepEqual(months.slice(0, 5).map(({ before, after }) => [before, after]),
+    [[200.2, 500.1], [500.1, 500.1], [500.1, 50.1], [50.1, 110.15], [110.15, 110.15]])
+  assert.deepEqual([months[0].cameIn, months[1].cameIn, months[2].kept], [1000, 0, -450]) // carried money is no income
+  assert.deepEqual(monthFlows([expense('2026-01-02', 5)], -10)[1].before, -15) // and a shortage is carried as well
+})
+
+test('money from earlier months pays for what the income of a month does not cover', () => {
+  const december = (cameIn, spent, before) => glassOf(monthFlows([income('2026-01-01', cameIn), expense('2026-01-02', spent)], before), 1)
+  assert.deepEqual(december(540, 586.95, 3000), { holds: 540, of: 'income', share: 1, fromBefore: 46.95, over: 0 })
+  assert.deepEqual(december(540, 640.5, 100.5), { holds: 540, of: 'income', share: 1, fromBefore: 100.5, over: 0 })
+  assert.deepEqual(december(100, 300, 50), { holds: 100, of: 'income', share: 2, fromBefore: 50, over: 150 })
+  assert.deepEqual(december(100, 300, -50), { holds: 100, of: 'income', share: 3, fromBefore: 0, over: 200 })
+  assert.deepEqual(december(0, 25, 100), { holds: 100, of: 'leftOver', share: 0.25, fromBefore: 0, over: 0 })
+  assert.deepEqual(december(0, 150, 100), { holds: 100, of: 'leftOver', share: 1.5, fromBefore: 0, over: 50 })
 })
 
 test('the climb goes to the next round sum', () => {

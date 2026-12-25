@@ -15,7 +15,7 @@ import './overview.css'
 /** The year at a glance. */
 export default function Overview({ data, flow, labels, month, isThisYear, onMonth, onAdd, onEdit, onRepeat, onSpending, onLedger, brokers, onConnect }) {
   const { summary, entries } = data
-  const months = useMemo(() => monthFlows(entries), [entries])
+  const months = useMemo(() => monthFlows(entries, summary.openingBalance), [entries, summary])
   const habit = useMemo(() => mostRepeated(entries), [entries])
   const climb = useMemo(() => {
     const sofar = keptSoFar(entries, summary.openingBalance + summary.openingInvested)

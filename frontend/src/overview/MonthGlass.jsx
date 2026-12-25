@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { money, MONTHS } from '../format.js'
+import { money, monthBefore, MONTHS } from '../format.js'
 import { glassOf } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
@@ -8,13 +8,13 @@ import Painting from '../ui/Painting.jsx'
 import { useGlide } from '../ui/useGlide.js'
 import tumbler from './tumbler.glsl?raw'
 
-/** What was spent in a month, poured into a glass that holds what came in. */
+/** What was spent in a month, poured into a glass that holds what came in. Money from earlier months helps out. */
 export default function MonthGlass({ months, month, onAdd }) {
   const { spent } = months[month - 1]
   const glass = glassOf(months, month)
   const fill = useGlide(Math.min(1.15, glass.share), { stiffness: 36, damping: 10 })
   const stir = useRef(0)
-  const over = useRef(0) // 1 once it has turned orange, because more was spent than the glass holds
+  const over = useRef(0) // 1 once it has turned orange, because more was spent than there was
 
   function values() {
     const speed = fill.getVelocity()
@@ -34,14 +34,17 @@ export default function MonthGlass({ months, month, onAdd }) {
       <h2 id="tumbler-heading">Spent in {MONTHS[month - 1]}</h2>
       <Painting className="art" shader={tumbler} values={values} />
       <p className="value"><Counter value={spent} /></p>
-      <p className="note">{noteFor(glass, spent)}</p>
+      <p className="note">{noteFor(glass, month)}</p>
       <button type="button" className="button wide warm" onClick={onAdd}><Icon name="plus" />Add expense</button>
     </Card>
   )
 }
 
-function noteFor({ holds, isIncome, share }, spent) {
-  if (isIncome) return share > 1 ? `${money(spent - holds)} more than came in` : `of ${money(holds)} that came in`
+function noteFor({ holds, of, fromBefore, over }, month) {
+  if (over > 0) return `${money(over)} more than ${of === 'income' && fromBefore === 0 ? 'came in' : 'you had'}`
+  if (fromBefore > 0) return `${money(fromBefore)} of it from earlier months`
+  if (of === 'income') return `of ${money(holds)} that came in`
+  if (of === 'leftOver') return `of ${money(Math.round(holds))} left from ${monthBefore(month)}`
   if (holds === 0) return 'Nothing spent yet'
   return `Usually ${money(Math.round(holds))} a month`
 }

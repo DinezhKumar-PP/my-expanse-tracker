@@ -38,7 +38,7 @@ export default function KeptRing({ flow, onAdd }) {
         <Stat name="Spent" amount={spent} />
         {/* What was kept is made up of these two. */}
         {invested !== 0 && <Stat name={invested > 0 ? 'Invested' : 'Out of savings'} amount={invested} dot="green" />}
-        {invested !== 0 && <Stat name={kept < invested ? 'Out of your cash' : 'Left in cash'} amount={kept - invested} dot="warm" />}
+        {invested !== 0 && <Stat name={kept < invested ? 'Out of your cash' : 'Kept in cash'} amount={kept - invested} dot="warm" />}
       </dl>
       <button type="button" className="button wide" onClick={onAdd}><Icon name="plus" />Add income</button>
     </Card>

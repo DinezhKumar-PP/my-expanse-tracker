@@ -1,7 +1,7 @@
 import { motion, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import moonUrl from '../art/moon.webp'
-import { money, MONTHS } from '../format.js'
+import { money, monthBefore, MONTHS } from '../format.js'
 import { brightness } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
@@ -12,7 +12,10 @@ const MOON = 60
 const MONTH_ANGLE = 30 // degrees. December is at the top, where a clock has 12.
 const STEPS = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3, Home: -12, End: 12 }
 
-/** A dial that turns through the months. The moon waxes with the share of the month's money that was kept. */
+/**
+ * A dial that turns through the months. The moon waxes with the share of the month's money that was kept. Below it is a
+ * small ledger of the month's cash, which starts with what the month before left over.
+ */
 export default function MonthDial({ months, month, onMonth }) {
   const flow = months[month - 1]
   const dial = useRef(null)
@@ -45,7 +48,9 @@ export default function MonthDial({ months, month, onMonth }) {
     onMonth(Math.min(12, Math.max(1, month + STEPS[event.key])))
   }
 
-  const result = resultOf(flow)
+  const hasIncome = months[0].before > 0 || months.some(({ cameIn }) => cameIn > 0)
+  const cash = hasIncome ? cashOf(flow, month) : null
+  const result = cash ? { amount: Math.abs(flow.after), words: flow.after < 0 ? 'short' : 'in hand' } : resultOf(flow)
   return (
     <Card className="dial" aria-labelledby="dial-heading">
       <h2 id="dial-heading">{MONTHS[month - 1]}</h2>
@@ -59,7 +64,7 @@ export default function MonthDial({ months, month, onMonth }) {
         aria-valuemin={1}
         aria-valuemax={12}
         aria-valuenow={month}
-        aria-valuetext={`${MONTHS[month - 1]}, ${result.amount === null ? '' : `${money(result.amount)} `}${result.words}`}
+        aria-valuetext={`${MONTHS[month - 1]}, ${result.amount === null ? '' : `${money(Math.round(result.amount))} `}${result.words}`}
         onKeyDown={step}
       >
         <defs>
@@ -95,10 +100,24 @@ export default function MonthDial({ months, month, onMonth }) {
           onPointerDown={grab}
           onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && turn(event)}
         />
+        <motion.circle className="dial-pulse" cx={knobX} cy={knobY} r="11.5" />
         <motion.circle className="dial-knob" cx={knobX} cy={knobY} r="11.5" fill="url(#dial-bead)" />
       </svg>
-      <p className="value">{result.amount !== null && <Counter value={result.amount} />} {result.words}</p>
-      <p className="note">Turn the dial to pick a month</p>
+      {cash ? (
+        <dl className="cash">
+          {cash.map(({ key, name, amount, sign = '' }) => (
+            <div key={key}>
+              <dt>{name}</dt>
+              <dd>{sign}<Counter value={Math.round(Math.abs(amount))} /></dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <>
+          <p className="value">{result.amount !== null && <Counter value={result.amount} />} {result.words}</p>
+          <p className="note">Turn the dial to pick a month</p>
+        </>
+      )}
     </Card>
   )
 }
@@ -107,6 +126,20 @@ function resultOf({ count, cameIn, spent, kept }) {
   if (count === 0) return { amount: null, words: 'Nothing yet' }
   if (cameIn === 0) return { amount: spent, words: 'spent' }
   return kept < 0 ? { amount: -kept, words: 'over' } : { amount: kept, words: 'kept' }
+}
+
+/**
+ * A month's cash from the first line to the last: what the month before left, what was kept or used of it, what went into
+ * investments, and what is left for the next month. Null as long as only the month itself has something to tell.
+ */
+function cashOf({ kept, invested, before, after }, month) {
+  if (before === 0 && invested === 0) return null
+  const last = monthBefore(month).slice(0, 3)
+  const lines = [{ key: 'after', name: after < 0 ? 'Short' : 'In hand', amount: after }]
+  if (invested !== 0) lines.unshift({ key: 'invested', name: invested > 0 ? 'Invested' : 'Taken out', amount: invested, sign: invested > 0 ? '-' : '+' })
+  if (kept !== 0) lines.unshift({ key: 'kept', name: kept > 0 ? 'Kept' : before + kept < 0 ? 'Over' : 'Used', amount: kept, sign: kept > 0 ? '+' : '-' })
+  if (before !== 0) lines.unshift({ key: 'before', name: before < 0 ? `Short in ${last}` : `From ${last}`, amount: before, sign: before < 0 ? '-' : '' })
+  return lines
 }
 
 /** The dark part of a moon of which 0 to 1 is lit, from the right. The path runs down the left edge and back. */

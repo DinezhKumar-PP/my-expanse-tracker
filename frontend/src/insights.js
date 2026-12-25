@@ -31,8 +31,18 @@ function flows(entries, length, groupOf) {
  */
 export const yearFlow = (entries) => flows(entries, 1, () => 0)[0]
 
-/** The same for each month, January first. */
-export const monthFlows = (entries) => flows(entries, 12, (entry) => monthOf(entry) - 1)
+/**
+ * The same for each month, January first, with the cash before and after it. What is left at the end of a month is
+ * carried over into the next one. It is not income there, because it came in earlier.
+ */
+export function monthFlows(entries, opening = 0) {
+  let cash = toPaise(opening)
+  return flows(entries, 12, (entry) => monthOf(entry) - 1).map((flow) => {
+    const before = cash
+    cash += toPaise(flow.kept) - toPaise(flow.invested)
+    return { ...flow, before: before / 100, after: cash / 100 }
+  })
+}
 
 /** The same for each day, 1 January first. */
 export const dayFlows = (entries, year) => flows(entries, daysIn(year), (entry) => dayOfYear(entry.date) - 1)
@@ -55,13 +65,29 @@ export function brightness(flow) {
 /** How high the sun stands over the lake: 0 is night and 1 is full day. The first rupees kept lift it fastest. */
 export const sunHeight = (flow) => brightness(flow) ** 0.7
 
-/** How full a month's glass is. It holds what came in that month or, without income, what is usually spent. */
+/**
+ * How full a month's glass is. It holds what came in that month. When more is spent, money left over from earlier months
+ * pays the rest, and the glass only runs over when that is used up as well. Without income the glass holds the money
+ * that was left over or, without that either, what is usually spent.
+ */
 export function glassOf(months, month) {
-  const { cameIn, spent } = months[month - 1]
-  if (cameIn > 0) return { holds: cameIn, isIncome: true, share: spent / cameIn }
-  const spending = months.filter((flow) => flow.spent > 0)
-  const usual = spending.reduce((total, flow) => total + flow.spent, 0) / (spending.length || 1)
-  return { holds: usual, isIncome: false, share: usual > 0 ? spent / usual : 0 }
+  const { cameIn, spent, before } = months[month - 1]
+  const leftOver = Math.max(0, before)
+  const had = sumOf([cameIn, leftOver])
+  if (had === 0) {
+    const spending = months.filter((flow) => flow.spent > 0)
+    const usual = spending.reduce((total, flow) => total + flow.spent, 0) / (spending.length || 1)
+    return { holds: usual, of: 'usual', share: usual > 0 ? spent / usual : 0, fromBefore: 0, over: 0 }
+  }
+  const holds = cameIn || leftOver
+  const over = Math.max(0, sumOf([spent, -had]))
+  return {
+    holds,
+    of: cameIn > 0 ? 'income' : 'leftOver',
+    share: over > 0 ? spent / had : Math.min(1, spent / holds),
+    fromBefore: cameIn > 0 ? Math.max(0, sumOf([spent, -cameIn, -over])) : 0,
+    over,
+  }
 }
 
 /** The next round sum above a balance: 4,68,243 climbs to 5,00,000. */
