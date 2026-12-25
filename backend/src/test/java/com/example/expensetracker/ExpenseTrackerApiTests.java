@@ -14,9 +14,12 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -57,8 +60,25 @@ class ExpenseTrackerApiTests {
     @TestBean
     Clock clock;
 
+    private static Instant now;
+
     static Clock clock() {
-        return Clock.fixed(Instant.parse("2026-03-10T06:00:00Z"), ZoneOffset.UTC);
+        return new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Instant instant() {
+                return now;
+            }
+        };
     }
 
     @DynamicPropertySource
@@ -66,10 +86,12 @@ class ExpenseTrackerApiTests {
         for (String broker : List.of("groww", "indmoney", "dhan")) {
             settings.add("app.brokers." + broker, () -> BROKERS.address() + "/" + broker);
         }
+        settings.add("app.demo.email", () -> "demo@example.com");
     }
 
     @BeforeEach
     void openTheMarket() {
+        now = Instant.parse("2026-03-10T06:00:00Z");
         BROKERS.priceOfReliance = "1400.50";
     }
 
@@ -125,6 +147,49 @@ class ExpenseTrackerApiTests {
 
         browser.login(browser.email, PASSWORD);
         assertThat(browser.cookie("EXPENSE_SESSION").getValue()).isNotEqualTo(session.getValue());
+    }
+
+    @Test
+    void guessingAPasswordClosesTheLoginForAWhile() {
+        String email = newEmail();
+        Browser stranger = new Browser();
+        stranger.register("Asha", email, PASSWORD);
+        stranger.fromOutside = true;
+        for (int guess = 1; guess <= 10; guess++) {
+            assertThat(stranger.login(email, "guess-number-" + guess).status()).isEqualTo(401);
+        }
+        Response closed = stranger.login(" " + email.toUpperCase(Locale.ROOT), PASSWORD); // now even the right one is refused
+        assertThat(closed.status()).isEqualTo(403);
+        assertThat(closed.fieldError("form")).isEqualTo("Too many wrong passwords. Wait 15 minutes, then try again");
+        assertThat(stranger.get("/api/years").status()).isEqualTo(401);
+        assertThat(new Browser().login(email, PASSWORD).status()).isEqualTo(204); // on this PC it stays open
+
+        now = now.plus(Duration.ofMinutes(15));
+        assertThat(stranger.login(email, "one-more-guess").status()).isEqualTo(401);
+        assertThat(stranger.login(email, PASSWORD).status()).isEqualTo(204);
+    }
+
+    @Test
+    void theDemoAccountOnlyOpensOnThisPc() {
+        Browser visitor = new Browser();
+        visitor.register("Demo User", "demo@example.com", PASSWORD);
+        visitor.fromOutside = true;
+        for (String spelling : List.of("demo@example.com", " Demo@Example.com", "demo@example.com\u0001")) {
+            Response refused = visitor.login(spelling, PASSWORD);
+            assertThat(refused.status()).isEqualTo(403);
+            assertThat(refused.fieldError("form")).isEqualTo("The demo account only opens on the PC that runs this app");
+        }
+        assertThat(visitor.get("/api/years").status()).isEqualTo(401);
+        visitor.fromOutside = false;
+        assertThat(visitor.login("demo@example.com", PASSWORD).status()).isEqualTo(204);
+    }
+
+    @Test
+    void cookiesOfAnHttpsAddressStayOnHttps() throws Exception {
+        HttpRequest throughATunnel = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me"))
+            .header("X-Forwarded-Proto", "https").build();
+        assertThat(HttpClient.newHttpClient().send(throughATunnel, BodyHandlers.discarding()).headers().allValues("Set-Cookie"))
+            .isNotEmpty().allMatch(cookie -> cookie.contains("Secure"));
     }
 
     @Test
@@ -529,6 +594,7 @@ class ExpenseTrackerApiTests {
         private final CookieManager cookies = new CookieManager();
         private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
         private boolean sendCsrfHeader = true;
+        private boolean fromOutside;
         private String email;
 
         Browser() {
@@ -583,6 +649,9 @@ class ExpenseTrackerApiTests {
             HttpCookie csrf = cookie("XSRF-TOKEN");
             if (sendCsrfHeader && csrf != null) {
                 request.header("X-XSRF-TOKEN", csrf.getValue());
+            }
+            if (fromOutside) {
+                request.header("X-From-Outside", "yes");
             }
             return request;
         }

@@ -8,14 +8,13 @@ import com.example.expensetracker.ApiErrors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.ErrorResponseException;
 
 @Service
-public class UserService implements UserDetailsService {
+public class UserService {
 
     /** BCrypt cannot hash more than this. */
     private static final int MAX_PASSWORD_BYTES = 72;
@@ -56,9 +55,8 @@ public class UserService implements UserDetailsService {
         accounts.save(account);
     }
 
-    /** Called by Spring Security when someone logs in. */
-    @Override
-    public UserDetails loadUserByUsername(String email) {
+    /** The account someone is trying to log in to. LoginGuard checks the password. */
+    UserDetails findForLogin(String email) {
         return accounts.findByEmail(normalize(email))
             .map(LoggedInUser::new)
             .orElseThrow(() -> new UsernameNotFoundException("No account with this email"));

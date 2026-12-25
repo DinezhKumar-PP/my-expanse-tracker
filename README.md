@@ -33,6 +33,23 @@ Open http://localhost:5174 when the link appears, after about half a minute. Pre
 
 Create an account, or press **Open the demo account** on the login page to see three years of sample entries.
 
+## Open it from anywhere
+
+While the app runs, a second terminal can give it a public address, through a free Cloudflare tunnel:
+
+```powershell
+npm run share
+```
+
+It prints an address like `https://some-words.trycloudflare.com`, which works on any phone or computer. This needs
+Cloudflare's program: `winget install Cloudflare.cloudflared`.
+
+- The address works while this PC is on and both commands are running. Every start gives a new one.
+- Everyone who has the address can open the login page and create an account. Nobody can see another account.
+- Visitors get the finished app, never the project's files.
+- The demo account opens on this PC only, because its password is in this repository.
+- Ten wrong passwords close an account's login to visitors for 15 minutes.
+
 ## How the ledger works
 
 - An expense is a **debit** and income is a **credit**. The balance after each line is marked **Cr** when money
@@ -91,9 +108,10 @@ not need to be running.
 | `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances, `insights.js` what the overview says, and `brokers.js` reads the brokers. |
 | `frontend/src/overview`, `spending`, `ledger` | The three views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, and `broker/` the brokers and their tokens. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, and `broker/` the brokers and their tokens. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | Creates the database and the app's MySQL user. |
+| `scripts` | `share.mjs` opens the tunnel for a public address. |
 
 ## Animation
 
@@ -103,9 +121,9 @@ WebGL a still picture stands in, and people who set their system to reduce motio
 
 ## Before putting it online
 
-This is set up for local development. To run it for real:
+This is set up for one PC, and `npm run share` is for you and people you know. To run it for real:
 
 - Serve it over HTTPS, and set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for the backend, and `TOKEN_KEY_FILE` for
   where to keep the key to the brokers' tokens. The demo account and the password in `application-dev.properties` are
   only used by `npm start`, never by the packaged jar.
-- Add a way to reset a forgotten password, and a limit on failed login attempts. Neither exists yet.
+- Add a way to reset a forgotten password. There is none yet.

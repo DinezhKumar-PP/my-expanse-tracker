@@ -1,0 +1,34 @@
+// Gives the app a public address through a Cloudflare tunnel, for as long as this runs: npm run share
+// "npm start" has to be running too. Every start gets a new address.
+
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { setTimeout } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { build, preview } from 'vite';
+
+const root = fileURLToPath(new URL('../frontend', import.meta.url));
+await build({ root, logLevel: 'warn' });
+const { config } = await preview({ root });
+
+const tunnel = spawn('cloudflared', [
+  'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://localhost:${config.preview.port}`,
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+
+tunnel.on('error', () => {
+  console.error('Cloudflare\'s program is missing. Install it with: winget install Cloudflare.cloudflared');
+  process.exit(1);
+});
+tunnel.on('exit', (code) => process.exit(code ?? 1));
+process.on('exit', () => tunnel.kill());
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit());
+
+let address;
+for await (const line of createInterface({ input: tunnel.stderr })) {
+  address ??= line.match(/https:\/\/[\w-]+\.trycloudflare\.com/)?.[0];
+  if (line.includes(' ERR ')) console.error(line);
+  if (line.includes('Registered tunnel connection')) {
+    await setTimeout(5000); // whoever asks for a new name too early is told for minutes that there is none
+    console.log(`The app is open to everyone who has this address: ${address}`);
+  }
+}

@@ -1,11 +1,16 @@
 package com.example.expensetracker;
 
+import java.util.Map;
+
 import jakarta.servlet.DispatcherType;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
@@ -24,7 +29,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json) throws Exception {
         http
             .authorizeHttpRequests(requests -> requests
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -38,9 +43,16 @@ class SecurityConfig {
                 .successHandler((request, response, user) ->
                     response.setStatus(HttpStatus.NO_CONTENT.value()))
                 .failureHandler((request, response, failure) -> {
-                    // A database problem must not be reported as a wrong password.
-                    boolean ourFault = failure instanceof AuthenticationServiceException;
-                    response.setStatus((ourFault ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.UNAUTHORIZED).value());
+                    switch (failure) {
+                        case AccountStatusException closed -> { // LoginGuard says why
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            json.writeValue(response.getOutputStream(), Map.of("errors", Map.of("form", closed.getMessage())));
+                        }
+                        // A database problem must not be reported as a wrong password.
+                        case AuthenticationServiceException ours -> response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+                        default -> response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                    }
                 }))
             .logout(logout -> logout
                 .logoutUrl("/api/auth/logout")

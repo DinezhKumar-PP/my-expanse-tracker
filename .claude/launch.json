@@ -4,11 +4,14 @@
     {
       "name": "start",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "start"
-      ],
+      "runtimeArgs": ["run", "start"],
       "port": 5174
+    },
+    {
+      "name": "share",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "share"],
+      "port": 4174
     }
   ]
 }
