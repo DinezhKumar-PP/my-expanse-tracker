@@ -1,0 +1,24 @@
+-- The app's tables. Runs every time the backend starts; existing tables are left alone.
+-- Login sessions live in SPRING_SESSION and SPRING_SESSION_ATTRIBUTES, which Spring creates itself.
+
+CREATE TABLE IF NOT EXISTS users (
+    id            BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name          VARCHAR(80)  NOT NULL,
+    email         VARCHAR(254) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_users_email UNIQUE (email)
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT         NOT NULL,
+    description VARCHAR(140)   NOT NULL,
+    category    VARCHAR(30)    NOT NULL,
+    amount      DECIMAL(12, 2) NOT NULL,
+    spent_on    DATE           NOT NULL,
+    created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_expenses_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT ck_expenses_amount CHECK (amount > 0),
+    INDEX ix_expenses_user_date (user_id, spent_on)
+);

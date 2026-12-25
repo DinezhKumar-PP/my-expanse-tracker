@@ -1,0 +1,911 @@
+/* Modelled on a bahi-khata, the red cloth-bound account book opened fresh each year:
+   a stitched red cover, one index tab per year, blue ink, and a red rule beside the amounts. */
+
+:root {
+  color-scheme: light;
+
+  --cover: #9c1c2b;
+  --thread: rgb(255 255 255 / 0.5);
+  --margin-rule: rgb(156 28 43 / 0.35);
+  --desk: #eceef4;
+  --sheet: #ffffff;
+  --ink: #171b34;
+  --ink-soft: #5b617b;
+  --rule: #dfe3ee;
+  --rule-strong: #b3bacf;
+  --blue: #2c46bd; /* charts, buttons and links */
+  --blue-dark: #21369a;
+  --blue-faded: #b9c4ee;
+  --blue-wash: #eef1fc;
+  --danger: #b3261e;
+
+  --gutter: clamp(16px, 4vw, 44px);
+
+  font-family: 'Anek Latin Variable', system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--desk);
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul,
+table {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Buttons and form fields */
+
+.button {
+  padding: 10px 20px;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: var(--blue-dark);
+}
+
+.button.quiet {
+  border-color: var(--rule-strong);
+  background: transparent;
+  color: var(--ink);
+}
+
+.button.quiet:hover {
+  background: var(--blue-wash);
+}
+
+.button.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.button.danger:hover {
+  background: #8f1d17;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  color: var(--blue-dark);
+}
+
+input,
+select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--sheet);
+}
+
+input[aria-invalid],
+select[aria-invalid] {
+  border-color: var(--danger);
+}
+
+form {
+  display: grid;
+  gap: 18px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  width: 100%;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.hint {
+  color: var(--ink-soft);
+}
+
+.error {
+  color: var(--danger);
+}
+
+/* Login page */
+
+.startup {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  color: var(--ink-soft);
+}
+
+.auth {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  min-height: 100dvh;
+  background: var(--sheet);
+}
+
+.auth-cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  padding: 64px;
+  overflow: hidden;
+  background: var(--cover);
+  color: #fff;
+}
+
+/* Four rows of running stitch, one along each edge */
+.auth-cover::before {
+  content: '';
+  position: absolute;
+  inset: 28px;
+  --across: repeating-linear-gradient(90deg, var(--thread) 0 11px, transparent 11px 19px);
+  --down: repeating-linear-gradient(var(--thread) 0 11px, transparent 11px 19px);
+  background:
+    var(--across) top / 100% 2px no-repeat,
+    var(--across) bottom / 100% 2px no-repeat,
+    var(--down) left / 2px 100% no-repeat,
+    var(--down) right / 2px 100% no-repeat;
+  pointer-events: none;
+}
+
+.auth-title {
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  font-stretch: 110%;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.auth-year {
+  font-size: clamp(5rem, 15vw, 13rem);
+  font-weight: 700;
+  font-stretch: 100%;
+  line-height: 0.75;
+  letter-spacing: -0.03em;
+}
+
+.auth-main {
+  display: grid;
+  gap: 24px;
+  align-content: center;
+  width: min(100%, 420px);
+  margin-inline: auto;
+  padding: 48px 24px;
+}
+
+.auth-main h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.auth-demo {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--blue-wash);
+}
+
+/* The cover and its year tabs */
+
+.cover {
+  background: var(--cover);
+  color: #fff;
+}
+
+.cover :focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+
+.topbar,
+.year-tabs,
+.sheet {
+  width: min(100%, 1200px);
+  margin-inline: auto;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px var(--gutter);
+}
+
+.brand {
+  margin-right: auto;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 110%;
+  white-space: nowrap;
+}
+
+.user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--thread);
+  border-radius: 8px;
+  background: transparent;
+}
+
+.logout:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.year-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 18px var(--gutter) 0;
+  overflow-x: auto;
+  background: repeating-linear-gradient(90deg, var(--thread) 0 11px, transparent 11px 19px) top / 100% 2px no-repeat;
+}
+
+.year-tab {
+  display: grid;
+  min-width: 128px;
+  padding: 10px 18px 8px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: rgb(255 255 255 / 0.14);
+  text-align: left;
+  line-height: 1.3;
+}
+
+.year-tab:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+
+.year-tab strong {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.year-tab[aria-current] {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.year-tab[aria-current]:focus-visible {
+  outline-color: var(--blue);
+}
+
+/* The year's page */
+
+.sheet {
+  min-height: 70vh;
+  padding: 40px var(--gutter) 72px;
+  background: var(--sheet);
+}
+
+/* While another year loads, keep the old one in place but faded */
+.stale {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 28px;
+  padding: 12px 16px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+}
+
+.headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  color: var(--ink-soft);
+}
+
+.headline h1 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.headline-total {
+  color: var(--ink);
+  font-size: clamp(2.75rem, 8vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.empty {
+  margin-top: 40px;
+  padding-top: 40px;
+  border-top: 1px solid var(--rule);
+}
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+  gap: 56px;
+  margin-top: 36px;
+  padding-block: 32px 44px;
+  border-block: 1px solid var(--rule);
+}
+
+/* Lets the month chart grow as tall as the list of categories beside it */
+.charts > section {
+  display: flex;
+  flex-direction: column;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+button:hover > .tooltip,
+button:hover > .column-bar > .tooltip,
+button:focus-visible > .tooltip,
+button:focus-visible > .column-bar > .tooltip {
+  visibility: visible;
+}
+
+/* Month by month */
+
+.plot {
+  position: relative;
+  flex: 1 0 280px;
+  margin: 36px 0 32px 52px;
+}
+
+.gridline {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.gridline:first-child {
+  border-color: var(--rule-strong);
+}
+
+.gridline span {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+}
+
+.column {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.column-bar {
+  position: relative;
+  width: min(24px, 64%);
+  border-radius: 4px 4px 0 0;
+  background: var(--blue);
+  transition: height 0.35s ease-out;
+}
+
+.column:hover .column-bar {
+  background: var(--blue-dark);
+}
+
+.filtered .column:not([aria-pressed='true']) .column-bar {
+  background: var(--blue-faded);
+}
+
+.column-label,
+.column .tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.column-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.column:hover .column-label,
+.column:focus-visible .column-label {
+  visibility: hidden;
+}
+
+/* Keep the tooltips of the outer months inside the page */
+.column:nth-child(-n + 2) .tooltip {
+  left: 0;
+  transform: none;
+}
+
+.column:nth-child(n + 11) .tooltip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.column-name {
+  position: absolute;
+  top: calc(100% + 6px);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.column[aria-pressed='true'] .column-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.month-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.month-table th,
+.month-table td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+}
+
+.month-table thead th {
+  color: var(--ink-soft);
+}
+
+/* Where it went */
+
+.categories {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  gap: 2px 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.categories li,
+.category {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.category {
+  position: relative;
+  align-items: center;
+  margin-inline: -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.category:hover {
+  background: var(--blue-wash);
+}
+
+.category-bar {
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--blue);
+  transition: width 0.35s ease-out;
+}
+
+.category-total {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.filtered .category:not([aria-pressed='true']) .category-bar {
+  background: var(--blue-faded);
+}
+
+.category[aria-pressed='true'] {
+  font-weight: 700;
+}
+
+.category .tooltip {
+  right: 8px;
+  bottom: calc(100% - 2px);
+  font-weight: 400;
+}
+
+/* The list of expenses */
+
+.expenses {
+  padding-top: 40px;
+}
+
+.expenses .section-heading p {
+  color: var(--ink-soft);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.filters input {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.no-matches {
+  padding-block: 28px;
+  color: var(--ink-soft);
+}
+
+.expense-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.expense-table th,
+.expense-table td {
+  padding: 9px 16px 9px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.expense-table thead th {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.expense-table .month-row > * {
+  padding-top: 28px;
+  border-bottom-color: var(--rule-strong);
+  font-weight: 700;
+}
+
+.expense-table tbody tr:not(.month-row):hover {
+  background: var(--blue-wash);
+}
+
+.expense-table .date {
+  width: 88px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.expense-table .amount,
+.month-table .amount {
+  text-align: right;
+}
+
+/* The red margin rule of an account book */
+.expense-table .amount {
+  width: 132px;
+  padding-inline: 16px 8px;
+  border-left: 1px solid var(--margin-rule);
+}
+
+.expense-table .row-actions {
+  width: 84px;
+  padding: 0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+}
+
+.icon-button:hover {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.icon-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.narrow-only {
+  display: none;
+}
+
+.show-more {
+  display: block;
+  margin: 28px auto 0;
+}
+
+/* Dialogs and messages */
+
+.modal {
+  width: min(460px, calc(100vw - 32px));
+  padding: 28px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgb(23 27 52 / 0.3);
+}
+
+.modal::backdrop {
+  background: rgb(23 27 52 / 0.5);
+}
+
+.modal h2 {
+  margin-bottom: 18px;
+  font-size: 1.5rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.modal p + .modal-actions {
+  margin-top: 24px;
+}
+
+.modal p + .error {
+  margin-top: 12px;
+}
+
+.message {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.message:empty {
+  display: none;
+}
+
+/* Smaller screens */
+
+@media (max-width: 900px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .auth {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .auth-cover {
+    flex-direction: row;
+    align-items: end;
+    padding: 36px 32px;
+  }
+
+  .auth-cover::before {
+    inset: 14px;
+  }
+
+  .auth-year {
+    font-size: clamp(3rem, 14vw, 6rem);
+  }
+
+  .auth-main {
+    align-content: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    gap: 12px;
+  }
+
+  .year-tab {
+    min-width: 108px;
+    padding-inline: 14px;
+  }
+
+  .sheet {
+    padding-top: 28px;
+  }
+
+  .headline .button {
+    width: 100%;
+  }
+
+  .plot {
+    flex-basis: 220px;
+    margin-left: 44px;
+  }
+
+  .column:last-child .column-label {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+
+  .filters select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .filters input {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .wide-only {
+    display: none;
+  }
+
+  .narrow-only {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+  }
+
+  .expense-table th,
+  .expense-table td {
+    padding-right: 10px;
+  }
+
+  .expense-table .date {
+    width: 60px;
+  }
+
+  .expense-table .amount {
+    width: 88px;
+    padding-inline: 8px 4px;
+  }
+
+  .expense-table .row-actions {
+    width: 68px;
+  }
+
+  .icon-button {
+    width: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .column-bar,
+  .category-bar {
+    transition: none;
+  }
+}
