@@ -44,11 +44,26 @@ npm run share
 It prints an address like `https://some-words.trycloudflare.com`, which works on any phone or computer. This needs
 Cloudflare's program: `winget install Cloudflare.cloudflared`.
 
-- The address works while this PC is on and both commands are running. Every start gives a new one.
+- The address works while this PC is on and both commands are running.
 - Everyone who has the address can open the login page and create an account. Nobody can see another account.
 - Visitors get the finished app, never the project's files.
 - The demo account opens on this PC only, because its password is in this repository.
 - Ten wrong passwords close an account's login to visitors for 15 minutes.
+
+Every start gives a new address. With a domain of your own on Cloudflare, you can have one that stays. Do this once,
+with a name you like instead of `expenses`:
+
+```powershell
+cloudflared tunnel login
+cloudflared tunnel create expense-tracker
+cloudflared tunnel route dns expense-tracker expenses
+```
+
+Then write the full address into a file `.env.local` in this folder. Git leaves that file out.
+
+```
+PUBLIC_ADDRESS=expenses.example.com
+```
 
 ## How the ledger works
 
