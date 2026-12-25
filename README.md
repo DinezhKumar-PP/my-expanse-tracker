@@ -12,15 +12,22 @@ React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, e
 
 ## Run it
 
-You need Java 21 or newer, Maven, Node 22.12 or newer, and MySQL Server 8 installed.
+You need Java 21 or newer, Maven, Node 22.12 or newer, and MySQL Server 8 running on port 3306.
+
+The first time, create the app's database in your MySQL. This asks for your MySQL root password:
+
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source db/setup.sql"
+```
+
+Then install and start the app:
 
 ```powershell
 npm install
 npm start
 ```
 
-Open http://localhost:5174 when the link appears, after about half a minute. The first start also creates the
-database, so allow a minute for it. Press Ctrl+C to stop everything.
+Open http://localhost:5174 when the link appears, after about half a minute. Press Ctrl+C to stop everything.
 
 Create an account, or press **Open the demo account** on the login page to see three years of sample entries.
 
@@ -35,23 +42,15 @@ Create an account, or press **Open the demo account** on the login page to see t
 
 ## The database
 
-`npm start` runs a MySQL server just for this project, on port 3307 with its data in `db/data`. It is
-separate from any MySQL server you already run on port 3306, and it needs no root password.
+Everything is in the database `expense_tracker` on this PC's MySQL server. In MySQL Workbench it is in the list
+next to your other databases.
 
-The backend creates the tables itself when it starts: see
+[setup.sql](db/setup.sql) creates it, together with a MySQL user for the app that can reach only this database,
+and only from this PC. The backend creates the tables when it starts: see
 [schema.sql](backend/src/main/resources/schema.sql).
 
-**Look inside it:** connect MySQL Workbench to `127.0.0.1`, port `3307`. The user name and password are in
-[application-dev.properties](backend/src/main/resources/application-dev.properties).
-
-**Start again from scratch:** stop the app, delete `db/data`, and run `npm start`.
-
-**Use your own MySQL server instead:** create the database and its user (this asks for your root password),
-then change `3307` to `3306` in `application-dev.properties`.
-
-```powershell
-& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source db/setup.sql"
-```
+**Start again from scratch:** stop the app, run `DROP DATABASE expense_tracker;` in Workbench, then `db/setup.sql`
+again, and `npm start`.
 
 ## Tests
 
@@ -71,7 +70,7 @@ not need to be running.
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
 | `backend/src/main/java` | The API. `SecurityConfig` has the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in. |
 | `backend/src/main/resources` | Settings and the table definitions. |
-| `db` | Starts the project's MySQL server. |
+| `db` | Creates the database and the app's MySQL user. |
 
 ## Animation
 

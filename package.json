@@ -5,8 +5,7 @@
     "frontend"
   ],
   "scripts": {
-    "start": "concurrently --kill-others-on-fail --names db,api,web --prefix-colors yellow,blue,green npm:db npm:api npm:web:after-api",
-    "db": "node db/local-mysql.mjs",
+    "start": "concurrently --kill-others-on-fail --names api,web --prefix-colors blue,green npm:api npm:web:after-api",
     "api": "mvn -q -f backend/pom.xml spring-boot:run",
     "web": "npm run dev --workspace frontend",
     "web:after-api": "node scripts/wait-for-port.mjs 8080 && npm run web",

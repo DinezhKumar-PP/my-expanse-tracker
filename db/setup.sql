@@ -1,5 +1,5 @@
--- Creates the app's database and the MySQL user the backend logs in with.
--- Safe to run more than once. The tables themselves are created by the backend
+-- Creates the app's database and the MySQL user the backend logs in with. Run it once, as root.
+-- Running it again does no harm. The tables themselves are created by the backend
 -- when it starts (see backend/src/main/resources/schema.sql).
 --
 -- The password below is for local development only and matches

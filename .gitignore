@@ -28,7 +28,7 @@ target/
 node_modules/
 dist/
 
-# Local MySQL data (db/local-mysql.mjs)
+# Old copy of the database, from when this project ran its own MySQL server
 db/data*/
 
 # Local overrides and editor files
