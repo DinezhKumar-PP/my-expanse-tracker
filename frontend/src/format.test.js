@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { amountIn, dayAndTime, inUnits, numberIn, shortMoney, timeOrDay } from './format.js'
+import { addDays } from './calendar.js'
+import { amountIn, dayAndTime, dayName, figure, inUnits, numberIn, shortDate, shortMoney, timeOrDay, today } from './format.js'
 
 test('short amounts keep their sign', () => {
   assert.equal(shortMoney(274000), '₹2.74L')
   assert.equal(shortMoney(0), '₹0')
   assert.equal(shortMoney(-45000), '-₹45K')
+})
+
+test('figures have two decimals or none', () => {
+  assert.deepEqual([12400000, 12400050, 0, -5].map((paise) => figure(paise, true)), ['1,24,000.00', '1,24,000.50', '0.00', '-0.05'])
+  assert.deepEqual([12400000, 100, 0].map((paise) => figure(paise, false)), ['1,24,000', '1', '0'])
+})
+
+test('the days around today have names, the others their weekday', () => {
+  const near = [-1, 0, 1].map((days) => addDays(today(), days))
+  assert.deepEqual(near.map(dayName), near.map((date, i) => `${['Yesterday', 'Today', 'Tomorrow'][i]}, ${shortDate({ date })}`))
+  assert.equal(dayName('2020-12-25'), 'Fri, 25 Dec')
 })
 
 test('a number and a unit make an amount', () => {

@@ -20,7 +20,7 @@ const PERSON = { expense: 'Spent by', investment: 'Invested by', withdrawal: 'Ta
 const LONG_NAME = 14 // letters. On a phone, the field for a person has a line of its own when a name is longer.
 
 const EXAMPLES = {
-  income: 'Such as salary, a refund, or the money you start with',
+  income: 'Such as salary, a refund or a gift',
   investment: 'Such as a SIP, a fixed deposit, shares or gold',
   withdrawal: 'Such as fund units you sold, or a deposit that ended',
   other: 'Say what it was, such as a gift or a repair',

@@ -13,7 +13,8 @@ another month of the year, and **All** shows the complete year.
 - **Spending** is a wheel with a wedge for each category. Next to it, a month adds up day by day, and a year stands
   month by month. Dotted lines compare it with the month or the year before. What you invested stands beside the wheel,
   because it was not spent.
-- **Ledger** lists every entry with its debit, credit and the running balance.
+- **Ledger** is your passbook: every entry, the newest day on top, with the balance after it. Above them stands how the
+  balance came about.
 - **Portfolio target** shows how far your investments have come towards two targets: one for the end of this year and
   one for a future year that you pick.
 - **Past data**, under the round button at the top right, has a card for each earlier year, with the share you kept and
@@ -95,7 +96,7 @@ As in most expense trackers, there are three kinds of entries:
 |---|---|---|---|
 | **Spent** | Money that is gone, such as rent or groceries | Goes down | Goes down |
 | **Invested** | Money you moved into savings or investments, such as a SIP or a fixed deposit | Goes down | Stays the same |
-| **Came in** | Salary, refunds, or the money you start with | Goes up | Goes up |
+| **Came in** | Salary, a refund or a gift | Goes up | Goes up |
 
 - What you kept is what came in, less what you spent. Some of it is invested, and the rest is cash.
 - What is left at the end of a month is carried over into the next one, and from December into the new year. It does not
@@ -107,15 +108,23 @@ As in most expense trackers, there are three kinds of entries:
 
 ## How the ledger works
 
-- An expense is a **debit** and income is a **credit**. Money you invest is a debit as well, and money you take out of
-  savings is a credit. The balance after each line is marked **Cr** when money is left over, and **Dr** when more has
-  gone out than came in.
+- The balance is your cash, at home and in the bank. What comes in raises it, and what you spend or invest lowers it. Below
+  zero, more has gone out than there was.
+- The newest day comes first. On a phone, each day has a heading with the balance at its end, and each entry its amount with
+  a plus or a minus. A wide screen has room for columns, and for the balance after every entry.
+- At the top is how the balance came about: the **opening balance**, plus what came in, less what was spent and invested.
+- **What you had before your first entry** is the opening balance of the whole ledger. Press it in the month of your first
+  entry to change it. It is not income, because it came in earlier.
+- **Correct balance** is for when the ledger and your real money are not the same. Enter what you really have, and say where
+  the difference belongs: to the opening balance, or into an entry of today, which you can change later.
 - An expense always has a category. Its description can be left out, and then it goes by the name of its category. Only
   **Other** needs one. So do income and the money you invest, because they have no category to choose.
-- On 1 January the new year opens by itself, and the old one moves to the past data. Each year opens with the balance
-  the year before it closed with. To start from money you already have, add it as income.
-- A month starts with the balance brought forward from the months before it, and ends with the one it carries forward.
-- Pick a category, or search, to add up only the entries that match, starting from zero.
+- On 1 January the new year opens by itself, and the old one moves to the past data. Every month and every year opens with
+  the balance that the one before it closed with.
+- An entry can have a date that is still ahead. It stands on top as **still to come**, and does not count in what you have in
+  hand today.
+- Pick a category, or search for a word or an amount, to see only the entries that match and what they add up to. On a phone
+  the magnifying glass opens the search.
 
 ## Monthly expenses
 
@@ -258,10 +267,10 @@ not need to be running.
 | Folder | What it holds |
 |---|---|
 | `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, and `brokers.js` reads the brokers. |
-| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
+| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, those for the ledger's balance beside it in `ledger`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/public` | The app's icons, and `sw.js`, which shows the notifications while the app is closed. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |

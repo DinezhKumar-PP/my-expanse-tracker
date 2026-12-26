@@ -15,6 +15,7 @@ import com.example.expensetracker.expense.ExpenseRepository.MonthTotal;
 import com.example.expensetracker.expense.ExpenseRepository.PartTotal;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.income.IncomeRepository.YearIncome;
+import com.example.expensetracker.ledger.OpeningBalances;
 import com.example.expensetracker.profile.OpenProfile;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -44,23 +45,27 @@ class YearController {
      * @param previousTotal what was spent the year before. For the current year it only counts up to
      * today's date last year, so an unfinished year is never compared with a full one.
      * @param invested what was put into savings and investments, less what was taken out again
-     * @param openingBalance the cash that earlier years left over, below zero if more went out than came in
+     * @param startingBalance the cash that was there before the first entry of all
+     * @param openingBalance the cash at the start of the year: what earlier years left over of the starting balance and what came
+     * in, below zero if more went out
      * @param openingInvested what earlier years put into savings and investments, less what they took out
      * @param months what was spent in each month, January first
      * @param categories what the money was spent on, largest first
      */
     record YearSummary(int year, BigDecimal total, long count, BigDecimal previousTotal, BigDecimal invested,
-            BigDecimal openingBalance, BigDecimal openingInvested,
+            BigDecimal startingBalance, BigDecimal openingBalance, BigDecimal openingInvested,
             List<BigDecimal> months, List<CategoryTotal> categories) {
     }
 
     private final ExpenseRepository expenses;
     private final IncomeRepository income;
+    private final OpeningBalances openingBalances;
     private final Clock clock;
 
-    YearController(ExpenseRepository expenses, IncomeRepository income, Clock clock) {
+    YearController(ExpenseRepository expenses, IncomeRepository income, OpeningBalances openingBalances, Clock clock) {
         this.expenses = expenses;
         this.income = income;
+        this.openingBalances = openingBalances;
         this.clock = clock;
     }
 
@@ -100,11 +105,12 @@ class YearController {
         LocalDate dayBefore = from.minusDays(1);
         List<CategoryTotal> earlier = expenses.totalsByCategory(profile.id(), first, dayBefore);
         BigDecimal openingInvested = investedIn(earlier);
-        BigDecimal openingBalance = income.total(profile.id(), first, dayBefore)
+        BigDecimal startingBalance = openingBalances.of(profile);
+        BigDecimal openingBalance = startingBalance.add(income.total(profile.id(), first, dayBefore))
             .subtract(spentIn(earlier)).subtract(openingInvested);
 
         return new YearSummary(year, spentIn(totals), count, previousTotal, investedIn(totals),
-            openingBalance, openingInvested, months, spending);
+            startingBalance, openingBalance, openingInvested, months, spending);
     }
 
     private static List<BigDecimal> spentEachMonth(List<MonthTotal> parts) {

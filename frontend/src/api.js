@@ -64,6 +64,8 @@ const within = (profile, path) => (profile ? `${path}${path.includes('?') ? '&' 
 export const categories = () => request('GET', '/categories')
 export const years = (profile) => request('GET', within(profile, '/years'))
 export const yearSummary = (profile, year) => request('GET', within(profile, `/years/${year}`))
+/** What was there before the first entry. The years tell it as their startingBalance, and count it in their openingBalance. */
+export const setOpeningBalance = (profile, amount) => request('PUT', within(profile, '/opening-balance'), { amount })
 
 // The money at each broker: { code, label, connected, hasKey, silent, shares, cash, readAt }. The last three are null until a
 // token has worked. When it stops working, or while the broker is silent because it does not answer, they are the last known

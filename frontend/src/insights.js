@@ -39,6 +39,10 @@ export function periodFlow({ summary, entries }) {
   return { ...flow, before, after: sumOf([before, flow.kept, -flow.invested]) }
 }
 
+/** The cash there is today, while the year or month goes on. Entries can have a date that is still ahead. */
+export const cashToday = ({ summary, entries }) =>
+  periodFlow({ summary, entries: entries.filter(({ date }) => date <= today()) }).after
+
 /**
  * The same for each month of a year, January first. What is left at the end of a month is carried over into the next
  * one. It is not income there, because it came in earlier.

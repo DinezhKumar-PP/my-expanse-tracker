@@ -1,59 +1,79 @@
 .ledger-view { display: flex; flex: 1 1 0; flex-direction: column; min-height: 30rem; }
 .ledger-card { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; padding-bottom: 0; background-color: rgb(16 22 54 / 0.3); }
 .ledger-card h2 { font-size: 1.15rem; }
-.cash-note { margin-top: 0.3rem; }
+.ledger-tools { display: flex; align-items: center; gap: 0.5rem; }
+.ledger-tools .icon-button { display: none; }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-block: 0.9rem; }
+/* What it all comes down to */
+
+.sums { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: 0.8rem; }
+.sums:empty { display: none; }
+.sums > div { position: relative; container-type: inline-size; padding: 0.5rem 0.9rem 0.6rem; border-radius: 1.1rem; background: rgb(9 14 42 / 0.32); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 1px rgb(255 255 255 / 0.16); }
+.sums dt { font-size: 0.84rem; color: var(--ink-soft); }
+/* smaller if it is so long that it would not fit into one line */
+.sums dd { font-size: min(var(--size, 1.25rem), 100cqi / (var(--letters) * 0.59)); font-weight: 620; letter-spacing: -0.03em; line-height: 1.5625rem; white-space: nowrap; }
+.sums .closing { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.5); }
+/* all of its tile is the button */
+.set-opening { margin-left: 0.45rem; vertical-align: -0.1em; }
+.set-opening::after { content: ''; position: absolute; inset: 0; border-radius: 1.1rem; transition: background 0.25s; }
+.set-opening:hover::after { background: rgb(255 255 255 / 0.1); }
+.set-opening .icon { width: 1.05rem; height: 1.05rem; color: var(--ink-soft); }
+.invested-note { margin-top: 0.55rem; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-block: 0.8rem 0.4rem; }
 .filters .drop-down { width: auto; }
-.search { position: relative; flex: 1 1 13rem; max-width: 24rem; }
+.filters > p:empty { position: absolute; }
+.filters > .link:last-child { margin-left: auto; }
+.search { position: relative; flex: 0 1 20rem; }
 .search .icon { position: absolute; top: 50%; left: 0.9rem; translate: 0 -50%; pointer-events: none; }
 .filters .search input { padding-left: 2.75rem; }
 
-.ledger-scroll { --head: 2.7rem; --foot: 3.2rem; flex: 1 1 0; min-height: 0; margin-inline: -1.35rem; padding-inline: 1.35rem; overflow: auto; scroll-padding-block: var(--head) var(--foot); scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.35) transparent; }
+/* The entries */
+
+.ledger-scroll { --head: 2.7rem; flex: 1 1 0; min-height: 0; margin-inline: -1.35rem; padding-inline: 1.35rem; overflow: auto; scroll-padding-block: var(--head) 0; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.35) transparent; }
 .ledger-scroll:focus-visible { outline-offset: -3px; }
 .ledger { width: 100%; border-collapse: separate; border-spacing: 0; }
-.ledger th, .ledger td { padding: calc(var(--row, 1) * 0.5rem) 0.85rem; border-bottom: 1px solid rgb(255 255 255 / 0.1); font-weight: 440; line-height: calc(var(--row, 1) * 1.4rem); text-align: left; vertical-align: middle; }
-.ledger thead th { position: sticky; top: 0; z-index: 2; height: var(--head); padding-block: 0; border-bottom-color: rgb(255 255 255 / 0.32); font-size: 0.86rem; font-weight: 560; color: var(--ink-soft); }
-.ledger tbody th, .ledger tfoot th, .ledger tfoot td { font-weight: 640; }
-.ledger .date { width: 5.3rem; white-space: nowrap; }
+.ledger th, .ledger td { padding: calc(var(--row, 1) * 0.5rem) 0.85rem; border-top: 1px solid transparent; font-weight: 440; line-height: calc(var(--row, 1) * 1.4rem); text-align: left; vertical-align: middle; }
+.ledger thead th { position: sticky; top: 0; z-index: 2; height: var(--head); padding-block: 0; font-size: 0.86rem; font-weight: 560; color: var(--ink-soft); }
+.ledger :is(tbody, tfoot) th { font-weight: 640; }
+.ledger :is(.first, .month-row, tfoot tr) > * { border-top-color: rgb(255 255 255 / 0.24); } /* a day is what stands between two lines */
+.ledger .date { width: 7.2rem; white-space: nowrap; }
+.weekday { margin-left: 0.25rem; font-size: 0.86rem; color: var(--ink-soft); }
 .particulars { overflow-wrap: anywhere; }
 .particulars-line { display: flex; align-items: center; gap: 0.75rem; }
 .particulars-line img { width: calc(var(--row, 1) * 1.9rem); height: calc(var(--row, 1) * 1.9rem); margin-block: -0.25rem; flex: none; }
 .comes-back { display: inline-block; height: 1rem; margin-left: 0.4rem; vertical-align: -0.12em; color: var(--ink-soft); line-height: 1; }
 .comes-back .icon { width: 1rem; height: calc(var(--row, 1) * 1rem); }
-.ledger .category-name { width: 12rem; color: var(--ink-soft); }
+.ledger .category-name { width: 14rem; color: var(--ink-soft); }
 .ledger .by { width: 1%; color: var(--ink-soft); }
 .by > span { display: block; width: max-content; max-width: min(16rem, 17vw); overflow-wrap: anywhere; } /* as wide as the longest name */
 .ledger .amount { width: 9rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
-.ledger .balance-column { width: 11rem; }
 .ledger .came-in { font-weight: 580; }
-.dr-cr { display: inline-block; width: 1.5em; text-align: left; color: var(--ink-soft); font-weight: 440; }
+.ledger :is(tbody, tfoot) .balance { font-weight: 580; }
+.ledger tfoot .balance, .month-row .amount { font-weight: 640; }
 
-/* Rows fade out before they reach the headings and the closing balance, which have no background of
-   their own. Nothing moves, so this also applies when someone prefers less motion. */
+/* Rows fade out before they reach the headings, which have no background of their own. Nothing moves, so this also applies
+   when someone prefers less motion. */
 @media (min-width: 47.501rem) {
-  .ledger tbody tr { animation: row-through linear both !important; animation-timeline: view(block var(--head) var(--foot)) !important; }
+  .ledger tr:not(thead > tr) { animation: row-through linear both !important; animation-timeline: view(block var(--head) 0) !important; }
   @keyframes row-through {
-    from, entry 50% { opacity: 0; }
+    from { opacity: 0; }
     entry 100%, exit 0% { opacity: 1; }
     exit 50%, to { opacity: 0; }
   }
 }
 @supports not (animation-timeline: view()) {
-  .ledger tbody tr { animation: none !important; }
-  .ledger thead th, .ledger tfoot > tr > * { background: rgb(36 42 82 / 0.96); }
+  .ledger tr:not(thead > tr) { animation: none !important; }
+  .ledger thead th { background: rgb(36 42 82 / 0.96); }
 }
 
-.entry-row > * { opacity: var(--row, 1); }
+:is(.entry-row, .day-row) > * { opacity: var(--row, 1); }
 .month-row { cursor: pointer; }
 .month-row > *, .entry-row > * { transition: background 0.2s; }
 .month-row:hover > *, .entry-row:hover > * { background: rgb(255 255 255 / 0.08); }
 .month-toggle { display: flex; align-items: center; gap: 0.5rem; font-weight: 640; }
 .month-toggle .icon { transition: transform 0.4s cubic-bezier(0.2, 1.8, 0.4, 1); }
 .month-toggle[aria-expanded='true'] .icon { transform: rotate(90deg); }
-.month-total > * { border-bottom-color: rgb(255 255 255 / 0.28); }
-.ledger tfoot > tr > * { position: sticky; bottom: 0; z-index: 2; height: var(--foot); padding-block: 0; border: 0; border-top: 1px solid rgb(255 255 255 / 0.32); }
-.ledger tfoot .balance-column { font-size: 1.15rem; }
 .row-actions { width: 6rem; white-space: nowrap; }
 .ledger .row-actions { padding-block: 0; }
 .row-actions .icon-button { height: calc(var(--row, 1) * 2.3rem); overflow: clip; }
@@ -67,39 +87,65 @@
 @keyframes float { 0%, 100% { translate: 0 -0.15rem; rotate: -2deg; } 50% { translate: 0 -0.8rem; rotate: 3deg; } }
 
 /* These repeat what is in columns that only wide screens show */
-.below, .amount-above, .totals-below { display: none; }
+.below, .day-row, .ledger .change { display: none; }
 
 @media (max-width: 68rem) {
   .ledger :is(.category-name, .by) { display: none; }
-  .below { display: block; font-size: calc(var(--row, 1) * 0.85rem); line-height: 1.35; color: var(--ink-soft); }
-  .below > :not(.date-below, :last-child)::after { content: ' · '; }
-  .date-below { display: none; }
+  .below { display: block; font-size: calc(var(--row, 1) * 0.85rem); font-weight: 440; line-height: 1.35; color: var(--ink-soft); }
+  .below > :not(:last-child)::after { content: ' · '; }
+  .month-sums { display: none; }
   .ledger .amount { width: 7.5rem; }
 }
 
 @media (max-width: 47.5rem) {
   .ledger-view, .ledger-card, .ledger-scroll { flex: none; }
   .ledger-card { padding-inline: 0.9rem; }
+  .ledger-card { padding-top: 0.8rem; }
+  .ledger-card .card-heading { align-items: center; }
+  .ledger-tools .icon-button { display: grid; margin-right: -0.55rem; color: #fff; }
+  .on-wide-screens { position: absolute; clip-path: inset(50%); } /* the bar at the bottom says so */
+  .sums { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 0.45rem; margin-top: 0.3rem; }
+  .sums > div { padding: 0.35rem 0.8rem 0.45rem; }
+  .sums dd { --size: 1.1rem; line-height: 1.375rem; }
+  .sums > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sums.whole > :last-child:nth-child(odd) { display: none; } /* the headline above says the same */
+  .filters { gap: 0.5rem 0.45rem; margin-block: 0.6rem 0; }
+  .filters > :is(.search, .drop-down) { animation: pop-up 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+  .filters.put-away > :is(.search, .drop-down) { display: none; }
+  .filters .drop-down { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; white-space: normal; line-height: 1.2; }
+  .search { flex: 1 1 7rem; }
+  .filters .search input { padding-inline: 2.4rem 0.6rem; }
+  .search .icon { left: 0.75rem; }
+
   .ledger-scroll { margin-inline: -0.5rem; padding: 0 0 0.75rem; overflow: visible; }
+  .ledger :is(th, td) { padding-block: calc(var(--row, 1) * 0.42rem); }
   .ledger { font-size: 0.95rem; }
-  .ledger tfoot .balance-column { font-size: 1.05rem; }
-  .filters .drop-down { flex: 1 1 8rem; min-width: 0; }
-  .search { flex-basis: 100%; max-width: none; }
-  .ledger th, .ledger td { padding-inline: 0.4rem; }
-  .ledger .date, .ledger .debit-credit { display: none; }
-  .ledger thead th { position: static; }
-  .ledger tfoot > tr > * { position: static; height: auto; padding-block: 0.8rem; }
-  .date-below { display: inline; }
-  .date-below:not(:last-child)::after { content: ' · '; }
-  .amount-above, .totals-below { display: block; }
-  .totals-below, .balance { font-size: calc(var(--row, 1) * 0.85rem); font-weight: 440; color: var(--ink-soft); }
-  .totals-below { display: flex; flex-wrap: wrap; gap: 0 0.45rem; font-variant-numeric: tabular-nums; }
-  .balance { display: block; line-height: 1.35; }
-  .ledger .balance-column { width: 1%; }
+  .ledger thead { position: absolute; clip-path: inset(50%); }
+  .ledger th, .ledger td { padding-inline: 0.5rem; border: 0; }
+  .ledger :is(.date, .in-out, .balance) { display: none; }
+  .ledger .change { display: table-cell; width: 1%; }
+  .below { display: block; }
+  .month-sums { display: flex; flex-wrap: wrap; gap: 0 0.55rem; font-variant-numeric: tabular-nums; }
+  .month-sums > :not(:last-child)::after { content: none; }
   .particulars-line { gap: 0.6rem; }
+
+  .day-row { display: table-row; }
+  .ledger .day-row th { padding: calc(var(--row, 1) * 0.6rem) 0 calc(var(--row, 1) * 0.2rem); }
+  .day-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: calc(var(--row, 1) * 0.3rem) 0.65rem; border-radius: 0.8rem; background: rgb(255 255 255 / 0.1); font-size: 0.9rem; line-height: calc(var(--row, 1) * 1.35rem); }
+  .day-balance { font-size: 0.86rem; font-weight: 440; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .day-balance strong { font-weight: 620; color: var(--ink); }
+  .to-come { font-weight: 440; color: var(--ink-soft); }
+  /* what these say on the right must not make that column wider for all the entries */
+  .ledger :is(.month-row, tfoot tr) .change { max-width: 0; }
+  :is(.month-row, tfoot tr) .day-balance { display: flex; justify-content: flex-end; gap: 0.25rem; }
+  .ledger .month-row > * { padding-block: 1rem 0.35rem; border-top: 1px solid rgb(255 255 255 / 0.24); }
+  .ledger tbody:first-of-type .month-row > * { border-top-color: transparent; }
+  .month-toggle { font-size: 1.05rem; }
+  .ledger tfoot tr > * { padding-block: 0.9rem 0.4rem; }
+
   /* the whole row is the button to edit it, and that dialog can delete it */
   .entry-row { position: relative; }
-  .ledger tr > :last-child { width: 0; padding-inline: 0; }
+  .ledger tr > :last-child:not(:only-child) { width: 0; padding-inline: 0; }
   .row-actions .icon-button { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0.5rem; opacity: 0; }
   .row-actions .icon-button:focus-visible { opacity: 1; }
   .row-actions .icon-button:focus-visible .icon, .row-actions .icon-button + .icon-button { display: none; }

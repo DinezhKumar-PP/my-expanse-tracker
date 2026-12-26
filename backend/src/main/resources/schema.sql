@@ -36,6 +36,16 @@ CREATE TABLE IF NOT EXISTS profile_members (
     CONSTRAINT uk_profile_members_user UNIQUE (profile_id, user_id)
 );
 
+-- The cash that was there before the first entry of a ledger. It is not income, because it came in earlier. A ledger without a line
+-- here started with nothing.
+CREATE TABLE IF NOT EXISTS opening_balances (
+    profile_id BIGINT         NOT NULL PRIMARY KEY,
+    amount     DECIMAL(12, 2) NOT NULL,
+    created_at TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_opening_balances_profile FOREIGN KEY (profile_id) REFERENCES profiles (id) ON DELETE CASCADE,
+    CONSTRAINT ck_opening_balances_amount CHECK (amount >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS expenses (
     id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
     profile_id  BIGINT         NOT NULL,

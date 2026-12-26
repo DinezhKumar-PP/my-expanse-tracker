@@ -1,3 +1,5 @@
+import { addDays } from './calendar.js'
+
 export const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -5,6 +7,7 @@ export const MONTHS = [
 
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 const rupeesAndPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+const noDecimals = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
 const twoDecimals = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** ₹1,24,000 or ₹1,240.50: paise only when there are some. */
@@ -20,9 +23,9 @@ export function shortMoney(amount) {
   return `₹${Number((amount / size).toFixed(size === 1e3 ? 1 : 2))}${unit}`
 }
 
-/** 1,24,000.00 from an amount in paise. A ledger always shows both decimals, so its figures line up. */
-export function figure(paise) {
-  return twoDecimals.format(paise / 100)
+/** 1,24,000 or 1,24,000.00 from an amount in paise. Figures below each other only line up if all or none have decimals. */
+export function figure(paise, withPaise) {
+  return (withPaise ? twoDecimals : noDecimals).format(paise / 100)
 }
 
 /** The amount in what someone typed, such as "₹1,24,000", or null if there is none. */
@@ -145,4 +148,10 @@ export function dateOfDay(year, day) {
 export function weekday(date) {
   const [year, month, day] = date.split('-').map(Number)
   return new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(year, month - 1, day))
+}
+
+/** "Today, 27 Dec", "Yesterday, 26 Dec" or "Fri, 25 Dec" */
+export function dayName(date) {
+  const near = { [addDays(today(), -1)]: 'Yesterday', [today()]: 'Today', [addDays(today(), 1)]: 'Tomorrow' }
+  return `${near[date] ?? weekday(date).slice(0, 3)}, ${shortDate({ date })}`
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { addDays } from './calendar.js'
 import { dateOfDay, dayOfYear, daysIn, daysInMonth, thisYear, today, weekday } from './format.js'
 import {
-  brightness, categoryOf, climbOf, dataOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
+  brightness, cashToday, categoryOf, climbOf, dataOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
   monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, spentBy, sumOf, sunHeight, usualMonth,
 } from './insights.js'
 
@@ -11,6 +12,15 @@ const income = (date, amount) => ({ type: 'income', category: 'INCOME', descript
 const expense = (date, amount, description = 'Rent', category = 'HOUSING') => ({ type: 'expense', category, description, date, amount })
 const investment = (date, amount) => ({ type: 'investment', category: 'SAVINGS', description: 'Index fund SIP', date, amount })
 const withdrawal = (date, amount) => ({ type: 'withdrawal', category: 'SAVINGS', description: 'Sold units', date, amount })
+
+test('the cash of today leaves out what is still to come', () => {
+  const summary = { year: thisYear(), month: null, openingBalance: 500.5, openingInvested: 0 }
+  const entries = [
+    income(addDays(today(), -1), 1000), expense(today(), 200.25), investment(today(), 100), expense(addDays(today(), 1), 5000),
+  ]
+  assert.equal(cashToday({ summary, entries }), 1200.25)
+  assert.equal(cashToday({ summary, entries: [] }), 500.5)
+})
 
 test('days of the year are counted from 1, with a 29 February in leap years', () => {
   assert.deepEqual(['2026-01-01', '2026-12-25', '2026-12-31', '2024-12-31'].map(dayOfYear), [1, 359, 365, 366])

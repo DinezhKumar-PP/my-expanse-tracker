@@ -37,6 +37,7 @@ import java.util.stream.Stream;
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.expense.MonthlyExpenseService;
 import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.ledger.OpeningBalances;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
 import com.example.expensetracker.profile.ProfileService;
 import com.example.expensetracker.reminder.PretendPushService;
@@ -282,6 +283,7 @@ class ExpenseTrackerApiTests {
                 demo.pay(broadband, "2026-03", "799"),
                 demo.takeBack(broadband, "2026-03"),
                 demo.stop(broadband, "2026-03"),
+                demo.setOpeningBalance("1000"),
                 demo.setTarget(2030, "1000000"),
                 demo.send("DELETE", "/api/targets/2026", null),
                 demo.createProfile("Mine"),
@@ -1240,6 +1242,53 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void whatWasThereBeforeTheFirstEntryIsInEveryBalanceButIsNoIncome() {
+        Browser asha = loggedInBrowser();
+        Browser ravi = loggedInBrowser();
+        asha.addIncome("Salary", "1000", "2024-01-01");
+        asha.addExpense("House rent", "HOUSING", "300", "2025-06-01");
+
+        assertThat(asha.setOpeningBalance("250.50").status()).isEqualTo(204);
+        assertThat(openingBalance(asha, 2024)).isEqualByComparingTo("250.50");
+        assertThat(openingBalance(asha, 2025)).isEqualByComparingTo("1250.50");
+        assertThat(openingBalance(asha, 2026)).isEqualByComparingTo("950.50");
+        assertThat(asha.get("/api/years/2026").body().get("startingBalance").decimalValue()).isEqualByComparingTo("250.50");
+        assertThat(asha.get("/api/years").body().valueStream().map(y -> y.get("income").decimalValue().intValue())).containsExactly(1000, 0);
+        assertThat(asha.get("/api/income?year=2024").body()).hasSize(1);
+        assertThat(openingBalance(ravi, 2026)).isEqualByComparingTo("0"); // everyone has their own
+
+        assertThat(asha.setOpeningBalance("-1").fieldError("amount")).isEqualTo("Enter zero or more");
+        assertThat(asha.setOpeningBalance("1.005").fieldError("amount")).isNotBlank();
+        assertThat(asha.setOpeningBalance("12345678901").fieldError("amount")).isNotBlank();
+        assertThat(asha.send("PUT", "/api/opening-balance", Map.of()).fieldError("amount")).isEqualTo("Enter an amount");
+        assertThat(openingBalance(asha, 2024)).isEqualByComparingTo("250.50");
+        assertThat(asha.setOpeningBalance("0").status()).isEqualTo(204);
+        assertThat(openingBalance(asha, 2024)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void aJointProfileHasAnOpeningBalanceOfItsOwn() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser other = loggedInBrowser("other");
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        other.profile = asha.profile;
+        assertThat(other.setOpeningBalance("5").status()).isEqualTo(404);
+        long id = ravi.get("/api/profiles").body().get("invitations").get(0).get("id").asLong();
+        ravi.send("POST", "/api/profiles/" + id + "/join", null);
+        ravi.open("Home");
+
+        long before = revision(asha);
+        assertThat(ravi.setOpeningBalance("700").status()).isEqualTo(204);
+        assertThat(revision(asha)).isGreaterThan(before); // so the others see it, too
+        assertThat(openingBalance(asha, 2026)).isEqualByComparingTo("700");
+        asha.profile = null;
+        assertThat(openingBalance(asha, 2026)).isEqualByComparingTo("0");
+        assertThat(asha.send("DELETE", "/api/profiles/" + id, null).status()).isBetween(200, 204);
+    }
+
+    @Test
     void yearSummaryAddsUpOnlyThatYear() {
         Browser browser = loggedInBrowser();
         browser.addExpense("Last day of 2023", "OTHER", "1000", "2023-12-31");
@@ -1674,7 +1723,9 @@ class ExpenseTrackerApiTests {
             visitor.open("Home");
             assertThat(people(visitor, 2026)).contains("user", "priya.user").hasSizeGreaterThan(150);
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2026: 160000.00", "2030: 400000.00");
+            assertThat(openingBalance(visitor, 2024)).isEqualByComparingTo("8000");
             visitor.profile = null;
+            assertThat(openingBalance(visitor, 2024)).isEqualByComparingTo("25000");
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2026: 350000.00", "2030: 500000.00");
             assertThat(history(visitor.get("/api/targets"))).containsExactly(
                 "2026-12-07T21:26:00Z CHANGED 2030 450000.00 2030 500000.00",
@@ -1736,7 +1787,8 @@ class ExpenseTrackerApiTests {
         return new DemoData(context.getBean(UserService.class), context.getBean(UserAccountRepository.class),
             context.getBean(ProfileService.class), context.getBean(ExpenseRepository.class),
             context.getBean(MonthlyExpenseService.class), context.getBean(IncomeRepository.class),
-            context.getBean(PortfolioTargetService.class), context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
+            context.getBean(OpeningBalances.class), context.getBean(PortfolioTargetService.class),
+            context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
     }
 
     /** What a year's ledger says, such as "2027-01-01 House rent 19500". */
@@ -2015,6 +2067,10 @@ class ExpenseTrackerApiTests {
 
         Response connectWithKey(String key, String secret) {
             return send("PUT", "/api/brokers/GROWW/key", Map.of("key", key, "secret", secret));
+        }
+
+        Response setOpeningBalance(String amount) {
+            return send("PUT", "/api/opening-balance", Map.of("amount", amount));
         }
 
         Response setTarget(int year, String amount) {

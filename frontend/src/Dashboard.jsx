@@ -6,8 +6,9 @@ import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
 import { dayOf, fullDate, money, monthOf, shortDate, thisMonth, thisYear, today, yearOf } from './format.js'
 import Header from './Header.jsx'
-import { dataOf, monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
+import { cashToday, dataOf, monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
 import { NO_FILTERS, titleOf } from './ledger.js'
+import { CorrectForm, OpeningForm } from './ledger/BalanceForms.jsx'
 import Ledger from './ledger/Ledger.jsx'
 import { areIn, dueSoon, paidMonths, periodOf, remindersFor } from './monthly.js'
 import MonthlyDialogs from './monthly/MonthlyDialogs.jsx'
@@ -74,6 +75,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   // Forms keep the profile they were opened in, so that nothing is ever written into another one
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile, isMonthly, date }
   const [monthly, setMonthly] = useState(reminder && dialogFor(reminder)) // what MonthlyDialogs shows
+  const [balance, setBalance] = useState(null) // the one that is being set: { action: 'opening' | 'correct', profile }
   const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater, profile }
   const [circle, setCircle] = useState(null) // { action: 'create' | 'people' | 'rename' | 'end', id } of a joint profile
   const [bellIsOpen, setBellIsOpen] = useState(false) // whether the notifications are on screen
@@ -264,6 +266,13 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     return true
   }
 
+  function handleBalanceSaved(message) {
+    setMessage(message)
+    setBalance(null)
+    reload()
+    touchWater()
+  }
+
   function handleTargetSaved({ targets, targetHistory }, message) {
     setData((loaded) => (loaded.profile.id === aim.profile.id ? { ...loaded, targets, targetHistory } : loaded))
     setMessage(message)
@@ -334,10 +343,14 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const period = hasPeriod(view) ? { year, month } : { year: thisYear(), month: null }
   let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
   if (data && view === 'spending') headline = headlineFor(view, report.shown.summary, report.flow, reader)
+  else if (data && view === 'ledger') headline = headlineOfLedger(shown, flow)
   else if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
   else if (data) headline = view === 'past' ? headlineOf(past) : headlineTo(data.targets, portfolio)
 
   const isUpToDate = data !== null && data.summary.year === year && (opened ? data.profile.id === opened : !isJoint(data.profile))
+  // Only the first period with an entry, and those before it, open with what was there at the beginning
+  const isBeginning = data && !data.years.some((item) => item.year < year)
+    && !data.entries.some((entry) => month !== null && monthOf(entry) < month)
   const profileInDialog = circle && known.profiles.find(({ id }) => id === circle.id)
   const isAlone = !people || people.length === 1
   const soon = data ? dueSoon(data.monthly) : []
@@ -448,6 +461,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               openMonths={openMonths}
               onOpenMonths={setOpenMonths}
               isPayment={isPayment}
+              onOpening={isBeginning ? () => setBalance({ action: 'opening', profile }) : undefined}
+              onCorrect={timeOf(shown.summary) === 'now' ? () => setBalance({ action: 'correct', profile }) : undefined}
               onEdit={edit}
               onDelete={remove}
               onAdd={add}
@@ -535,6 +550,31 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         }}
         onSessionEnded={onSessionEnded}
       />
+
+      <AnimatePresence>
+        {data && balance && (
+          <Modal title={balance.action === 'opening' ? 'Opening balance' : 'Correct balance'} onClose={() => setBalance(null)}>
+            {balance.action === 'opening' ? (
+              <OpeningForm
+                profile={balance.profile}
+                opening={data.summary.startingBalance}
+                onSaved={handleBalanceSaved}
+                onCancel={() => setBalance(null)}
+                onSessionEnded={onSessionEnded}
+              />
+            ) : (
+              <CorrectForm
+                profile={balance.profile}
+                inHand={cashToday(data)}
+                opening={data.summary.startingBalance}
+                onSaved={handleBalanceSaved}
+                onCancel={() => setBalance(null)}
+                onSessionEnded={onSessionEnded}
+              />
+            )}
+          </Modal>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {aim && (
@@ -633,16 +673,24 @@ function partOf(data, month) {
 }
 
 /**
- * What the year or month on screen comes down to, in one line: an amount, if there is one to show, and the words after
- * it. Only the ledger's balance is given to the paisa. With a person, it is only about what they did.
+ * The balance of today or, in a year or month that is not the current one, the one at its end. It is given to the paisa, unlike
+ * the amounts in the other headlines.
  */
-function headlineFor(view, period, { cameIn, spent, kept, count, before, after }, person) {
+function headlineOfLedger({ summary, entries }, { after }) {
+  const isNow = timeOf(summary) === 'now'
+  const balance = isNow ? cashToday({ summary, entries }) : after
+  const when = isNow ? (entries.some(({ date }) => date > today()) ? ' today' : '') : ` after ${fullNameOf(summary)}`
+  return { amount: Math.abs(balance), words: `${balance < 0 ? 'short' : 'in hand'}${when}.` }
+}
+
+/**
+ * What the year or month on screen comes down to, in one line: an amount, if there is one to show, and the words after
+ * it. With a person, it is only about what they did.
+ */
+function headlineFor(view, period, { cameIn, spent, kept, count, before }, person) {
   const time = timeOf(period)
   const name = fullNameOf(period)
   const unit = period.month ? 'month' : 'year'
-  if (view === 'ledger') {
-    return { amount: Math.abs(after), words: `${after < 0 ? 'short' : 'in hand'}${time === 'now' ? '' : ` after ${name}`}.` }
-  }
   const by = person ? ` by ${person}` : ''
   if (count === 0) {
     if (time === 'ahead') return { amount: null, words: `${name} is still to come.` }

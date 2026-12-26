@@ -23,6 +23,7 @@ import com.example.expensetracker.expense.MonthlyExpenseService;
 import com.example.expensetracker.expense.MonthlyExpenseService.MonthlyView;
 import com.example.expensetracker.income.Income;
 import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.ledger.OpeningBalances;
 import com.example.expensetracker.portfolio.PortfolioTarget;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
 import com.example.expensetracker.profile.OpenProfile;
@@ -73,6 +74,7 @@ class DemoData {
     private final ExpenseRepository expenses;
     private final MonthlyExpenseService monthlyExpenses;
     private final IncomeRepository income;
+    private final OpeningBalances openingBalances;
     private final PortfolioTargetService targets;
     private final TransactionTemplate transaction;
     private final Clock clock;
@@ -81,8 +83,8 @@ class DemoData {
     private LocalDate filledUntil; // null until the first look
 
     DemoData(UserService users, UserAccountRepository accounts, ProfileService profiles, ExpenseRepository expenses,
-            MonthlyExpenseService monthlyExpenses, IncomeRepository income, PortfolioTargetService targets,
-            TransactionTemplate transaction, Clock clock,
+            MonthlyExpenseService monthlyExpenses, IncomeRepository income, OpeningBalances openingBalances,
+            PortfolioTargetService targets, TransactionTemplate transaction, Clock clock,
             @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
         this.users = users;
         this.accounts = accounts;
@@ -90,6 +92,7 @@ class DemoData {
         this.expenses = expenses;
         this.monthlyExpenses = monthlyExpenses;
         this.income = income;
+        this.openingBalances = openingBalances;
         this.targets = targets;
         this.transaction = transaction;
         this.clock = clock;
@@ -108,6 +111,7 @@ class DemoData {
         transaction.executeWithoutResult(status -> {
             Long userId = accountOf("Demo User", email, password);
             OpenProfile own = profiles.ownOf(userId);
+            addOpeningBalance(own, 25_000);
             addSample(own, month -> new OwnMonth(own, month), today);
             addMonthly(own, 1500, today);
             addTargets(own, own, year -> BigDecimal.valueOf(350_000 + 37_500L * (year - 2026)), today);
@@ -115,6 +119,7 @@ class DemoData {
             Long partnerId = accountOf("Priya", PARTNER + email, UUID.randomUUID().toString()); // nobody logs in to this one
             OpenProfile joint = profiles.find(userId, JOINT).orElseGet(() -> createJoint(userId, partnerId));
             OpenProfile asPartner = new OpenProfile(joint.id(), partnerId);
+            addOpeningBalance(joint, 8_000);
             addSample(joint, month -> new JointMonth(joint, asPartner, month), today);
             addMonthly(asPartner, 2400, today);
             addTargets(joint, asPartner, year -> BigDecimal.valueOf(160_000 + 60_000L * (year - 2026)), today);
@@ -132,6 +137,12 @@ class DemoData {
         profiles.invite(userId, joint.id(), PARTNER + email.split("@")[0]);
         profiles.join(partnerId, joint.id());
         return joint;
+    }
+
+    private void addOpeningBalance(OpenProfile profile, int rupees) {
+        if (openingBalances.of(profile).signum() == 0) {
+            openingBalances.set(profile, BigDecimal.valueOf(rupees));
+        }
     }
 
     /** The day after the latest entry or the last look. A profile without entries starts two years ago. */
