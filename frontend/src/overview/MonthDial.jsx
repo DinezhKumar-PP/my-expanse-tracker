@@ -14,8 +14,9 @@ const MONTH_ANGLE = 30 // degrees. December is at the top, where a clock has 12.
 const STEPS = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3, Home: -12, End: 12 }
 
 /**
- * A dial that turns through the months, like the tabs above it. The moon waxes with the share of the money that was kept.
- * Next to it is a small ledger of the cash, which starts with what the month or the year before left over.
+ * A dial that a mouse or the arrow keys turn through the months, like the tabs above it. A finger doesn't, since it is there
+ * to scroll the page. The moon waxes with the share of the money that was kept. Next to it is a small ledger of the cash,
+ * which starts with what the month or the year before left over.
  */
 export default function MonthDial({ period, flow, hasIncome, onMonth }) {
   const at = period.month ?? (timeOf(period) === 'now' ? thisMonth() : 12) // a whole year is as far as it has come
@@ -39,6 +40,7 @@ export default function MonthDial({ period, flow, hasIncome, onMonth }) {
   }
 
   function grab(event) {
+    if (event.pointerType !== 'mouse') return
     event.currentTarget.setPointerCapture(event.pointerId)
     turn(event)
   }

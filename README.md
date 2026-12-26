@@ -8,8 +8,8 @@ another month of the year, and **All** shows the complete year.
 
 - **Overview** has the share you kept and how much of it is invested, what you spent as a glass that fills up, a dial
   with your cash, the climb to your next round sum, the latest entries, and what happened on every day. Turning the dial
-  switches the month as well. It also shows what you have at Groww, INDmoney and Dhan. For any other month or year,
-  that card shows what you put into investments then.
+  with a mouse switches the month as well. It also shows what you have at Groww, INDmoney and Dhan. For any other month
+  or year, that card shows what you put into investments then.
 - **Spending** is a wheel with a wedge for each category. Next to it, a month adds up day by day, and a year stands
   month by month. Dotted lines compare it with the month or the year before. What you invested stands beside the wheel,
   because it was not spent.

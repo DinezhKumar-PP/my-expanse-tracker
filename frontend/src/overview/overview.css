@@ -46,15 +46,16 @@
 
 .dial-parts { display: grid; flex: 1 1 0px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.4rem; align-items: center; min-height: 0; }
 .dial .art { height: 100%; margin-block: 0; }
-.dial svg { overflow: visible; touch-action: manipulation; border-radius: 50%; }
+.dial svg { overflow: visible; border-radius: 50%; }
 .dial svg:focus-visible { outline-offset: 0.2rem; }
 .dial-track { fill: none; stroke: rgb(8 12 34 / 0.45); stroke-width: 13; }
 .dial-passed { fill: none; stroke: url(#dial-violet); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 5px rgb(160 135 255 / 0.8)); }
 .dial-edge { fill: none; stroke: rgb(214 222 255 / 0.35); stroke-width: 0.8; }
 .dial-dot { fill: rgb(255 255 255 / 0.7); }
-.dial-grip { fill: none; stroke: transparent; stroke-width: 30; pointer-events: stroke; cursor: grab; touch-action: none; }
+.dial-grip { fill: none; stroke: transparent; stroke-width: 30; pointer-events: stroke; cursor: grab; }
 .dial-grip:active { cursor: grabbing; }
 .dial-knob { pointer-events: none; filter: drop-shadow(0 2px 5px rgb(3 6 22 / 0.6)); }
+@media (pointer: coarse) { .dial .note { display: none; } } /* a finger doesn't turn it */
 
 .dial-pulse { fill: none; stroke: #e3d8ff; stroke-width: 1.6; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: pulse 2.8s ease-out infinite; }
 .cash { display: grid; margin-bottom: 0.9rem; font-size: 0.92rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
