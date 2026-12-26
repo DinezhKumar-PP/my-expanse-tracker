@@ -96,11 +96,14 @@ export const turnOnReminders = (subscription) => request('PUT', '/reminders/devi
 export const turnOffReminders = (name) => request('DELETE', `/reminders/devices/${name}`)
 
 // What the investments should be worth at the end of this year and of a later one. Every call answers with
-// { targets, targetHistory } as they are afterwards. targets: [{ year, amount }], the nearest first. There is only one for a
-// later year, so saving another replaces it. targetHistory: every change so far, the latest first, as
-// [{ id, changedAt, status, oldYear, oldAmount, newYear, newAmount, by }]. The status is 'ADDED', 'CHANGED' or 'REMOVED'.
+// { targets, pastTargets, targetHistory } as they are afterwards. targets: [{ year, amount }], the nearest first. There is only
+// one for a later year, so saving another replaces it. pastTargets: the years that are over, the latest first, as
+// [{ year, amount, worth }]. The amount is null for a year without a target, and the worth at its end if only the ledger can
+// tell. targetHistory: every change so far, the latest first, as [{ id, changedAt, status, oldYear, oldAmount, newYear,
+// newAmount, by }]. The status is 'ADDED', 'CHANGED' or 'REMOVED'.
 export const targets = (profile) => request('GET', within(profile, '/targets'))
 export const saveTarget = (profile, year, amount) => request('PUT', within(profile, `/targets/${year}`), { amount })
+export const savePastTarget = (profile, year, amount, worth) => request('PUT', within(profile, `/targets/past/${year}`), { amount, worth })
 export const removeTarget = (profile, year) => request('DELETE', within(profile, `/targets/${year}`))
 
 // The backend keeps income apart from everything else. The rest of the app sees all of it as ledger entries:

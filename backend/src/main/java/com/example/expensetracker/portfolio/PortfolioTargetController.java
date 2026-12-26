@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.example.expensetracker.ApiErrors;
 import com.example.expensetracker.Years;
+import com.example.expensetracker.portfolio.PortfolioTargetService.PastTarget;
 import com.example.expensetracker.profile.OpenProfile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -36,11 +37,26 @@ class PortfolioTargetController {
         BigDecimal amount) {
     }
 
+    record PastTargetRequest(
+        @NotNull(message = "Enter an amount")
+        @DecimalMin(value = "0.01", message = "Enter an amount above zero")
+        @DecimalMax(value = "9999999999.99", message = "Enter less than 1,000 crores")
+        @Digits(integer = 99, fraction = 2, message = "Use at most 2 decimal places")
+        BigDecimal amount,
+
+        @NotNull(message = "Enter an amount")
+        @DecimalMin(value = "0", message = "Enter zero or more")
+        @DecimalMax(value = "9999999999.99", message = "Enter less than 1,000 crores")
+        @Digits(integer = 99, fraction = 2, message = "Use at most 2 decimal places")
+        BigDecimal worth) {
+    }
+
     record TargetResponse(int year, BigDecimal amount) {
     }
 
-    /** The nearest target first, and the latest change. */
-    record TargetsResponse(List<TargetResponse> targets, List<TargetChangeRepository.Line> targetHistory) {
+    /** The nearest target first, but the latest of the years that are over, and the latest change. */
+    record TargetsResponse(List<TargetResponse> targets, List<PastTarget> pastTargets,
+        List<TargetChangeRepository.Line> targetHistory) {
     }
 
     private final PortfolioTargetService targets;
@@ -56,7 +72,7 @@ class PortfolioTargetController {
         List<TargetResponse> current = targets.targetsOf(profile).stream()
             .map(target -> new TargetResponse(target.getTargetYear(), target.getAmount()))
             .toList();
-        return new TargetsResponse(current, targets.historyOf(profile));
+        return new TargetsResponse(current, targets.pastTargetsOf(profile), targets.historyOf(profile));
     }
 
     @PutMapping("/{year}")
@@ -66,6 +82,16 @@ class PortfolioTargetController {
             throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "year", "Choose a year from " + thisYear + " to " + Years.LAST);
         }
         targets.set(profile, year, request.amount(), clock.instant());
+        return list(profile);
+    }
+
+    @PutMapping("/past/{year}")
+    TargetsResponse setPast(@PathVariable int year, @Valid @RequestBody PastTargetRequest request, OpenProfile profile) {
+        int lastYear = LocalDate.now(clock).getYear() - 1;
+        if (year < Years.FIRST || year > lastYear) {
+            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "year", "Choose a year from " + Years.FIRST + " to " + lastYear);
+        }
+        targets.setPast(profile, year, request.amount(), request.worth(), clock.instant());
         return list(profile);
     }
 

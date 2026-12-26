@@ -26,6 +26,7 @@ import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.ledger.OpeningBalances;
 import com.example.expensetracker.portfolio.PortfolioTarget;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
+import com.example.expensetracker.portfolio.PortfolioTargetService.PastTarget;
 import com.example.expensetracker.profile.OpenProfile;
 import com.example.expensetracker.profile.ProfileService;
 import com.example.expensetracker.user.UserAccount;
@@ -43,7 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * In development, keeps a demo account filled with sample expenses and income. It starts with this year and the two
  * before, and then gets the entries of each new day. Its bills come back every month, and one of them always waits to be paid.
- * It also always has a target for this year and one for a later year.
+ * It also always has a target for this year, one for a later year, and those of the two years before.
  * All of that is there twice: in its own ledger, and in a joint profile that it keeps together with a second account.
  */
 @Component
@@ -115,6 +116,8 @@ class DemoData {
             addSample(own, month -> new OwnMonth(own, month), today);
             addMonthly(own, 1500, today);
             addTargets(own, own, year -> BigDecimal.valueOf(350_000 + 37_500L * (year - 2026)), today);
+            addPastTargets(own, year -> BigDecimal.valueOf(300_000 + 20_000L * (year - 2026)),
+                year -> BigDecimal.valueOf(338_000 + 45_000L * (year - 2026)), today);
 
             Long partnerId = accountOf("Priya", PARTNER + email, UUID.randomUUID().toString()); // nobody logs in to this one
             OpenProfile joint = profiles.find(userId, JOINT).orElseGet(() -> createJoint(userId, partnerId));
@@ -123,6 +126,7 @@ class DemoData {
             addSample(joint, month -> new JointMonth(joint, asPartner, month), today);
             addMonthly(asPartner, 2400, today);
             addTargets(joint, asPartner, year -> BigDecimal.valueOf(160_000 + 60_000L * (year - 2026)), today);
+            addPastTargets(joint, year -> BigDecimal.valueOf(150_000 + 50_000L * (year - 2026)), year -> null, today);
         });
         filledUntil = today;
     }
@@ -238,6 +242,21 @@ class DemoData {
         targets.set(other, thisYear, now, at(today.minusDays(170), 9, 47));
         targets.set(other, thisYear + 4, later.subtract(less), at(today.minusDays(43), 13, 31));
         targets.set(profile, thisYear + 4, later, at(today.minusDays(19), 21, 26));
+    }
+
+    /** The targets of the two years before this one, and what became of them. Where that is null, the ledger tells. */
+    private void addPastTargets(OpenProfile profile, IntFunction<BigDecimal> samples, IntFunction<BigDecimal> worths,
+            LocalDate today) {
+        List<PastTarget> known = targets.pastTargetsOf(profile);
+        for (int year = today.getYear() - 2; year < today.getYear(); year++) {
+            int wanted = year;
+            BigDecimal worth = worths.apply(year);
+            Optional<PastTarget> past = known.stream().filter(item -> item.year() == wanted).findFirst();
+            if (past.isEmpty() || past.get().worth() == null && worth != null) {
+                BigDecimal amount = past.map(PastTarget::amount).orElseGet(() -> samples.apply(wanted));
+                targets.setPast(profile, year, amount, worth, at(LocalDate.of(year, 1, 5), 20, 12));
+            }
+        }
     }
 
     private Instant at(LocalDate day, int hour, int minute) {

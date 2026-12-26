@@ -1,16 +1,14 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import * as api from '../api.js'
-import { amountIn, inUnits, money, numberIn, thisYear, UNITS } from '../format.js'
+import { amountIn, inUnits, money, thisYear } from '../format.js'
 import { now, progressOf } from '../targets.js'
-import DropDown from '../ui/DropDown.jsx'
-import Field, { Note } from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
-import Pills from '../ui/Pills.jsx'
+import UnitField from './UnitField.jsx'
+import YearChoice from './YearChoice.jsx'
 import './portfolio.css'
 
 const LAST_YEAR = 2100
-const AT_ONCE = 10 // years to choose from
 const USUALLY_AHEAD = 4 // years
 
 /** Sets the target for this year or, with isLater, for a year of one's choice after it. The backend decides what is valid. */
@@ -44,26 +42,8 @@ export default function TargetForm({ profile, target, isLater, portfolio, onSave
 
   return (
     <form className="entry-form" onSubmit={submit} noValidate>
-      {isLater && <YearChoice year={year} onChoose={setYear} error={errors.year} />}
-      <Field
-        label={`Worth at the end of ${year}`}
-        className="target-worth"
-        name="amount"
-        value={typed.number}
-        onChange={(event) => setTyped({ ...typed, number: numberIn(event.target.value) })}
-        placeholder="0"
-        inputMode="decimal"
-        autoComplete="off"
-        data-autofocus
-        error={errors.amount}
-      >
-        <DropDown
-          label="Thousands, lakhs or crores"
-          options={UNITS}
-          value={typed.unit}
-          onChoose={(unit) => setTyped({ ...typed, unit })}
-        />
-      </Field>
+      {isLater && <YearChoice first={thisYear() + 1} last={LAST_YEAR} year={year} onChoose={setYear} error={errors.year} />}
+      <UnitField label={`Worth at the end of ${year}`} name="amount" value={typed} onChange={setTyped} error={errors.amount} data-autofocus />
       <p className="hint target-hint">
         {amount > 0 && <>That is <strong>{money(amount)}</strong>. </>}
         {hintFor({ year, amount }, portfolio)}
@@ -87,27 +67,4 @@ function hintFor(target, { worth, pace }) {
   const { toGo, perMonth, months } = progressOf(target, worth, pace, now())
   if (toGo === 0) return `You have ${money(Math.round(worth))} now, so you are there already.`
   return `It takes ${money(Math.ceil(perMonth))} ${months === 1 ? 'more this month' : 'a month from now on'}.`
-}
-
-function YearChoice({ year, onChoose, error }) {
-  const [start, setStart] = useState(() => {
-    const next = thisYear() + 1
-    return next + Math.floor((year - next) / AT_ONCE) * AT_ONCE
-  })
-  const years = Array.from({ length: AT_ONCE }, (_, index) => start + index).filter((value) => value <= LAST_YEAR)
-  return (
-    <div className="year-choice">
-      <div className="year-choice-head">
-        <p>Year</p>
-        <button type="button" className="round-button" aria-label="Earlier years" disabled={start <= thisYear() + 1} onClick={() => setStart(start - AT_ONCE)}>
-          <span className="year-choice-back"><Icon name="chevron" /></span>
-        </button>
-        <button type="button" className="round-button" aria-label="Later years" disabled={start + AT_ONCE > LAST_YEAR} onClick={() => setStart(start + AT_ONCE)}>
-          <Icon name="chevron" />
-        </button>
-      </div>
-      <Pills label="Year" className="year-choices" options={years.map((value) => ({ value, label: value }))} value={year} onChoose={onChoose} />
-      <Note error={error} />
-    </div>
-  )
 }

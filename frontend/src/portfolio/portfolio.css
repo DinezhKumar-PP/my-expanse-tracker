@@ -38,7 +38,7 @@
 .target-title h2 { font-size: 2.6rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
 .verdict { white-space: nowrap; }
 .verdict::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.45rem; border-radius: 50%; background: var(--dot, var(--warm)); }
-.verdict[data-verdict='On track'] { --dot: #2fd08a; }
+.verdict:is([data-verdict='On track'], [data-verdict='Reached']) { --dot: #2fd08a; }
 .verdict[data-verdict='Ahead'] { --dot: #62c1ff; }
 .target-title .verdict { margin-top: 0.4rem; }
 .target-amount { grid-area: amount; margin-top: 0.7rem; font-size: 1.75rem; font-weight: 640; letter-spacing: -0.04em; line-height: 1.2; }
@@ -65,6 +65,27 @@
   .target-parts.empty { grid-template-rows: 1fr auto auto 1fr; grid-template-areas: 'ring title' 'ring outlook' 'ring change' 'ring .'; }
   .target-parts.empty .target-title { align-self: end; }
 }
+
+/* What became of those of past years */
+
+.past-years { grid-column: 1 / -1; }
+.past-years-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.past-years .note { margin-top: 0.4rem; text-wrap: balance; }
+.past-years ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 2.5rem; margin-top: 0.5rem; }
+.past-years li { display: flex; align-items: center; min-width: 0; }
+.past-years .more { flex: none; width: 2.1rem; height: 2.9rem; margin-right: -0.4rem; }
+.past-year { flex: 1; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); align-items: center; column-gap: 1rem; min-width: 0; padding-block: 0.7rem; text-align: left; }
+.past-year > :not(.small-ring) { grid-column: 2; }
+.past-year-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.7rem; }
+.past-year-title strong { font-size: 1.35rem; font-weight: 640; letter-spacing: -0.04em; line-height: 1.35; }
+.past-year-sum { line-height: 1.4; font-variant-numeric: tabular-nums; }
+.past-year-sum strong { font-weight: 640; }
+.past-year-rest { font-size: 0.86rem; color: var(--ink-soft); }
+.small-ring { grid-row: 1 / span 3; position: relative; display: grid; place-items: center; width: 4.2rem; aspect-ratio: 1; --glow: rgb(255 170 90 / 0.6); --ring: #ff9d4d; }
+.small-ring.reached { --glow: rgb(60 220 145 / 0.6); --ring: #35d692; }
+.small-ring svg { position: absolute; inset: 0; rotate: -90deg; overflow: visible; fill: none; stroke: rgb(255 255 255 / 0.14); stroke-width: 9; }
+.small-ring circle + circle { stroke: var(--ring); stroke-linecap: round; filter: drop-shadow(0 0 5px var(--glow)); }
+.small-ring > span { font-size: min(1rem, 3.9rem / var(--signs)); font-weight: 660; letter-spacing: -0.03em; }
 
 /* What happened to them */
 
@@ -100,10 +121,10 @@
 
 /* Setting one */
 
-.target-worth { grid-template-columns: minmax(0, 1fr) 9.8rem; column-gap: 0.7rem; }
-.target-worth > :is(label, p) { grid-column: 1 / -1; }
-.target-worth :is(input, .drop-down) { min-height: 3.4rem; font-size: 1.2rem; font-weight: 620; letter-spacing: -0.03em; }
-@media (max-width: 47.5rem) { .target-worth option { min-height: 2.9rem; } } /* for a thumb */
+.unit-field { grid-template-columns: minmax(0, 1fr) 9.8rem; column-gap: 0.7rem; }
+.unit-field > :is(label, p) { grid-column: 1 / -1; }
+.unit-field :is(input, .drop-down) { min-height: 3.4rem; font-size: 1.2rem; font-weight: 620; letter-spacing: -0.03em; }
+@media (max-width: 47.5rem) { .unit-field option { min-height: 2.9rem; } } /* for a thumb */
 .target-hint { margin-top: -0.4rem; text-wrap: balance; }
 .target-hint strong { font-weight: 640; color: var(--ink); }
 .year-choice { display: grid; gap: 0.5rem; }
@@ -114,4 +135,5 @@
 .year-choice-back { display: grid; rotate: 180deg; }
 .year-choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 1.55rem; }
 .year-choices .pill { min-width: 0; padding: 0; }
+.year-choices .pill:disabled { opacity: 0.35; }
 .year-choices :is(.pill, .thumb) { border-radius: 1.28rem; }

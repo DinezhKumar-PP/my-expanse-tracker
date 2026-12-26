@@ -10,14 +10,17 @@ import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, DECK } from '../ui/motion.js'
 import History from './History.jsx'
+import PastYears from './PastYears.jsx'
 import Verdict from './Verdict.jsx'
 import './portfolio.css'
 
 /**
- * What the investments should be worth at the end of this year and of a later one, and how far they have come. The ones of a
- * joint profile have nothing to do with anybody's brokers.
+ * What the investments should be worth at the end of this year and of a later one, how far they have come, and what became of
+ * the targets of past years. The investments of a joint profile have nothing to do with anybody's brokers.
  */
-export default function Portfolio({ targets, history, portfolio, brokers, joint, isAlone, onSet, onConnect }) {
+export default function Portfolio({
+  targets, past, history, portfolio, brokers, joint, isAlone, onSet, onPast, onDeletePast, onConnect,
+}) {
   const today = now()
   const current = targets.find(({ year }) => year === today.year)
   const later = targets.find(({ year }) => year > today.year)
@@ -39,7 +42,8 @@ export default function Portfolio({ targets, history, portfolio, brokers, joint,
           </NoTarget>
         )}
       <p className="note portfolio-note">Gains and losses to come are not counted, because nobody knows them.</p>
-      <History history={history} portfolio={portfolio} today={today} withNames={!isAlone} />
+      <PastYears years={past} onAdd={() => onPast(null)} onEdit={onPast} onDelete={onDeletePast} />
+      <History history={history} portfolio={portfolio} past={past} today={today} withNames={!isAlone} />
     </motion.div>
   )
 }

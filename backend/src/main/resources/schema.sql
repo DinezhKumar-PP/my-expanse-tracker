@@ -148,7 +148,8 @@ CREATE TABLE IF NOT EXISTS reminder_devices (
     CONSTRAINT uk_reminder_devices_public_key UNIQUE (public_key)
 );
 
--- What the investments should be worth at the end of a year. The app keeps one for the current year and one for a later year.
+-- What the investments should be worth at the end of a year. A profile can have one for the current year, one for a later year, and
+-- those of the years that are over.
 CREATE TABLE IF NOT EXISTS portfolio_targets (
     id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
     profile_id  BIGINT         NOT NULL,
@@ -158,6 +159,18 @@ CREATE TABLE IF NOT EXISTS portfolio_targets (
     CONSTRAINT fk_portfolio_targets_profile FOREIGN KEY (profile_id) REFERENCES profiles (id) ON DELETE CASCADE,
     CONSTRAINT uk_portfolio_targets_year UNIQUE (profile_id, target_year),
     CONSTRAINT ck_portfolio_targets_amount CHECK (amount > 0)
+);
+
+-- What the investments were worth at the end of a year that is over. Someone entered it, or it is what the money at their brokers
+-- came to when the year ended. Without a line here, it is what was put in until then according to the ledger.
+CREATE TABLE IF NOT EXISTS portfolio_results (
+    id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    profile_id  BIGINT         NOT NULL,
+    result_year INT            NOT NULL,
+    worth       DECIMAL(16, 2) NOT NULL,
+    CONSTRAINT fk_portfolio_results_profile FOREIGN KEY (profile_id) REFERENCES profiles (id) ON DELETE CASCADE,
+    CONSTRAINT uk_portfolio_results_year UNIQUE (profile_id, result_year),
+    CONSTRAINT ck_portfolio_results_worth CHECK (worth >= 0)
 );
 
 -- The audit history of the targets: one line for every change, which stays as it is. The status is ADDED, CHANGED or

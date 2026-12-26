@@ -21,6 +21,8 @@ import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import Past from './past/Past.jsx'
 import { firstShown, fullNameOf, nearestDay, timeOf } from './period.js'
+import DeletePastYear from './portfolio/DeletePastYear.jsx'
+import PastYearForm from './portfolio/PastYearForm.jsx'
 import Portfolio from './portfolio/Portfolio.jsx'
 import TargetForm from './portfolio/TargetForm.jsx'
 import { isJoint, lastOpened, membersOf, newsOf, peopleOf, rememberOpened, useRegularLook } from './profiles.js'
@@ -30,7 +32,7 @@ import NameForm from './profiles/NameForm.jsx'
 import People from './profiles/People.jsx'
 import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
-import { now, portfolioOf, progressOf } from './targets.js'
+import { now, pastTargetsOf, portfolioOf, progressOf, worthIn } from './targets.js'
 import { throwCoins } from './ui/coins.js'
 import Modal from './ui/Modal.jsx'
 import Toast from './ui/Toast.jsx'
@@ -40,6 +42,11 @@ const DIALOG_TITLES = {
   add: () => 'Add an entry',
   edit: (type) => `Edit ${type}`,
   delete: (type) => `Delete this ${type}?`,
+}
+const AIM_TITLES = {
+  set: ({ isLater }) => `Target for ${isLater ? 'a future year' : thisYear()}`,
+  past: ({ past }) => (past ? `Edit ${past.year}` : 'Add a past year'),
+  deletePast: ({ past }) => `Delete ${past.year}?`,
 }
 const PROFILE_TITLES = {
   create: () => 'New joint profile',
@@ -76,7 +83,9 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile, isMonthly, date }
   const [monthly, setMonthly] = useState(reminder && dialogFor(reminder)) // what MonthlyDialogs shows
   const [balance, setBalance] = useState(null) // the one that is being set: { action: 'opening' | 'correct', profile }
-  const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater, profile }
+  // The target that is being set: { action: 'set', target: { year, amount } | null, isLater, profile }, or for a year that is
+  // over { action: 'past' | 'deletePast', past, profile }, where past is one of pastTargetsOf, or null to add another
+  const [aim, setAim] = useState(null)
   const [circle, setCircle] = useState(null) // { action: 'create' | 'people' | 'rename' | 'end', id } of a joint profile
   const [bellIsOpen, setBellIsOpen] = useState(false) // whether the notifications are on screen
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
@@ -97,7 +106,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     async function load() {
       const asking = api.profiles()
       if (opened) await asking // first, so that what the others write down meanwhile is seen as a change of this revision
-      const [latest, categories, years, summary, previous, entries, entriesBefore, { targets, targetHistory }, items] = await Promise.all([
+      const [latest, categories, years, summary, previous, entries, entriesBefore, targets, items] = await Promise.all([
         asking, api.categories(), api.years(opened), api.yearSummary(opened, year), api.yearSummary(opened, year - 1),
         api.entries(opened, year), api.entries(opened, year - 1), api.targets(opened),
         api.monthly(opened),
@@ -105,7 +114,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       if (outdated) return
       const profile = latest.profiles.find(({ id }) => id === opened) ?? latest.profiles[0]
       onLoaded(latest)
-      setData({ profile, categories, years, summary, previous, entries, entriesBefore, targets, targetHistory, monthly: items })
+      setData({ profile, categories, years, summary, previous, entries, entriesBefore, ...targets, monthly: items })
       setFailed(false)
     }
     load().catch((error) => {
@@ -132,6 +141,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   }, [data])
   // What someone has at brokers is nobody else's business, so a joint profile only counts what is in its ledger
   const portfolio = useMemo(() => data && portfolioOf(data, joint ? [] : brokers.list ?? [], now()), [data, joint, brokers.list])
+  const pastTargets = useMemo(() => data && pastTargetsOf(data), [data])
   const paid = useMemo(() => data && paidMonths(data.monthly), [data])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
   const flow = useMemo(() => shown && periodFlow(shown), [shown])
@@ -273,8 +283,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     touchWater()
   }
 
-  function handleTargetSaved({ targets, targetHistory }, message) {
-    setData((loaded) => (loaded.profile.id === aim.profile.id ? { ...loaded, targets, targetHistory } : loaded))
+  function handleTargetSaved(targets, message) {
+    setData((loaded) => (loaded.profile.id === aim.profile.id ? { ...loaded, ...targets } : loaded))
     setMessage(message)
     setAim(null)
     touchWater()
@@ -492,12 +502,15 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
             <Portfolio
               key="targets"
               targets={data.targets}
+              past={pastTargets}
               history={data.targetHistory}
               portfolio={portfolio}
               brokers={brokers}
               joint={joint}
               isAlone={isAlone}
-              onSet={(wanted) => setAim({ ...wanted, profile })}
+              onSet={(wanted) => setAim({ action: 'set', ...wanted, profile })}
+              onPast={(wanted) => setAim({ action: 'past', past: wanted, profile })}
+              onDeletePast={(wanted) => setAim({ action: 'deletePast', past: wanted, profile })}
               onConnect={() => setOptions('investments')}
             />
           )}
@@ -580,8 +593,24 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
       <AnimatePresence>
         {aim && (
-          <Modal title={`Target for ${aim.isLater ? 'a future year' : thisYear()}`} onClose={() => setAim(null)}>
-            <TargetForm {...aim} portfolio={portfolio} onSaved={handleTargetSaved} onCancel={() => setAim(null)} onSessionEnded={onSessionEnded} />
+          <Modal key={aim.action} title={AIM_TITLES[aim.action](aim)} onClose={() => setAim(null)}>
+            {aim.action === 'set' && (
+              <TargetForm {...aim} portfolio={portfolio} onSaved={handleTargetSaved} onCancel={() => setAim(null)} onSessionEnded={onSessionEnded} />
+            )}
+            {aim.action === 'past' && (
+              <PastYearForm
+                {...aim}
+                taken={pastTargets.map((item) => item.year)}
+                worthIn={(wanted) => worthIn(wanted, data)}
+                onSaved={handleTargetSaved}
+                onDelete={() => setAim({ ...aim, action: 'deletePast' })}
+                onCancel={() => setAim(null)}
+                onSessionEnded={onSessionEnded}
+              />
+            )}
+            {aim.action === 'deletePast' && (
+              <DeletePastYear {...aim} onDeleted={handleTargetSaved} onCancel={() => setAim(null)} onSessionEnded={onSessionEnded} />
+            )}
           </Modal>
         )}
       </AnimatePresence>

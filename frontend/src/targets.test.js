@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrivalInWords, paceOf, percentOf, progressOf, putIn, storiesOf, timeLeft } from './targets.js'
+import { arrivalInWords, paceOf, pastTargetsOf, percentOf, progressOf, putIn, storiesOf, timeLeft, worthIn } from './targets.js'
 
 const put = (date, amount) => ({ type: 'investment', date, amount })
 const took = (date, amount) => ({ type: 'withdrawal', date, amount })
@@ -21,6 +21,21 @@ test('months before the first time do not slow the pace down', () => {
 
 test('what was put in counts up to this year', () => {
   assert.equal(putIn([{ year: 2025, invested: 100.1 }, { year: 2026, invested: 0.2 }, { year: 2027, invested: 5 }], 2026), 100.3)
+})
+
+test('past years are measured by what was entered, or else by the ledger', () => {
+  const years = [{ year: 2024, invested: 60 }, { year: 2025, invested: 45.5 }, { year: 2026, invested: 1000 }]
+  const pastTargets = [
+    { year: 2025, amount: 100, worth: null }, { year: 2024, amount: 80, worth: 64 }, { year: 2023, amount: 50, worth: null },
+    { year: 2022, amount: null, worth: 12 },
+  ]
+  assert.deepEqual(pastTargetsOf({ pastTargets, years }), [
+    { year: 2025, amount: 100, worth: 105.5, isFromLedger: true, share: 1.055, verdict: 'Reached' },
+    { year: 2024, amount: 80, worth: 64, isFromLedger: false, share: 0.8, verdict: 'Missed' },
+    { year: 2023, amount: 50, worth: 0, isFromLedger: true, share: 0, verdict: 'Missed' },
+  ])
+  assert.deepEqual([2025, 2024, 2023, 2022].map((year) => worthIn(year, { pastTargets, years })), [105.5, 64, null, 12])
+  assert.equal(worthIn(2024, { pastTargets: [], years: [{ year: 2024, invested: -5 }] }), null) // more was taken out than put in
 })
 
 test('a target is as far away as the months that are left', () => {
@@ -100,8 +115,8 @@ test('the history is told target by target', () => {
   assert.deepEqual(told, [
     [7, 2026, true, false, [7]],
     [2, 2030, true, false, [8, 6, 2]], // the one that moved
+    [1, 2025, false, false, [1]], // over
     [3, 2026, false, true, [5, 4, 3]],
-    [1, 2025, false, false, [1]],
   ])
   assert.deepEqual(storiesOf([], march), [])
 })

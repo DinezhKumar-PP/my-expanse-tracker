@@ -1,5 +1,5 @@
 // How far the investments have come towards a target, and what it takes to get there. Gains and losses to come are left
-// out, because nobody knows them.
+// out, because nobody knows them. And what became of the targets of the years that are over.
 
 import { dayOf, MONTHS, thisMonth, thisYear, today } from './format.js'
 import { monthFlows, sumOf } from './insights.js'
@@ -72,13 +72,33 @@ function monthAfter({ year, month }, count) {
   return { year: year + Math.floor(index / 12), month: (index % 12) + 1 }
 }
 
+/**
+ * The targets of the years that are over, the latest first, with the worth of the investments at the end of each. Where nobody
+ * entered that, and nothing was known from a broker, it is what was put in until then according to the ledger.
+ */
+export function pastTargetsOf({ pastTargets, years }) {
+  return pastTargets.filter(({ amount }) => amount !== null).map(({ year, amount, worth }) => {
+    const reached = worth ?? Math.max(0, putIn(years, year))
+    return { year, amount, worth: reached, isFromLedger: worth === null, ...outcomeOf(amount, reached) }
+  })
+}
+
+/** share: 0.84 for 84%, verdict: 'Reached' or 'Missed' */
+export const outcomeOf = (amount, worth) => ({ share: worth / amount, verdict: worth >= amount ? 'Reached' : 'Missed' })
+
+/** What the investments were worth at the end of a year that has no target, as far as that is known, or null. */
+export function worthIn(year, { pastTargets, years }) {
+  return pastTargets.find((past) => past.year === year)?.worth ?? (Math.max(0, putIn(years, year)) || null)
+}
+
 /** Whole percent, but 100 only once a target is reached. */
 export const percentOf = (share) => Math.floor(share * 100 + A_BIT)
 export const percentInWords = (percent) => (percent > 999 ? '>999%' : `${percent}%`)
 
 /**
- * The audit history, told target by target: this year's, then the later one, then those that were removed or whose year is
- * over. lines: the latest change first and what the target was at the beginning last, year: the one it is for since then
+ * The audit history, told target by target: this year's, then the later one, then those of the years that are over, and then
+ * those that were removed. lines: the latest change first and what the target was at the beginning last, year: the one it is
+ * for since then
  */
 export function storiesOf(history, now) {
   const stories = []
@@ -90,7 +110,11 @@ export function storiesOf(history, now) {
     story.isRemoved = line.status === 'REMOVED'
     story.counts = !story.isRemoved && story.year >= now.year
   }
-  return stories.sort((a, b) => b.counts - a.counts || (a.counts ? a.year - b.year : b.lines[0].id - a.lines[0].id))
+  return [
+    ...stories.filter(({ counts }) => counts).sort((a, b) => a.year - b.year),
+    ...stories.filter(({ counts, isRemoved }) => !counts && !isRemoved).sort((a, b) => b.year - a.year),
+    ...stories.filter(({ isRemoved }) => isRemoved).sort((a, b) => b.lines[0].id - a.lines[0].id),
+  ]
 }
 
 /** "5 days", "8 months" or "4 years 2 months": what is left of the time until a year is over. */

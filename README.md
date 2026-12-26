@@ -16,7 +16,7 @@ another month of the year, and **All** shows the complete year.
 - **Ledger** is your passbook: every entry, the newest day on top, with the balance after it. Above them stands how the
   balance came about.
 - **Portfolio target** shows how far your investments have come towards two targets: one for the end of this year and
-  one for a future year that you pick.
+  one for a future year that you pick. Below them stand the past years, each with its target and whether you reached it.
 - **Past data**, under the round button at the top right, has a card for each earlier year, with the share you kept and
   what was spent in its months. Open a year to see it in the other views, or press one of its months. Only the current
   year stands at the top of the page, and the next one as soon as there is something in it.
@@ -224,10 +224,14 @@ the overview, each time you open the page or press **Refresh**.
   is, and **ahead** if it leads to a tenth more than the target or the target is reached already.
 - Gains and losses to come are not counted.
 - There is one target for a future year at a time. On 1 January of that year it becomes the target for this year.
+- **Past years** keep their target and how it ended: **reached** or **missed**. This year's goes there by itself on
+  1 January, with what the money at your brokers came to on the last day, as far as it was read. Without brokers it is
+  what you had put in until then according to your ledger. You can correct that, and with **Add a year** you can enter the
+  years before you had the app.
 - The **audit history** below has a line for every time a target was set, changed or removed: first those of the target for
-  this year, then those for the future year. Each line says how much of that amount is reached today, and the verdict on it.
-  So the line of the initial target shows how you stand against what you wanted at first. The app has no way to edit the
-  history. In the database it is the table `portfolio_target_audit`.
+  this year, then those for the future year and for past years. Each line says how much of that amount is reached today, or
+  was when the year ended, and the verdict on it. So the line of the initial target shows how you stand against what you
+  wanted at first. The app has no way to edit the history. In the database it is the table `portfolio_target_audit`.
 
 ## The database
 

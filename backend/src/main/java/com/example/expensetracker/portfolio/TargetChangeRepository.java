@@ -22,6 +22,6 @@ interface TargetChangeRepository extends JpaRepository<TargetChange, Long> {
         select c.id, c.changedAt, c.status, c.oldYear, c.oldAmount, c.newYear, c.newAmount, u.username
         from TargetChange c join UserAccount u on u.id = c.userId
         where c.profileId = :profileId
-        order by c.id desc""")
+        order by c.changedAt desc, c.id desc""")
     List<Line> lines(Long profileId);
 }

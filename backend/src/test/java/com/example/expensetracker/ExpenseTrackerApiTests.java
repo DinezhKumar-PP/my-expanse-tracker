@@ -89,7 +89,7 @@ class ExpenseTrackerApiTests {
     @TestBean
     Clock clock;
 
-    private static Instant now;
+    private static Instant now = Instant.parse("2026-03-10T06:00:00Z"); // while the app starts
 
     static Clock clock() {
         return new Clock() {
@@ -285,6 +285,7 @@ class ExpenseTrackerApiTests {
                 demo.stop(broadband, "2026-03"),
                 demo.setOpeningBalance("1000"),
                 demo.setTarget(2030, "1000000"),
+                demo.setPastTarget(2025, "1000000", "1"),
                 demo.send("DELETE", "/api/targets/2026", null),
                 demo.createProfile("Mine"),
                 demo.send("PUT", "/api/profiles/" + demo.profile, Map.of("name", "Mine")),
@@ -1402,6 +1403,80 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void yearsThatAreOverKeepTheirTargetAndWhatBecameOfIt() {
+        Browser browser = loggedInBrowser();
+        browser.setTarget(2026, "400000");
+        assertThat(pastTargets(browser.get("/api/targets"))).isEmpty();
+        assertThat(pastTargets(browser.setPastTarget(2024, "200000", "0"))).containsExactly("2024: 0.00 of 200000.00");
+        assertThat(pastTargets(browser.setPastTarget(2025, "300000", "310000.50")))
+            .containsExactly("2025: 310000.50 of 300000.00", "2024: 0.00 of 200000.00");
+        browser.setPastTarget(2025, "300000", "290000"); // still the same target
+        assertThat(targets(browser.setPastTarget(2024, "250000", "180000"))).containsExactly("2026: 400000.00");
+
+        now = Instant.parse("2027-01-01T00:00:01Z"); // this year's target goes there by itself
+        assertThat(pastTargets(browser.get("/api/targets")))
+            .containsExactly("2026: - of 400000.00", "2025: 290000.00 of 300000.00", "2024: 180000.00 of 250000.00");
+        browser.setPastTarget(2026, "400000", "420000");
+        browser.send("DELETE", "/api/targets/2024", null);
+        assertThat(pastTargets(browser.send("DELETE", "/api/targets/2024", null)))
+            .containsExactly("2026: 420000.00 of 400000.00", "2025: 290000.00 of 300000.00");
+        assertThat(history(browser.get("/api/targets"))).containsExactly(
+            "2027-01-01T00:00:01Z REMOVED 2024 250000.00 - -",
+            "2026-03-10T06:00:00Z CHANGED 2024 200000.00 2024 250000.00",
+            "2026-03-10T06:00:00Z ADDED - - 2025 300000.00",
+            "2026-03-10T06:00:00Z ADDED - - 2024 200000.00",
+            "2026-03-10T06:00:00Z ADDED - - 2026 400000.00");
+        assertThat(pastTargets(loggedInBrowser().get("/api/targets"))).isEmpty(); // nobody else can see it
+    }
+
+    @Test
+    void rejectsInvalidPastTargets() {
+        Browser browser = loggedInBrowser();
+        for (int year : List.of(1999, 2026, 2027)) {
+            assertThat(browser.setPastTarget(year, "5", "5").fieldError("year")).isEqualTo("Choose a year from 2000 to 2025");
+        }
+        Map.of(
+            "-1", "Enter zero or more",
+            "10000000000", "Enter less than 1,000 crores",
+            "1.005", "Use at most 2 decimal places"
+        ).forEach((worth, message) ->
+            assertThat(browser.setPastTarget(2025, "5", worth).fieldError("worth")).as(worth).isEqualTo(message));
+        assertThat(browser.setPastTarget(2025, "0", "5").fieldError("amount")).isEqualTo("Enter an amount above zero");
+        Response empty = browser.send("PUT", "/api/targets/past/2025", Map.of());
+        assertThat(empty.fieldError("amount")).isEqualTo("Enter an amount");
+        assertThat(empty.fieldError("worth")).isEqualTo("Enter an amount");
+        assertThat(pastTargets(browser.get("/api/targets"))).isEmpty();
+    }
+
+    @Test
+    void whatTheBrokersHadWhenAYearEndedIsKept() {
+        PortfolioTargetService service = context.getBean(PortfolioTargetService.class);
+        Browser early = loggedInBrowser();
+        Browser late = loggedInBrowser();
+        now = Instant.parse("2026-12-29T18:00:00Z");
+        early.setTarget(2026, "25000");
+        late.setTarget(2026, "25000");
+        early.connect("DHAN", BROKERS.newToken());
+        service.keepResults(); // the year is not over yet
+        assertThat(pastTargets(early.get("/api/targets"))).isEmpty();
+
+        now = Instant.parse("2027-01-05T08:00:00Z"); // when the computer was turned on again
+        service.keepResults();
+        BROKERS.priceOfReliance = "1600";
+        assertThat(early.send("POST", "/api/brokers/DHAN/read", null).status()).isEqualTo(200);
+        late.connect("DHAN", BROKERS.newToken()); // nobody knows what was there before
+        service.keepResults();
+        assertThat(pastTargets(early.get("/api/targets"))).containsExactly("2026: 27188.53 of 25000.00");
+        assertThat(pastTargets(late.get("/api/targets"))).containsExactly("2026: - of 25000.00");
+
+        early.setPastTarget(2026, "25000", "27000"); // corrected
+        now = Instant.parse("2028-01-01T00:00:01Z");
+        service.keepResults();
+        assertThat(pastTargets(early.get("/api/targets"))).hasSize(2).last().isEqualTo("2026: 27000.00 of 25000.00");
+        assertThat(pastTargets(late.get("/api/targets"))).hasSize(2).first().asString().startsWith("2027: ").endsWith(" of -");
+    }
+
+    @Test
     void rejectsInvalidTargets() {
         Browser browser = loggedInBrowser();
         for (int year : List.of(2025, 2101)) {
@@ -1510,7 +1585,8 @@ class ExpenseTrackerApiTests {
                     ravi.addExpense("Tea", "GROCERIES", "20", "2025-04-04"), ravi.addIncome("Gift", "20", "2025-04-04"),
                     ravi.send("PUT", rent, expense("Mine now", "OTHER", "1", "2025-04-01")), ravi.send("DELETE", rent, null),
                     ravi.send("PUT", salary, income("Mine now", "1", "2025-04-01")), ravi.send("DELETE", salary, null),
-                    ravi.setTarget(2026, "5"), ravi.send("DELETE", "/api/targets/2026", null),
+                    ravi.setTarget(2026, "5"), ravi.setPastTarget(2025, "5", "5"),
+                    ravi.send("DELETE", "/api/targets/2026", null),
                     ravi.invite(newUsername()), ravi.send("DELETE", ravi.memberPath(meera.username), null),
                     ravi.send("PUT", "/api/profiles/" + asha.profile, Map.of("name", "Mine")),
                     ravi.send("DELETE", "/api/profiles/" + asha.profile, null))) {
@@ -1731,7 +1807,11 @@ class ExpenseTrackerApiTests {
                 "2026-12-07T21:26:00Z CHANGED 2030 450000.00 2030 500000.00",
                 "2026-11-13T13:31:00Z ADDED - - 2030 450000.00",
                 "2026-07-09T09:47:00Z CHANGED 2026 300000.00 2026 350000.00",
-                "2026-01-20T20:12:00Z ADDED - - 2026 300000.00");
+                "2026-01-20T20:12:00Z ADDED - - 2026 300000.00",
+                "2025-01-05T20:12:00Z ADDED - - 2025 280000.00",
+                "2024-01-05T20:12:00Z ADDED - - 2024 260000.00");
+            assertThat(pastTargets(visitor.get("/api/targets")))
+                .containsExactly("2025: 293000.00 of 280000.00", "2024: 248000.00 of 260000.00");
             assertThat(monthly(visitor)).hasSize(5).contains("House rent 18500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01",
                 "Society maintenance 1500 on 28 from 2026-12: ");
         }
@@ -1759,7 +1839,9 @@ class ExpenseTrackerApiTests {
             .noneMatch(entry -> entry.startsWith("2027-04"));
         for (Browser visitor : List.of(browser, other)) {
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2027: 387500.00", "2030: 500000.00");
-            assertThat(history(visitor.get("/api/targets"))).hasSize(5).first().asString().endsWith("ADDED - - 2027 387500.00");
+            assertThat(history(visitor.get("/api/targets"))).hasSize(7).first().asString().endsWith("ADDED - - 2027 387500.00");
+            assertThat(pastTargets(visitor.get("/api/targets"))).containsExactly("2026: 338000.00 of 350000.00",
+                "2025: 293000.00 of 280000.00", "2024: 248000.00 of 260000.00");
             assertThat(monthly(visitor)).hasSize(5).contains(
                 "House rent 19500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01, 2027-01 19500 paid 2027-01-01, "
                     + "2027-02 19500 paid 2027-02-01, 2027-03 19500 paid 2027-03-01",
@@ -1780,6 +1862,8 @@ class ExpenseTrackerApiTests {
         assertThat(entries(browser, 2027)).contains("2027-01-01 Monthly share 32000", "2027-03-10 Broadband 999")
             .noneMatch(entry -> entry.startsWith("2027-04"));
         assertThat(targets(other.get("/api/targets"))).containsExactly("2027: 220000.00", "2030: 400000.00");
+        assertThat(pastTargets(other.get("/api/targets")))
+            .containsExactly("2026: - of 160000.00", "2025: - of 100000.00", "2024: - of 50000.00");
     }
 
     /** The class only runs in development. Every new one is like starting the app again. */
@@ -1850,6 +1934,14 @@ class ExpenseTrackerApiTests {
         assertThat(response.status()).isEqualTo(200);
         return response.body().get("targets").valueStream()
             .map(target -> target.get("year").asInt() + ": " + target.get("amount").decimalValue().setScale(2))
+            .toList();
+    }
+
+    /** The years that are over in an answer, such as "2025: 310000.00 of 300000.00", with "-" for what is not known. */
+    private static List<String> pastTargets(Response response) {
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().get("pastTargets").valueStream()
+            .map(past -> past.get("year").asInt() + ": " + inRupees(past.get("worth")) + " of " + inRupees(past.get("amount")))
             .toList();
     }
 
@@ -2075,6 +2167,10 @@ class ExpenseTrackerApiTests {
 
         Response setTarget(int year, String amount) {
             return send("PUT", "/api/targets/" + year, Map.of("amount", amount));
+        }
+
+        Response setPastTarget(int year, String amount, String worth) {
+            return send("PUT", "/api/targets/past/" + year, Map.of("amount", amount, "worth", worth));
         }
 
         /** Creates a joint profile and, if that works, opens it. */
