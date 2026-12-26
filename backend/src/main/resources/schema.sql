@@ -47,3 +47,15 @@ CREATE TABLE IF NOT EXISTS broker_accounts (
     CONSTRAINT fk_broker_accounts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT uk_broker_accounts_broker UNIQUE (user_id, broker)
 );
+
+-- What the investments should be worth at the end of a year. The app keeps one for the current year and one for a later year.
+CREATE TABLE IF NOT EXISTS portfolio_targets (
+    id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT         NOT NULL,
+    target_year INT            NOT NULL,
+    amount      DECIMAL(12, 2) NOT NULL,
+    created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_portfolio_targets_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_portfolio_targets_year UNIQUE (user_id, target_year),
+    CONSTRAINT ck_portfolio_targets_amount CHECK (amount > 0)
+);

@@ -25,6 +25,12 @@ export function figure(paise) {
   return twoDecimals.format(paise / 100)
 }
 
+/** The amount in what someone typed, such as "₹1,24,000", or null if there is none. */
+export function amountFrom(text) {
+  const digits = text.replace(/[₹,\s]/g, '')
+  return /^\d+(\.\d+)?$/.test(digits) ? digits : null
+}
+
 // Dates travel as "2026-12-25". They are split by hand because new Date('2026-12-25') means
 // midnight in London, which is the wrong day in some time zones.
 

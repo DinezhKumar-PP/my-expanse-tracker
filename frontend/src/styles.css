@@ -280,7 +280,8 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .top-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2rem 1.5rem; margin-bottom: 1.25rem; }
 .dateline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.7rem; min-height: 1.55rem; font-size: 1rem; font-weight: 520; text-shadow: 0 1px 0.75rem rgb(6 10 30 / 0.55); }
 .controls { display: flex; align-items: center; gap: 0.6rem; }
-.in-bar { display: none; }
+.controls .round-button { flex: none; }
+.in-bar, .view-short-name { display: none; }
 .years { max-width: 19rem; overflow-x: auto; scrollbar-width: none; }
 
 .month-tabs { grid-column: 1 / -1; }
@@ -375,6 +376,12 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .years { margin-right: auto; }
 }
 
+/* from here on there is no room for all of the views' names and icons */
+@media (max-width: 60rem) {
+  .views .icon, .view-name { display: none; }
+  .view-short-name { display: inline; }
+}
+
 @media (max-width: 47.5rem) {
   :root { --gap: 0.8rem; --round: 1.5rem; }
   .page { width: calc(100% - 1.5rem); padding-block: 1rem calc(6.2rem + env(safe-area-inset-bottom)); }
@@ -395,7 +402,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .views { position: fixed; inset: auto 0.75rem calc(0.75rem + env(safe-area-inset-bottom)); z-index: 4; padding: 0.35rem; background: rgb(14 20 48 / 0.55); backdrop-filter: blur(1.4rem) saturate(1.6) brightness(0.7); }
   .views .pill { flex: 1; min-height: 3.3rem; padding: 0 0.25rem; }
   .views .pill > span:last-child { flex-direction: column; gap: 0.1rem; font-size: 0.72rem; }
-  .views .icon { width: 1.35rem; height: 1.35rem; }
+  .views .icon { display: block; width: 1.35rem; height: 1.35rem; }
   .in-bar { display: grid; flex: none; order: 0; margin: 0.15rem 0.3rem; }
 
   /* cards rise into place while the page scrolls */
@@ -410,6 +417,11 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 @media (max-width: 24.5rem) {
   .views .pill { padding-inline: 0.1rem; }
   .views .pill > span:last-child { font-size: 0.68rem; }
+}
+
+@media (max-width: 22rem) {
+  .views .pill > span:last-child { font-size: 0.62rem; }
+  .in-bar { width: 2.8rem; height: 2.8rem; margin-inline: 0.1rem 0; align-self: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

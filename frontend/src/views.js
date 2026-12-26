@@ -5,7 +5,11 @@ export const VIEWS = [
   { id: 'spending', name: 'Spending' },
   { id: 'ledger', name: 'Ledger' },
   { id: 'past', name: 'Past data' },
+  { id: 'targets', name: 'Portfolio target', shortName: 'Target' }, // the short one is for the bar on a phone
 ]
+
+/** Some views have nothing to do with the year or the month that is chosen for the others. */
+export const hasPeriod = (view) => view !== 'past' && view !== 'targets'
 
 function subscribe(onChange) {
   addEventListener('hashchange', onChange)

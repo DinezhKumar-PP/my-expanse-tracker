@@ -58,7 +58,7 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
 }
 
 /** What the total is made of or, when part of it is old, how old that is and why. */
-function Details({ read, silent, onConnect }) {
+export function Details({ read, silent, onConnect }) {
   const expired = read.filter(({ connected }) => !connected)
   const old = expired.length > 0 ? expired : read.filter(({ code }) => silent.includes(code))
   if (old.length === 0) {

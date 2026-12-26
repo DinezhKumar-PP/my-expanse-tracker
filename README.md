@@ -16,9 +16,11 @@ another month of the year, and **All** shows the complete year.
 - **Ledger** lists every entry with its debit, credit and the running balance.
 - **Past data** has a card for each earlier year, with the share you kept and what was spent in its months. Open a year
   to see it in the other views, or press one of its months. Only the current year stands at the top of the page.
+- **Portfolio target** shows how far your investments have come towards two targets: one for the end of this year and
+  one for a future year that you pick.
 - **Options**, under the round button at the top right, is where you change your password and connect your brokers.
 
-React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses and income.
+React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses, income and targets.
 
 ## Run it
 
@@ -124,6 +126,16 @@ it on the overview, each time you open the page or press **Refresh**.
   browser. The key is a file outside this folder, `.expense-tracker/token.key` in your user folder. Without that file,
   paste new tokens.
 
+## Portfolio targets
+
+- Your portfolio is the money at the brokers you connected. As long as there are none, it is what you put into savings
+  and investments according to the ledger.
+- **Needed a month** is what is still missing, spread over the months that are left, with the current one.
+- **Your pace** is the average you put in per month, over the last 12 full months or since you began. The dots on the
+  ring show where it leads. When that is far enough, the target is on track.
+- Gains and losses to come are not counted.
+- There is one target for a future year at a time. On 1 January of that year it becomes the target for this year.
+
 ## The database
 
 Everything is in the database `expense_tracker` on this PC's MySQL server. In MySQL Workbench it is in the list
@@ -149,10 +161,10 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, and `brokers.js` reads the brokers. |
-| `frontend/src/overview`, `spending`, `ledger` | The three views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `targets.js` how far the targets are, and `brokers.js` reads the brokers. |
+| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, and `broker/` the brokers and their tokens. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | Creates the database and the app's MySQL user. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |

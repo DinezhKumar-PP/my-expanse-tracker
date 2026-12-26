@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.portfolio.PortfolioTargetRepository;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
 
@@ -124,6 +125,7 @@ class ExpenseTrackerApiTests {
         assertThat(visitor.addExpense("Tea", "GROCERIES", "20", "2025-01-01").status()).isEqualTo(401);
         assertThat(visitor.get("/api/income?year=2025").status()).isEqualTo(401);
         assertThat(visitor.addIncome("Salary", "50000", "2025-01-01").status()).isEqualTo(401);
+        assertThat(visitor.get("/api/targets").status()).isEqualTo(401);
         assertThat(visitor.get("/api/brokers").status()).isEqualTo(401);
         assertThat(visitor.connect("GROWW", BROKERS.newToken()).status()).isEqualTo(401);
         assertThat(visitor.changePassword(PASSWORD, "battery-staple").status()).isEqualTo(401);
@@ -194,7 +196,7 @@ class ExpenseTrackerApiTests {
         demo.fromOutside = true;
         assertThat(demo.login(" Demo@Example.com", PASSWORD).status()).isEqualTo(204);
         assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
-        for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026")) {
+        for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026", "/api/targets")) {
             assertThat(demo.get(open).status()).as(open).isEqualTo(200);
         }
         for (Response refused : List.of(
@@ -202,6 +204,8 @@ class ExpenseTrackerApiTests {
                 demo.addIncome("Salary", "100", "2026-12-02"),
                 demo.send("PUT", rent, expense("Tea", "EATING_OUT", "20", "2026-12-02")),
                 demo.send("DELETE", rent, null),
+                demo.setTarget(2030, "1000000"),
+                demo.send("DELETE", "/api/targets/2026", null),
                 demo.changePassword(PASSWORD, "another " + PASSWORD),
                 demo.get("/api/brokers"),
                 demo.get("/api/%62rokers"),
@@ -622,6 +626,53 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void oneTargetIsForThisYearAndOneForALaterYear() {
+        Browser browser = loggedInBrowser();
+        assertThat(targets(browser.get("/api/targets"))).isEmpty();
+
+        assertThat(targets(browser.setTarget(2030, "1000000.50"))).containsExactly("2030: 1000000.50");
+        assertThat(targets(browser.setTarget(2026, "400000"))).containsExactly("2026: 400000.00", "2030: 1000000.50");
+        assertThat(targets(browser.setTarget(2026, "450000"))).containsExactly("2026: 450000.00", "2030: 1000000.50");
+        assertThat(targets(browser.setTarget(2027, "600000"))).containsExactly("2026: 450000.00", "2027: 600000.00"); // it moved
+        assertThat(targets(browser.get("/api/targets"))).containsExactly("2026: 450000.00", "2027: 600000.00");
+
+        now = Instant.parse("2027-01-01T00:00:01Z"); // the later year begins
+        assertThat(targets(browser.get("/api/targets"))).containsExactly("2027: 600000.00");
+        assertThat(targets(browser.setTarget(2100, "9999999999.99"))).containsExactly("2027: 600000.00", "2100: 9999999999.99");
+        assertThat(targets(browser.send("DELETE", "/api/targets/2027", null))).containsExactly("2100: 9999999999.99");
+        assertThat(targets(browser.send("DELETE", "/api/targets/2027", null))).containsExactly("2100: 9999999999.99");
+    }
+
+    @Test
+    void rejectsInvalidTargets() {
+        Browser browser = loggedInBrowser();
+        for (int year : List.of(2025, 2101)) {
+            Response refused = browser.setTarget(year, "400000");
+            assertThat(refused.status()).isEqualTo(400);
+            assertThat(refused.fieldError("year")).isEqualTo("Choose a year from 2026 to 2100");
+        }
+        for (String amount : List.of("0", "-5", "10000000000", "1.005")) {
+            Response refused = browser.setTarget(2026, amount);
+            assertThat(refused.status()).as(amount).isEqualTo(400);
+            assertThat(refused.fieldError("amount")).as(amount).isNotBlank();
+        }
+        assertThat(browser.send("PUT", "/api/targets/2026", Map.of()).fieldError("amount")).isEqualTo("Enter an amount");
+        assertThat(targets(browser.get("/api/targets"))).isEmpty();
+    }
+
+    @Test
+    void peopleCannotSeeOrChangeEachOthersTargets() {
+        Browser asha = loggedInBrowser();
+        Browser ravi = loggedInBrowser();
+        asha.setTarget(2026, "400000");
+
+        assertThat(targets(ravi.get("/api/targets"))).isEmpty();
+        assertThat(targets(ravi.send("DELETE", "/api/targets/2026", null))).isEmpty();
+        assertThat(targets(ravi.setTarget(2026, "5"))).containsExactly("2026: 5.00");
+        assertThat(targets(asha.get("/api/targets"))).containsExactly("2026: 400000.00");
+    }
+
+    @Test
     void currentYearIsComparedWithTheSamePartOfLastYear() {
         Browser browser = loggedInBrowser();
         browser.addExpense("On this date last year", "OTHER", "100", "2025-03-10");
@@ -641,6 +692,7 @@ class ExpenseTrackerApiTests {
             Browser visitor = new Browser();
             visitor.login(email, PASSWORD);
             visitor.addExpense("Flight, booked early", "TRAVEL", "5000", "2027-12-24"); // must not count as the latest day
+            assertThat(targets(visitor.get("/api/targets"))).containsExactly("2026: 350000.00", "2030: 500000.00");
         }
 
         DemoData demo = demoData(daily);
@@ -664,13 +716,16 @@ class ExpenseTrackerApiTests {
         assertThat(entries(browser, 2027)).doesNotHaveDuplicates().isEqualTo(entries(other, 2027))
             .contains("2027-01-01 Salary 58000", "2027-01-01 House rent 19500", "2027-03-31 Savings account interest 412")
             .noneMatch(entry -> entry.startsWith("2027-04"));
+        for (Browser visitor : List.of(browser, other)) {
+            assertThat(targets(visitor.get("/api/targets"))).containsExactly("2027: 387500.00", "2030: 500000.00");
+        }
     }
 
     /** The class only runs in development. Every new one is like starting the app again. */
     private DemoData demoData(String email) {
         return new DemoData(context.getBean(UserService.class), context.getBean(UserAccountRepository.class),
             context.getBean(ExpenseRepository.class), context.getBean(IncomeRepository.class),
-            context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
+            context.getBean(PortfolioTargetRepository.class), context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
     }
 
     /** What a year's ledger says, such as "2027-01-01 House rent 19500". */
@@ -679,6 +734,14 @@ class ExpenseTrackerApiTests {
             .flatMap(kind -> browser.get("/api/" + kind + "?year=" + year).body().valueStream())
             .map(entry -> entry.path("spentOn").asString("") + entry.path("receivedOn").asString("") + " "
                 + entry.get("description").asString() + " " + entry.get("amount").decimalValue().toBigInteger())
+            .toList();
+    }
+
+    /** The targets in an answer, such as "2026: 400000.00". */
+    private static List<String> targets(Response response) {
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().valueStream()
+            .map(target -> target.get("year").asInt() + ": " + target.get("amount").decimalValue().setScale(2))
             .toList();
     }
 
@@ -767,6 +830,10 @@ class ExpenseTrackerApiTests {
 
         Response connect(String broker, String token) {
             return send("PUT", "/api/brokers/" + broker + "/token", Map.of("token", token));
+        }
+
+        Response setTarget(int year, String amount) {
+            return send("PUT", "/api/targets/" + year, Map.of("amount", amount));
         }
 
         HttpCookie cookie(String name) {

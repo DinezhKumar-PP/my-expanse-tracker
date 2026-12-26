@@ -6,7 +6,7 @@ import Icon from './ui/Icon.jsx'
 import { SOFT, SPRING } from './ui/motion.js'
 import Pills, { Thumb } from './ui/Pills.jsx'
 import RollingNumber from './ui/RollingNumber.jsx'
-import { VIEWS } from './views.js'
+import { hasPeriod, VIEWS } from './views.js'
 
 /** The date, what the month or the year on screen comes down to, and the way to everything else. */
 export default function Header({ user, period, years, view, headline, onYear, onMonth, onAdd, onOptions, onLogout }) {
@@ -18,7 +18,7 @@ export default function Header({ user, period, years, view, headline, onYear, on
           label="Year"
           className="years"
           options={yearsToShow(years, period.year).map((value) => ({ value, label: value }))}
-          value={view === 'past' ? null : period.year}
+          value={hasPeriod(view) ? period.year : null}
           onChoose={onYear}
         />
         <Views view={view} onAdd={onAdd} />
@@ -27,7 +27,7 @@ export default function Header({ user, period, years, view, headline, onYear, on
       </div>
       <Headline {...headline} />
       <AnimatePresence initial={false}>
-        {view !== 'past' && <MonthTabs key="months" period={period} onMonth={onMonth} />}
+        {hasPeriod(view) && <MonthTabs key="months" period={period} onMonth={onMonth} />}
       </AnimatePresence>
     </header>
   )
@@ -118,10 +118,13 @@ function Views({ view, onAdd }) {
   const row = useId()
   return (
     <nav className="views pills" aria-label="Views">
-      {VIEWS.map(({ id, name }) => (
+      {VIEWS.map(({ id, name, shortName }) => (
         <a key={id} href={`#${id}`} className="pill" aria-current={view === id ? 'page' : undefined}>
           {view === id && <Thumb row={row} />}
-          <span><Icon name={id} />{name}</span>
+          <span>
+            <Icon name={id} />
+            {shortName ? <><span className="view-name">{name}</span><span className="view-short-name">{shortName}</span></> : name}
+          </span>
         </a>
       ))}
       <button type="button" className="round-button add in-bar" aria-label="Add an entry" onClick={onAdd}><Icon name="plus" /></button>

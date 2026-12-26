@@ -27,8 +27,19 @@ export default function KeptRing({ flow, onAdd }) {
 export function Ring({ flow }) {
   const share = keptShare(flow)
   const percent = Math.round(share * 100)
-  const fill = useGlide(Math.min(1, Math.max(0, share ?? 0)), { stiffness: 32, damping: 9 })
-  const green = useGlide(investedPart(flow), { stiffness: 32, damping: 12 })
+  return (
+    <LiquidRing fill={Math.min(1, Math.max(0, share ?? 0))} green={investedPart(flow)}>
+      <p className="kept-share" style={{ '--signs': inWords(percent).length }}>
+        {share === null ? <span>–</span> : <Counter value={percent} format={inWords} />}
+      </p>
+    </LiquidRing>
+  )
+}
+
+/** A ring of glass, filled up to a share of its way round. Another share, of the liquid, is green. Both are from 0 to 1. */
+export function LiquidRing({ fill: share, green: greenShare, children }) {
+  const fill = useGlide(share, { stiffness: 32, damping: 9 })
+  const green = useGlide(greenShare, { stiffness: 32, damping: 12 }, greenShare === 1 ? 1 : 0)
   const stir = useRef(0)
 
   function values() {
@@ -40,13 +51,7 @@ export function Ring({ flow }) {
     }
   }
 
-  return (
-    <Painting className="kept-ring" shader={ring} values={values}>
-      <p className="kept-share" style={{ '--signs': inWords(percent).length }}>
-        {share === null ? <span>–</span> : <Counter value={percent} format={inWords} />}
-      </p>
-    </Painting>
-  )
+  return <Painting className="kept-ring" shader={ring} values={values}>{children}</Painting>
 }
 
 export function Stats({ flow: { cameIn, spent, invested, kept } }) {

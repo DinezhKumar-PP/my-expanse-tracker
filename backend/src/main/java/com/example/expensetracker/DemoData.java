@@ -17,6 +17,8 @@ import com.example.expensetracker.expense.Expense;
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.Income;
 import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.portfolio.PortfolioTarget;
+import com.example.expensetracker.portfolio.PortfolioTargetRepository;
 import com.example.expensetracker.user.UserAccount;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
@@ -31,7 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * In development, keeps a demo account filled with sample expenses and income. It starts with this year and the two
- * before, and then gets the entries of each new day.
+ * before, and then gets the entries of each new day. It also always has a target for this year and one for a later year.
  */
 @Component
 @Profile("dev")
@@ -49,6 +51,7 @@ class DemoData {
     private final UserAccountRepository accounts;
     private final ExpenseRepository expenses;
     private final IncomeRepository income;
+    private final PortfolioTargetRepository targets;
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final String email;
@@ -56,12 +59,13 @@ class DemoData {
     private LocalDate filledUntil; // null until the first look
 
     DemoData(UserService users, UserAccountRepository accounts, ExpenseRepository expenses, IncomeRepository income,
-            TransactionTemplate transaction, Clock clock,
+            PortfolioTargetRepository targets, TransactionTemplate transaction, Clock clock,
             @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
         this.users = users;
         this.accounts = accounts;
         this.expenses = expenses;
         this.income = income;
+        this.targets = targets;
         this.transaction = transaction;
         this.clock = clock;
         this.email = email;
@@ -80,6 +84,7 @@ class DemoData {
             Long userId = accounts.findByEmail(email).map(UserAccount::getId)
                 .orElseGet(() -> users.register("Demo User", email, password).getId());
             addSample(userId, firstEmptyDay(userId, today), today);
+            addTargets(userId, today.getYear());
         });
         filledUntil = today;
     }
@@ -105,6 +110,23 @@ class DemoData {
         cameIn.removeIf(entry -> entry.getReceivedOn().isBefore(from) || entry.getReceivedOn().isAfter(to));
         expenses.saveAll(spent);
         income.saveAll(cameIn);
+    }
+
+    /** Fills in what is missing, which after New Year is the target of the new year. */
+    private void addTargets(Long userId, int thisYear) {
+        List<Integer> years = targets.findByUserIdAndTargetYearGreaterThanEqualOrderByTargetYear(userId, thisYear).stream()
+            .map(PortfolioTarget::getTargetYear)
+            .toList();
+        if (!years.contains(thisYear)) {
+            targets.save(sampleTarget(userId, thisYear));
+        }
+        if (years.stream().allMatch(year -> year == thisYear)) {
+            targets.save(sampleTarget(userId, thisYear + 4));
+        }
+    }
+
+    private static PortfolioTarget sampleTarget(Long userId, int year) {
+        return new PortfolioTarget(userId, year, BigDecimal.valueOf(350_000 + 37_500L * (year - 2026)));
     }
 
     /** What happens in a month. That never changes, so it can be added all at once or day by day. */

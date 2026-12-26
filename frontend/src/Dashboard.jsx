@@ -15,12 +15,15 @@ import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import Past from './past/Past.jsx'
 import { firstShown, fullNameOf, nearestDay, timeOf } from './period.js'
+import Portfolio from './portfolio/Portfolio.jsx'
+import TargetForm from './portfolio/TargetForm.jsx'
 import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
+import { now, portfolioOf, progressOf } from './targets.js'
 import { throwCoins } from './ui/coins.js'
 import Modal from './ui/Modal.jsx'
 import Toast from './ui/Toast.jsx'
-import { openView, useView } from './views.js'
+import { hasPeriod, openView, useView } from './views.js'
 
 const DIALOG_TITLES = {
   add: () => 'Add an entry',
@@ -45,6 +48,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry }
+  const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater }
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
   const [message, setMessage] = useState(place ? UPDATED : user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
 
@@ -55,10 +59,11 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     let outdated = false // the user has already moved on to another year
     Promise.all([
       api.categories(), api.years(), api.yearSummary(year), api.yearSummary(year - 1), api.entries(year), api.entries(year - 1),
+      api.targets(),
     ])
-      .then(([categories, years, summary, previous, entries, entriesBefore]) => {
+      .then(([categories, years, summary, previous, entries, entriesBefore, targets]) => {
         if (outdated) return
-        setData({ categories, years, summary, previous, entries, entriesBefore })
+        setData({ categories, years, summary, previous, entries, entriesBefore, targets })
         setFailed(false)
       })
       .catch((error) => {
@@ -70,6 +75,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   }, [year, reloads])
 
   const past = useMemo(() => data && pastYears(data.years, thisYear()), [data])
+  const portfolio = useMemo(() => data && portfolioOf(data, brokers.list ?? [], now()), [data, brokers.list])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
   const flow = useMemo(() => shown && periodFlow(shown), [shown])
   useEffect(() => { if (flow) moveSun(sunHeight(flow)) }, [flow])
@@ -98,16 +104,17 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     setFilters(NO_FILTERS)
   }
 
-  // The past data is the way into an earlier year, and also the way out of it
+  // The past data is the way into an earlier year, and also the way out of it. The targets begin with today.
   if (view !== viewBefore) {
     setViewBefore(view)
-    if (view === 'past' && year !== thisYear()) openYear(thisYear())
+    if (!hasPeriod(view) && year !== thisYear()) openYear(thisYear())
   }
 
   /** Brings an entry that was just written down into view. */
   function show(saved) {
     setOpenMonths((open) => ({ ...open, [saved.date.slice(0, 7)]: true }))
     reload()
+    if (view === 'targets') return // it counts there, too, if it was invested
     if (view === 'past') {
       if (yearOf(saved) < thisYear()) return // it counts on its year's card
       openView('overview')
@@ -133,6 +140,13 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     setMessage({ text: `Deleted ${entry.description}`, icon: 'trash' })
     closeDialog()
     reload()
+    touchWater()
+  }
+
+  function handleTargetSaved(targets, message) {
+    setData((loaded) => ({ ...loaded, targets }))
+    setMessage(message)
+    setAim(null)
     touchWater()
   }
 
@@ -165,9 +179,11 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     [api.SAVINGS]: 'Savings and investments',
     ...Object.fromEntries((data?.categories ?? []).map(({ code, label }) => [code, label])),
   }), [data])
-  const period = view === 'past' ? { year: thisYear(), month: null } : { year, month }
+  const period = hasPeriod(view) ? { year, month } : { year: thisYear(), month: null }
   let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
-  if (data) headline = view === 'past' ? headlineOf(past) : headlineFor(view, shown.summary, flow)
+  if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
+  else if (data) headline = view === 'past' ? headlineOf(past) : headlineTo(data.targets, portfolio)
+  const addUsual = () => add(view === 'targets' ? 'investment' : 'expense')
 
   return (
     <motion.div className="page" exit={{ opacity: 0, transition: { duration: 0.25 } }}>
@@ -180,10 +196,10 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         onYear={(chosen) => {
           setYear(chosen)
           setMonth(firstShown(chosen))
-          if (view === 'past') openView('overview')
+          if (!hasPeriod(view)) openView('overview')
         }}
         onMonth={setMonth}
-        onAdd={() => add('expense')}
+        onAdd={addUsual}
         onOptions={() => setOptions('password')}
         onLogout={handleLogout}
       />
@@ -259,6 +275,16 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onAdd={() => add('expense')}
             />
           )}
+          {data && view === 'targets' && (
+            <Portfolio
+              key="targets"
+              targets={data.targets}
+              portfolio={portfolio}
+              brokers={brokers}
+              onSet={setAim}
+              onConnect={() => setOptions('investments')}
+            />
+          )}
         </AnimatePresence>
       </main>
 
@@ -280,6 +306,14 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
                 onSessionEnded={onSessionEnded}
               />
             )}
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {aim && (
+          <Modal title={`Target for ${aim.isLater ? 'a future year' : thisYear()}`} onClose={() => setAim(null)}>
+            <TargetForm {...aim} portfolio={portfolio} onSaved={handleTargetSaved} onCancel={() => setAim(null)} onSessionEnded={onSessionEnded} />
           </Modal>
         )}
       </AnimatePresence>
@@ -332,6 +366,14 @@ function headlineFor(view, period, { cameIn, spent, kept, count, before, after }
   if (kept === 0) return { amount: null, words: 'Every rupee that came in was spent.' }
   if (kept < 0 && before + kept >= 0) return { amount: Math.round(-kept), words: `used from earlier ${unit}s.` }
   return { amount: Math.round(Math.abs(kept)), words: `${kept > 0 ? 'kept' : 'over'} ${when}` }
+}
+
+/** What is missing until the nearest target. */
+function headlineTo([nearest], { worth, pace }) {
+  if (!nearest) return { amount: null, words: 'Where should your money be?' }
+  const { toGo } = progressOf(nearest, worth, pace, now())
+  if (toGo === 0) return { amount: null, words: `Your target for ${nearest.year} is reached.` }
+  return { amount: Math.ceil(toGo), words: `to go ${nearest.year === thisYear() ? 'in' : 'until'} ${nearest.year}.` }
 }
 
 /** What all the past years come down to together. */

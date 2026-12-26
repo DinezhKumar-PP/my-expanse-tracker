@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState } from 'react'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
+import { amountFrom } from '../format.js'
 import DatePicker from '../ui/DatePicker.jsx'
 import Field, { Note } from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -33,12 +34,7 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
   async function submit(event) {
     event.preventDefault()
     const form = Object.fromEntries(new FormData(event.currentTarget))
-    const amount = form.amount.replace(/[₹,\s]/g, '') // accept "₹1,24,000"
-    const details = {
-      description: form.description,
-      amount: /^\d+(\.\d+)?$/.test(amount) ? amount : null,
-      [dateField]: form.date,
-    }
+    const details = { description: form.description, amount: amountFrom(form.amount), [dateField]: form.date }
     if (type === 'expense') details.category = form.category || null
 
     setErrors({})

@@ -56,6 +56,12 @@ export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/t
 export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
+// What the investments should be worth at the end of this year and of a later one: [{ year, amount }], the nearest first.
+// Every call answers with both as they are afterwards. There is only one for a later year, so saving another replaces it.
+export const targets = () => request('GET', '/targets')
+export const saveTarget = (year, amount) => request('PUT', `/targets/${year}`, { amount })
+export const removeTarget = (year) => request('DELETE', `/targets/${year}`)
+
 // The backend keeps income apart from everything else. The rest of the app sees all of it as ledger entries:
 // { type, id, description, category, amount, date }. The type is 'income', 'expense', 'investment' for money that was
 // put into savings or investments, or 'withdrawal' for money that was taken out of there again.
