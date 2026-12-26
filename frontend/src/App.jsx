@@ -1,17 +1,21 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import * as api from './api.js'
-import AuthPage from './auth/AuthPage.jsx'
 import Dashboard from './Dashboard.jsx'
 import ring from './overview/ring.glsl?raw'
 import tumbler from './overview/tumbler.glsl?raw'
 import vial from './overview/vial.glsl?raw'
 import Scene from './scene/Scene.jsx'
+import Visitors from './site/Visitors.jsx'
 import wheel from './spending/wheel.glsl?raw'
 import Safety from './ui/Safety.jsx'
 import { prepare } from './ui/workshop.js'
+import { isView } from './views.js'
 
 const RETRY_MS = 2000
+
+/** Changes what is behind the # without a step to go back to. */
+const goTo = (hash) => history.replaceState(history.state, '', location.pathname + location.search + hash)
 
 export default function App() {
   const [user, setUser] = useState(undefined) // undefined: not known yet, null: logged out
@@ -39,11 +43,27 @@ export default function App() {
     }
   }, [])
 
-  // The glass objects are ready by the time someone has logged in.
+  // The glass objects are ready by the time they are needed.
   useEffect(() => { [ring, tumbler, vial, wheel].forEach(prepare) }, [])
 
-  function showLogin(message) {
-    setNotice(message)
+  const isInApp = () => isView(location.hash.slice(1))
+
+  function enter(profile) {
+    if (!isInApp()) goTo('') // #login or #register. The search stays, because it can say what a notification was about
+    setUser(profile)
+  }
+
+  function leave() {
+    goTo('')
+    scrollTo(0, 0)
+    setNotice('')
+    setUser(null)
+  }
+
+  /** Asks for the password again. The address stays, so that it goes on in the same view. */
+  function endSession() {
+    if (!isInApp()) goTo('#overview')
+    setNotice('Your login has expired. Log in again to continue.')
     setUser(null)
   }
 
@@ -57,14 +77,9 @@ export default function App() {
               {waiting && 'Waiting for the server to start…'}
             </motion.p>
           ) : user === null ? (
-            <AuthPage key="login" notice={notice} onLogin={setUser} />
+            <Visitors key="visitors" notice={notice} onLogin={enter} />
           ) : (
-            <Dashboard
-              key="ledger"
-              user={user}
-              onLoggedOut={() => showLogin('')}
-              onSessionEnded={() => showLogin('Your login has expired. Log in again to continue.')}
-            />
+            <Dashboard key="ledger" user={user} onLoggedOut={leave} onSessionEnded={endSession} />
           )}
         </AnimatePresence>
       </Safety>

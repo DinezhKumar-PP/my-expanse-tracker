@@ -1,4 +1,4 @@
-.auth { position: relative; display: grid; grid-template-columns: 1fr minmax(20rem, 27rem); align-items: center; gap: 3rem; width: min(100% - 6rem, 82rem); min-height: 100dvh; margin-inline: auto; padding-block: 2rem; }
+.auth { position: relative; display: grid; grid-template-columns: 1fr minmax(20rem, 27rem); align-items: center; gap: 3rem; width: min(100% - 6rem, 82rem); min-height: 100dvh; margin-inline: auto; padding-block: 6.2rem 2rem; }
 .auth-cover { position: relative; max-width: 36rem; }
 .auth-title { font-size: 5.6rem; font-weight: 660; letter-spacing: -0.06em; line-height: 0.98; text-shadow: 0 0.25rem 3rem rgb(6 10 30 / 0.6); }
 .auth-line { margin-top: 1.4rem; font-size: 1.35rem; font-weight: 480; letter-spacing: -0.015em; line-height: 1.42; text-shadow: 0 1px 1rem rgb(6 10 30 / 0.8); text-wrap: pretty; }
@@ -25,8 +25,8 @@
 @media (max-width: 62rem) {
   .auth { grid-template-columns: minmax(0, 28rem); justify-content: center; align-content: center; gap: 1.75rem; width: calc(100% - 2rem); }
   .auth-cover { text-align: center; }
-  .auth-title { font-size: clamp(2.7rem, 13vw, 4.2rem); }
-  .auth-line { margin-top: 0.75rem; font-size: 1.05rem; }
+  .auth-title { display: none; } /* the bar on top says it */
+  .auth-line { margin-top: 0; font-size: 1.05rem; }
   /* there is no room around the card, so a few of them hang in a row above the title */
   .auth-floating { position: static; display: flex; justify-content: center; gap: 1.25rem; margin-bottom: -0.9rem; }
   .auth-floating span { position: static; width: 3rem; }

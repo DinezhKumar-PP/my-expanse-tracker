@@ -27,7 +27,6 @@ export default function MonthDial({ period, flow, hasIncome, onMonth }) {
   const knobX = useTransform(angle, (now) => TRACK * Math.sin((now * Math.PI) / 180))
   const knobY = useTransform(angle, (now) => -TRACK * Math.cos((now * Math.PI) / 180))
   const passed = useTransform(angle, (now) => `${Math.max(0, now)} 360`)
-  const shadow = useTransform(lit, moonShadow)
 
   function turn(event) {
     if (event.pointerType !== 'mouse') return // a finger that touches the ring keeps sending its moves here, too
@@ -85,10 +84,7 @@ export default function MonthDial({ period, flow, hasIncome, onMonth }) {
           </defs>
 
           <motion.circle r={MOON + 20} fill="url(#dial-halo)" style={{ opacity: lit }} />
-          <g clipPath="url(#dial-moon)">
-            <image href={moonUrl} x={-MOON} y={-MOON} width={2 * MOON} height={2 * MOON} />
-            <motion.path d={shadow} fill="#080d22" fillOpacity="0.9" filter="url(#dial-soft)" />
-          </g>
+          <g clipPath="url(#dial-moon)"><Moon lit={lit} shadowFilter="url(#dial-soft)" /></g>
           <circle className="dial-edge" r={MOON} />
 
           <circle className="dial-track" r={TRACK} />
@@ -137,6 +133,17 @@ function cashOf({ kept, invested, before, after }, period) {
   if (kept !== 0) lines.unshift({ key: 'kept', name: kept > 0 ? 'Kept' : before + kept < 0 ? 'Over' : 'Used', amount: kept, sign: kept > 0 ? '+' : '-' })
   if (before !== 0) lines.unshift({ key: 'before', name: before < 0 ? 'Short in' : 'From', from: periodBefore(period), amount: before, sign: before < 0 ? '-' : '' })
   return lines
+}
+
+/** A moon of which a part is lit, from 0 to 1 as a motion value. It is 120 wide, with its middle at 0. Clip it to a circle. */
+export function Moon({ lit, shadowFilter }) {
+  const shadow = useTransform(lit, moonShadow)
+  return (
+    <>
+      <image href={moonUrl} x={-MOON} y={-MOON} width={2 * MOON} height={2 * MOON} />
+      <motion.path d={shadow} fill="#080d22" fillOpacity="0.9" filter={shadowFilter} />
+    </>
+  )
 }
 
 /** The dark part of a moon of which 0 to 1 is lit, from the right. The path runs down the left edge and back. */

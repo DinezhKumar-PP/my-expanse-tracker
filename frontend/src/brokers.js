@@ -32,7 +32,7 @@ const LOOKS = {
 }
 
 /** What visitors see in the demo account, where the backend tells them nothing about brokers. */
-const SAMPLES = [
+export const SAMPLES = [
   { code: 'GROWW', label: 'Groww', shares: 184250, cash: 3420 },
   { code: 'INDMONEY', label: 'INDmoney', shares: 96400, cash: 1180 },
   { code: 'DHAN', label: 'Dhan', shares: 42300, cash: 8650 },

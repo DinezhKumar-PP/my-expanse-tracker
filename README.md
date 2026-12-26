@@ -48,8 +48,8 @@ npm start
 
 Open http://localhost:5174 when the link appears, after about half a minute. Press Ctrl+C to stop everything.
 
-Create an account, or press **Open the demo account** on the login page to see a few years of sample entries. It gets
-new ones by itself as the days pass.
+Whoever is not logged in sees a website about the app, with **Login** and **Register** at the top. Create an account
+there, or press **Open the demo** to see a few years of sample entries. It gets new ones by itself as the days pass.
 
 Every account has a username of its own. You can log in with it or with your email. The menu under the round button at
 the top right shows it.
@@ -66,7 +66,7 @@ It prints an address like `https://some-words.trycloudflare.com`, which works on
 Cloudflare's program: `winget install Cloudflare.cloudflared`.
 
 - The address works while this PC is on and both commands are running.
-- Everyone who has the address can open the login page and create an account. Nobody can see another account, apart from
+- Everyone who has the address can see the website and create an account. Nobody can see another account, apart from
   the joint profiles that both have joined.
 - Visitors get the finished app, never the project's files. Pages that are open load a new version by themselves.
 - The demo account is there too, but only to look at, because its password is in this repository. Nobody can change
@@ -274,6 +274,7 @@ not need to be running.
 |---|---|
 | `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, and `brokers.js` reads the brokers. |
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, those for the ledger's balance beside it in `ledger`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
+| `frontend/src/site` | The website for those who are not logged in. `Visitors.jsx` shows it, or the form to log in (`#login`) or register (`#register`). `Site.jsx` puts its parts together, and `samples.js` has the made-up amounts in them. |
 | `frontend/public` | The app's icons, and `sw.js`, which shows the notifications while the app is closed. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
@@ -286,6 +287,9 @@ not need to be running.
 Glass, water and the lake are drawn on the graphics card, at the full speed of the screen while something moves and
 at about 30 frames a second while it is calm. On a slow computer the lake gets softer instead of slower. Without
 WebGL a still picture stands in, and people who set their system to reduce motion get the same app standing still.
+
+The website goes from night to day while it is scrolled. The lake then takes its 30 frames a second, so that the page
+itself stays smooth.
 
 ## Before putting it online
 

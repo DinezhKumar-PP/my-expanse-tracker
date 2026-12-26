@@ -10,17 +10,32 @@ export const rings = []
 
 const MOST_RINGS = 8 // as many as lake.glsl draws
 
+/** How much of the screen the water takes up. */
+export const shore = () => (innerWidth < innerHeight ? 0.26 : 0.31)
+
 export const prefersStillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** The brighter the lake, the darker the glass in front of it has to be. */
-const glassLight = (height) => 0.7 - 0.24 * Math.min(1, height / 0.5)
+let glassLight = ''
+
+/** The brighter the lake, the darker the glass in front of it has to be. A change touches the whole page, so only when there is one. */
+function shadeGlass(height) {
+  const light = (0.7 - 0.24 * Math.min(1, height / 0.5)).toFixed(2)
+  if (light !== glassLight) document.documentElement.style.setProperty('--glass-light', light)
+  glassLight = light
+}
 
 /** Moves the sun to a height, slowly enough to watch. */
 export function moveSun(height) {
-  document.documentElement.style.setProperty('--glass-light', glassLight(height).toFixed(2))
+  shadeGlass(height)
   const distance = Math.abs(height - sun.get())
   if (prefersStillness()) sun.jump(height)
   else if (distance > 0.001) animate(sun, height, { duration: 1.4 + 2.6 * distance, ease: [0.3, 0, 0.15, 1] })
+}
+
+/** Puts the sun where something that moves already wants it, such as a page that is being scrolled. */
+export function holdSun(height) {
+  shadeGlass(Math.round(height * 25) / 25) // in few steps
+  sun.jump(height)
 }
 
 /** Drops something in the lake. x goes from -1 (left) to 1 (right), depth from 0 (far shore) to 1 (near). */

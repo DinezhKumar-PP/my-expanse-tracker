@@ -5,10 +5,10 @@ import nightUrl from '../art/range-night.webp'
 import pinesUrl from '../art/pines.webp'
 import { createProgram, loadTexture, noiseTexture } from '../ui/gl.js'
 import lakeShader from './lake.glsl?raw'
-import { prefersStillness, rings, sun } from './sky.js'
+import { prefersStillness, rings, shore, sun } from './sky.js'
 
 const MOST_PIXELS = 1.6e6 // drawn a little smaller than the screen when that has more pixels
-const CALM_FRAME_MS = 25  // between frames while nothing but the water moves
+const CALM_FRAME_MS = 25  // between frames while nothing but the water moves, and while the page is scrolled, which has to stay smooth
 const RING_SECONDS = 5
 
 /** The lake behind the whole app. Without WebGL a still picture stands in for it. */
@@ -33,6 +33,8 @@ function startLake(host) {
   let slowFrames = 0
   let lastDrawn = 0
   let busyUntil = 0
+  let scrollingUntil = 0
+  let sunBefore = 0
   let frame = 0
   let stopped = false
 
@@ -54,12 +56,14 @@ function startLake(host) {
     if (stopped) return
     frame = requestAnimationFrame(draw)
     if (!textures || !program.isReady()) return
-    if (sun.isAnimating() || rings.length > 0) busyUntil = now + 300
+    if (sun.get() !== sunBefore || rings.length > 0) busyUntil = now + 300
+    sunBefore = sun.get()
     const wait = now - lastDrawn
-    if (now > busyUntil && wait < CALM_FRAME_MS) return
+    const isCalm = now > busyUntil || now < scrollingUntil
+    if (isCalm && wait < CALM_FRAME_MS) return
 
     // A computer that can't keep up gets a softer picture instead of a slow one.
-    slowFrames = wait > 34 && wait < 250 && now < busyUntil ? slowFrames + 1 : Math.max(0, slowFrames - 0.5)
+    slowFrames = wait > 34 && wait < 250 && !isCalm ? slowFrames + 1 : Math.max(0, slowFrames - 0.5)
     if (slowFrames > 12 && quality > 0.4) {
       quality *= 0.75
       slowFrames = 0
@@ -83,7 +87,7 @@ function startLake(host) {
       uTime: still ? 40 : now / 1000,
       uSun: sun.get(),
       uLook: [look.x, look.y],
-      uShore: innerWidth < innerHeight ? 0.26 : 0.31,
+      uShore: shore(),
       uRings: ringValues,
     })
     lastDrawn = now
@@ -96,6 +100,8 @@ function startLake(host) {
     pointer.y = 1 - (event.clientY / innerHeight) * 2
     busyUntil = performance.now() + 700
   }
+
+  const noticeScrolling = () => { scrollingUntil = performance.now() + 150 }
 
   // Graphics memory can be taken away, for example when a laptop wakes up. Start again when it is back.
   let restarted = null
@@ -110,12 +116,14 @@ function startLake(host) {
     cancelAnimationFrame(frame)
     window.removeEventListener('resize', resize)
     window.removeEventListener('pointermove', followPointer)
+    window.removeEventListener('scroll', noticeScrolling)
     canvas.remove()
   }
 
   resize()
   window.addEventListener('resize', resize)
   window.addEventListener('pointermove', followPointer)
+  window.addEventListener('scroll', noticeScrolling, { passive: true })
   frame = requestAnimationFrame(draw)
   return () => {
     stop()

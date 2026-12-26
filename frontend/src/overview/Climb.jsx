@@ -29,12 +29,32 @@ function pointAt(progress, axis) {
 export default function Climb({ climb, period, finished, withInvestments, onOpenLedger }) {
   const { from, to, progress, slipped, left } = climb
   const height = useGlide(progress, { stiffness: 22, damping: 11 })
-  const climberX = useTransform(height, (now) => pointAt(now, 0))
-  const climberY = useTransform(height, (now) => pointAt(now, 1))
-  const reached = Math.round(progress * LAST)
-
   return (
     <Card className="climb" aria-labelledby="climb-heading">
+      <Ridge height={height} reached={progress} firstLight={0.5} />
+
+      <div className="climb-words">
+        <h2 id="climb-heading">{headingFor({ period, finished, slipped })}</h2>
+        <p className="climb-goal"><Counter value={Math.round(to)} /></p>
+        <p className="note">{noteFor({ from, slipped, left, finished })}</p>
+        {withInvestments && <p className="note">Cash and investments together</p>}
+        <button type="button" className="button" onClick={onOpenLedger}>Open ledger<Icon name="arrow" /></button>
+      </div>
+    </Card>
+  )
+}
+
+/**
+ * The mountain with the trail to its summit. height is a motion value for where the climber is, from 0 to 1. The lights are on
+ * up to what has been reached, and the first of them comes on after so many seconds.
+ */
+export function Ridge({ height, reached, firstLight = 0 }) {
+  const climberX = useTransform(height, (now) => pointAt(now, 0))
+  const climberY = useTransform(height, (now) => pointAt(now, 1))
+  const lights = Math.round(reached * LAST)
+
+  return (
+    <>
       <svg className="climb-picture" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
         <defs>
           <radialGradient id="climb-glow">
@@ -47,19 +67,19 @@ export default function Climb({ climb, period, finished, withInvestments, onOpen
         {TRAIL.map(([x, y], index) => (
           <g key={x} transform={`translate(${x} ${y})`}>
             <circle className="climb-stop" r="4.5" />
-            {index <= reached && progress > 0 && (
+            {index <= lights && reached > 0 && (
               <motion.circle
                 r="30"
                 fill="url(#climb-glow)"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 12, delay: 0.5 + index * 0.085 }}
+                transition={{ type: 'spring', stiffness: 220, damping: 12, delay: firstLight && firstLight + index * 0.085 }}
               />
             )}
           </g>
         ))}
         <Flag x={TRAIL[LAST][0]} y={TRAIL[LAST][1]} />
-        {progress > 0 && (
+        {reached > 0 && (
           <>
             <motion.circle className="climber-pulse" cx={climberX} cy={climberY} r="30" />
             <motion.circle cx={climberX} cy={climberY} r="52" fill="url(#climb-glow)" />
@@ -67,15 +87,7 @@ export default function Climb({ climb, period, finished, withInvestments, onOpen
         )}
       </svg>
       <div className="climb-mist" aria-hidden="true" />
-
-      <div className="climb-words">
-        <h2 id="climb-heading">{headingFor({ period, finished, slipped })}</h2>
-        <p className="climb-goal"><Counter value={Math.round(to)} /></p>
-        <p className="note">{noteFor({ from, slipped, left, finished })}</p>
-        {withInvestments && <p className="note">Cash and investments together</p>}
-        <button type="button" className="button" onClick={onOpenLedger}>Open ledger<Icon name="arrow" /></button>
-      </div>
-    </Card>
+    </>
   )
 }
 

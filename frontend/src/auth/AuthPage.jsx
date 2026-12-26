@@ -2,17 +2,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
-import { useNewVersion } from '../newVersion.js'
 import { moveSun } from '../scene/sky.js'
 import Card from '../ui/Card.jsx'
 import Field from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
 import { CARD, DECK, LINES, SOFT } from '../ui/motion.js'
+import { DEMO_EMAIL, DEMO_REFUSED, loginToDemo, NO_ANSWER } from './demo.js'
 import './auth.css'
-
-// Only set by .env.development, so the demo button never reaches a production build.
-const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL
-const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD
 
 const FIRST_LIGHT = 0.3 // how high the sun gets once every field is filled in
 
@@ -22,28 +18,32 @@ const FLOATING = [
   ['TRAVEL', 88, 13, 6.4], ['SHOPPING', 91, 70, 5.4], ['EDUCATION', 46, 82, 4.6], ['ENTERTAINMENT', 58, 7, 4],
 ]
 
-export default function AuthPage({ notice, onLogin }) {
-  const [signingUp, setSigningUp] = useState(false)
-  const [errors, setErrors] = useState({})
+/** The form to log in or, when signingUp, to make an account. The address decides which: #login or #register. */
+export default function AuthPage({ signingUp, notice, onLogin }) {
+  const [refusal, setRefusal] = useState(null) // { signingUp, errors } of the last attempt
   const [busy, setBusy] = useState(false)
   const form = useRef(null)
+  const errors = refusal?.signingUp === signingUp ? refusal.errors : {}
 
-  useEffect(() => moveSun(0), [])
-  useNewVersion()
+  useEffect(() => {
+    moveSun(0)
+    scrollTo(0, 0)
+  }, [])
 
   async function attempt(action, refused = 'That login and password don’t match. Check both and try again.') {
-    setErrors({})
+    const refuse = (reasons) => setRefusal({ signingUp, errors: reasons })
+    setRefusal(null)
     setBusy(true)
     try {
       onLogin(await action())
     } catch (error) {
       setBusy(false)
       if (error.status === 401) {
-        setErrors({ form: refused })
+        refuse({ form: refused })
       } else if (Object.keys(error.errors ?? {}).length > 0) {
-        setErrors(error.errors)
+        refuse(error.errors)
       } else {
-        setErrors({ form: 'The server isn’t responding. Try again in a moment.' })
+        refuse({ form: NO_ANSWER })
       }
     }
   }
@@ -57,21 +57,15 @@ export default function AuthPage({ notice, onLogin }) {
     })
   }
 
-  /** The demo account is like any other: once its password has been changed, only the new one opens it. */
   async function openDemo() {
     form.current.elements[signingUp ? 'email' : 'login'].value = DEMO_EMAIL
-    await attempt(() => api.login(DEMO_EMAIL, DEMO_PASSWORD), 'The demo account’s password was changed. Log in with the new one.')
+    await attempt(loginToDemo, DEMO_REFUSED)
   }
 
   /** The sky gets lighter with every field that is filled in. */
   function brighten(event) {
     const fields = [...event.currentTarget.querySelectorAll('input')]
     moveSun((fields.filter((field) => field.value).length / fields.length) * FIRST_LIGHT)
-  }
-
-  function switchMode() {
-    setSigningUp(!signingUp)
-    setErrors({})
   }
 
   return (
@@ -158,9 +152,7 @@ export default function AuthPage({ notice, onLogin }) {
 
         <p className="auth-switch">
           {signingUp ? 'Already have an account?' : 'New here?'}{' '}
-          <button type="button" className="link" onClick={switchMode}>
-            {signingUp ? 'Log in' : 'Create an account'}
-          </button>
+          <a className="link" href={signingUp ? '#login' : '#register'}>{signingUp ? 'Log in' : 'Create an account'}</a>
         </p>
 
         {DEMO_EMAIL && (

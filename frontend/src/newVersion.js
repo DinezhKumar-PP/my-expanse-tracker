@@ -7,16 +7,17 @@ const filesOf = (html) => html.match(/\/assets\/[\w.-]+/g) ?? []
 
 const running = filesOf(document.head.innerHTML)
 
-/** Whether loading the page again would lose something: an open form, a search, or a login that was begun. */
-const isWriting = () => document.querySelector('dialog[open], input:focus') !== null
+/** Whether loading the page again would lose something: an open form, a search, a login that was begun, or the place on the website. */
+const isBusy = () => document.querySelector('dialog[open], input:focus') !== null
   || [...document.querySelectorAll('form input')].some((input) => input.value)
+  || (document.querySelector('.site') !== null && scrollY > innerHeight)
 
 /** What was on screen when the page was loaded again for a new version. Null if somebody opened it. */
 export const placeBefore = () => history.state?.place ?? null
 
 /**
  * A page that stays open goes on with the version of the app it was opened with. This loads it again once there is a newer
- * one, but not while something is being written. The place says what is on screen, so that it can go on there.
+ * one, but not in the middle of something. The place says what is on screen, so that it can go on there.
  */
 export function useNewVersion(place) {
   const loadAgain = useEffectEvent((files) => {
@@ -32,7 +33,7 @@ export function useNewVersion(place) {
       if (document.hidden) return
       const files = await newestFiles()
       const isNewer = files.some((file) => !running.includes(file)) && files.join() !== loadedFor
-      if (isNewer && !isWriting()) loadAgain(files.join())
+      if (isNewer && !isBusy()) loadAgain(files.join())
     }
     look()
     const timer = setInterval(look, LOOK_EVERY_MS)

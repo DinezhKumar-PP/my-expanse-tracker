@@ -12,14 +12,27 @@ import tumbler from './tumbler.glsl?raw'
 /** What was spent in a month or a year, poured into a glass that holds what came in. Money from earlier helps out. */
 export default function SpentGlass({ period, flow, usual, onAdd }) {
   const glass = glassOf(flow, period.month ? usual : flow.spent)
-  const fill = useGlide(Math.min(1.15, glass.share), { stiffness: 36, damping: 10 })
+  return (
+    <Card className="tumbler" aria-labelledby="tumbler-heading">
+      <h2 id="tumbler-heading">Spent in {nameOf(period)}</h2>
+      <Tumbler share={glass.share} />
+      <p className="value"><Counter value={flow.spent} /></p>
+      <p className="note">{noteFor(glass, period, usual)}</p>
+      <button type="button" className="button wide warm" onClick={onAdd}><Icon name="plus" />Add expense</button>
+    </Card>
+  )
+}
+
+/** A drinking glass, filled up to a share of its height. It turns orange once more than all of it would have to go in. */
+export function Tumbler({ share }) {
+  const fill = useGlide(Math.min(1.15, share), { stiffness: 36, damping: 10 })
   const stir = useRef(0)
-  const over = useRef(0) // 1 once it has turned orange, because more was spent than there was
+  const over = useRef(0) // 1 once it has turned orange
 
   function values() {
     const speed = fill.getVelocity()
     stir.current = Math.min(1, Math.max(stir.current * 0.98, Math.abs(speed) * 1.1))
-    const turning = (glass.share > 1 && fill.get() > 0.97 ? 1 : 0) - over.current
+    const turning = (share > 1 && fill.get() > 0.97 ? 1 : 0) - over.current
     over.current += Math.abs(turning) < 0.01 ? turning : turning * 0.12
     return {
       uFill: Math.max(0, fill.get()),
@@ -29,15 +42,7 @@ export default function SpentGlass({ period, flow, usual, onAdd }) {
     }
   }
 
-  return (
-    <Card className="tumbler" aria-labelledby="tumbler-heading">
-      <h2 id="tumbler-heading">Spent in {nameOf(period)}</h2>
-      <Painting className="art" shader={tumbler} values={values} />
-      <p className="value"><Counter value={flow.spent} /></p>
-      <p className="note">{noteFor(glass, period, usual)}</p>
-      <button type="button" className="button wide warm" onClick={onAdd}><Icon name="plus" />Add expense</button>
-    </Card>
-  )
+  return <Painting className="art" shader={tumbler} values={values} />
 }
 
 function noteFor({ holds, of, fromBefore, over }, period, usual) {
