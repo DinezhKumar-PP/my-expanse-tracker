@@ -55,7 +55,7 @@ Cloudflare's program: `winget install Cloudflare.cloudflared`.
 
 - The address works while this PC is on and both commands are running.
 - Everyone who has the address can open the login page and create an account. Nobody can see another account.
-- Visitors get the finished app, never the project's files.
+- Visitors get the finished app, never the project's files. Pages that are open load a new version by themselves.
 - The demo account is there too, but only to look at, because its password is in this repository. Nobody can change
   anything in it, and the money at its brokers is made up.
 - Ten wrong passwords close an account's login to visitors for 15 minutes.

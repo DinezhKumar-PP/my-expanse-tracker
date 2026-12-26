@@ -5,7 +5,7 @@ import { SPRING } from './motion.js'
 
 const SHOWN_MS = 5000
 
-/** What just happened, in a drop of glass at the bottom of the screen: { text, icon }. */
+/** What just happened, in a drop of glass at the bottom of the screen: { text, icon }. A tap on it takes it away. */
 export default function Toast({ message, onGone }) {
   const leave = useEffectEvent(onGone)
 
@@ -26,6 +26,7 @@ export default function Toast({ message, onGone }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.85, transition: { duration: 0.18 } }}
             transition={SPRING}
+            onClick={onGone}
           >
             <motion.span
               className="toast-icon"

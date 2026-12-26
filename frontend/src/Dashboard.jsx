@@ -10,6 +10,7 @@ import { monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights
 import { NO_FILTERS } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
 import { useNewDay } from './newDay.js'
+import { placeBefore, useNewVersion } from './newVersion.js'
 import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import Past from './past/Past.jsx'
@@ -29,12 +30,14 @@ const DIALOG_TITLES = {
 
 /** For visitors, who only get to look at the demo account. */
 const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
+const UPDATED = { text: 'This is the new version of the app.', icon: 'refresh' }
 
 export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const view = useView()
   const [viewBefore, setViewBefore] = useState(view)
-  const [year, setYear] = useState(thisYear)
-  const [month, setMonth] = useState(thisMonth) // null for the whole year
+  const [place] = useState(placeBefore) // { year, month }, if the page was only loaded again for a new version
+  const [year, setYear] = useState(place?.year ?? thisYear())
+  const [month, setMonth] = useState(place ? place.month : thisMonth()) // null for the whole year
   const [reloads, setReloads] = useState(0) // add one to fetch everything again
   const [data, setData] = useState(null) // of the whole year
   const [failed, setFailed] = useState(false)
@@ -43,7 +46,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry }
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
-  const [message, setMessage] = useState(user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
+  const [message, setMessage] = useState(place ? UPDATED : user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
 
   const brokers = useBrokers(reloads, onSessionEnded, user.lookOnly)
   const endSession = useEffectEvent(onSessionEnded)
@@ -86,6 +89,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     }
     reload()
   })
+  useNewVersion({ year, month })
 
   /** Starts with a whole year, or with the current month if it is this year, and with all of the entries. */
   function openYear(wanted) {
