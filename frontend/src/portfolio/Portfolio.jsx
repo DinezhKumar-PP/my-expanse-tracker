@@ -13,14 +13,17 @@ import History from './History.jsx'
 import Verdict from './Verdict.jsx'
 import './portfolio.css'
 
-/** What the investments should be worth at the end of this year and of a later one, and how far they have come. */
-export default function Portfolio({ targets, history, portfolio, brokers, onSet, onConnect }) {
+/**
+ * What the investments should be worth at the end of this year and of a later one, and how far they have come. The ones of a
+ * joint profile have nothing to do with anybody's brokers.
+ */
+export default function Portfolio({ targets, history, portfolio, brokers, joint, isAlone, onSet, onConnect }) {
   const today = now()
   const current = targets.find(({ year }) => year === today.year)
   const later = targets.find(({ year }) => year > today.year)
   return (
     <motion.div className="portfolio" variants={DECK} initial="hidden" animate="shown" exit="gone">
-      <Worth portfolio={portfolio} brokers={brokers} onConnect={onConnect} />
+      <Worth portfolio={portfolio} brokers={brokers} joint={joint} onConnect={onConnect} />
       {current
         ? <Target name="This year" target={current} portfolio={portfolio} today={today} onSet={() => onSet({ target: current })} />
         : (
@@ -36,25 +39,26 @@ export default function Portfolio({ targets, history, portfolio, brokers, onSet,
           </NoTarget>
         )}
       <p className="note portfolio-note">Gains and losses to come are not counted, because nobody knows them.</p>
-      <History history={history} portfolio={portfolio} today={today} />
+      <History history={history} portfolio={portfolio} today={today} withNames={!isAlone} />
     </motion.div>
   )
 }
 
 /** What both targets are measured by. */
-function Worth({ portfolio: { worth, read }, brokers, onConnect }) {
+function Worth({ portfolio: { worth, read }, brokers, joint, onConnect }) {
   return (
     <Card className="worth" aria-labelledby="worth-heading">
       <div>
         <h2 id="worth-heading">Your portfolio today</h2>
         <p className="worth-total"><Counter value={Math.round(worth)} /></p>
         <p className="note">
-          {read.length === 0 && 'What you put into savings and investments, from your ledger. Connect a broker to count what it is worth.'}
+          {joint && 'What was put into savings and investments in this joint profile. The money at your own brokers stays private.'}
+          {!joint && read.length === 0 && 'What you put into savings and investments, from your ledger. Connect a broker to count what it is worth.'}
           {read.length > 0 && brokers.areSamples && 'Sample amounts. To see yours, create an account.'}
           {read.length > 0 && !brokers.areSamples && <Details read={read} silent={brokers.silent} onConnect={onConnect} />}
         </p>
       </div>
-      {read.length === 0 && <button type="button" className="button" onClick={onConnect}><Icon name="plus" />Connect a broker</button>}
+      {!joint && read.length === 0 && <button type="button" className="button" onClick={onConnect}><Icon name="plus" />Connect a broker</button>}
       {read.length > 0 && (
         <ul className="worth-brokers">
           {read.map((broker) => (

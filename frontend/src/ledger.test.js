@@ -71,3 +71,11 @@ test('paise add up exactly', () => {
   const tenPaise = Array.from({ length: 1000 }, () => income('2026-01-01', 0.1))
   assert.equal(ledgerFor([...tenPaise, expense('2026-01-02', 0.7, 'OTHER', 'Toffee')], 0.2, NO_FILTERS).balance, 9950)
 })
+
+test('the ledger can show what belongs to one person', () => {
+  const entries = ENTRIES.map((entry, index) => ({ ...entry, by: index % 2 ? 'ravi' : 'asha' }))
+  const ravis = ledgerFor(entries, 500, { ...NO_FILTERS, by: 'ravi' }, {})
+  assert.deepEqual([ravis.isFiltered, ravis.debit, ravis.credit, ravis.balance], [true, 30000, 0, -30000])
+  const both = ledgerFor(entries, 500, { ...NO_FILTERS, by: 'ravi', search: 'veg' }, {})
+  assert.deepEqual([both.debit, both.pages.length], [4950, 1])
+})

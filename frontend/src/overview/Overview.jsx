@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { useMemo } from 'react'
 import { climbOf, investedLately, keptSoFar, monthFlows, sumOf, usualMonth } from '../insights.js'
 import { timeOf } from '../period.js'
+import { awaitedIn, isJoint, peopleOf } from '../profiles.js'
 import { DECK } from '../ui/motion.js'
 import Climb from './Climb.jsx'
 import DayStrip from './DayStrip.jsx'
@@ -10,12 +11,16 @@ import KeptRing from './KeptRing.jsx'
 import MonthDial from './MonthDial.jsx'
 import Recent from './Recent.jsx'
 import SpentGlass from './SpentGlass.jsx'
+import WhoSpent from './WhoSpent.jsx'
 import './overview.css'
 
 /** A month or a year at a glance: `shown` is the part of the year's data that is on screen, and `flow` what it adds up to. */
-export default function Overview({ data, shown, flow, labels, onMonth, onAdd, onEdit, onSpending, onLedger, brokers, onConnect }) {
+export default function Overview({
+  data, shown, flow, labels, onMonth, onAdd, onEdit, onSpending, onLedger, brokers, onConnect, profile, isAlone, onPeople,
+}) {
   const { summary, entries } = shown
   const time = timeOf(summary)
+  const joint = isJoint(profile)
   const year = useMemo(() => {
     const months = monthFlows(data.entries)
     return { usual: usualMonth(months), hasIncome: data.summary.openingBalance > 0 || months.some(({ cameIn }) => cameIn > 0) }
@@ -37,8 +42,17 @@ export default function Overview({ data, shown, flow, labels, onMonth, onAdd, on
         withInvestments={summary.openingInvested + summary.invested !== 0}
         onOpenLedger={() => onLedger({})}
       />
-      {time !== 'now' && <PutAway lately={investedLately(data, summary)} />}
-      {time === 'now' && brokers.list && (
+      {joint && (
+        <WhoSpent
+          entries={entries}
+          people={peopleOf(profile, entries)}
+          awaited={awaitedIn(profile)}
+          onOpen={(person) => onSpending(null, person)}
+          onPeople={onPeople}
+        />
+      )}
+      {!joint && time !== 'now' && <PutAway lately={investedLately(data, summary)} />}
+      {!joint && time === 'now' && brokers.list && (
         <AtBrokers
           brokers={brokers.list}
           areSamples={brokers.areSamples}
@@ -52,7 +66,8 @@ export default function Overview({ data, shown, flow, labels, onMonth, onAdd, on
         summary={summary}
         entries={entries}
         labels={labels}
-        onCategory={onSpending}
+        withNames={!isAlone}
+        onCategory={(category) => onSpending(category)}
         onShowSpending={() => onSpending(null)}
         onEdit={onEdit}
         onAdd={onAdd}

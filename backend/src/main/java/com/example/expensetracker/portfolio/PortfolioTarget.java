@@ -8,7 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** What someone wants their investments to be worth at the end of a year. */
+/** What the investments of a profile should be worth at the end of a year. */
 @Entity
 @Table(name = "portfolio_targets")
 public class PortfolioTarget {
@@ -16,7 +16,7 @@ public class PortfolioTarget {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long userId;
+    private Long profileId;
     private int targetYear;
     private BigDecimal amount;
 
@@ -24,12 +24,12 @@ public class PortfolioTarget {
         // for JPA
     }
 
-    public PortfolioTarget(Long userId, int targetYear, BigDecimal amount) {
-        this.userId = userId;
+    PortfolioTarget(Long profileId, int targetYear, BigDecimal amount) {
+        this.profileId = profileId;
         update(targetYear, amount);
     }
 
-    public void update(int targetYear, BigDecimal amount) {
+    void update(int targetYear, BigDecimal amount) {
         this.targetYear = targetYear;
         this.amount = amount;
     }

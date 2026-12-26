@@ -8,6 +8,11 @@
   gap: var(--gap);
   max-height: 60rem;
 }
+.spending.shared { grid-template-areas: 'spenders spenders' 'wheel months' 'wheel details'; grid-template-rows: auto auto 1fr; }
+.spenders { grid-area: spenders; display: flex; }
+.spenders .pills { flex-wrap: wrap; border-radius: 1.55rem; }
+.spenders .pill { min-width: 0; max-width: 100%; padding-block: 0.35rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.spenders :is(.pill, .thumb) { border-radius: 1.28rem; }
 .wheel-card { grid-area: wheel; display: grid; place-items: center; min-height: 0; padding: 0.9rem; container-type: size; }
 .months-card { grid-area: months; }
 .details-card { grid-area: details; min-height: 0; overflow: clip auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent; }
@@ -122,6 +127,8 @@
 
 @media (max-width: 68rem) {
   .spending { flex: none; grid-template-areas: 'wheel' 'details' 'months'; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; min-height: 0; max-height: none; }
+  .spending.shared { grid-template-areas: 'spenders' 'wheel' 'details' 'months'; grid-template-rows: auto; }
+  .spenders .pills { flex: 1; }
   .details-card { overflow: visible; }
   .wheel-card { min-height: min(46rem, 100vw); }
 }

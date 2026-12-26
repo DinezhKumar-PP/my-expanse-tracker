@@ -6,7 +6,10 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.example.expensetracker.Years;
-import com.example.expensetracker.user.LoggedInUser;
+import com.example.expensetracker.expense.ExpenseRepository.Line;
+import com.example.expensetracker.profile.OpenProfile;
+import com.example.expensetracker.profile.ProfileService;
+import com.example.expensetracker.user.UserAccount;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
@@ -17,7 +20,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 class ExpenseController {
 
+    /** @param by the username of whom it belongs to. Without one that is whoever adds it, and stays the same in a change. */
     record ExpenseRequest(
         @Size(max = 140, message = "Use 140 characters or fewer")
         String description,
@@ -47,7 +50,9 @@ class ExpenseController {
         BigDecimal amount,
 
         @NotNull(message = "Choose a date")
-        LocalDate spentOn) {
+        LocalDate spentOn,
+
+        String by) {
 
         ExpenseRequest {
             description = description == null ? "" : description;
@@ -60,21 +65,15 @@ class ExpenseController {
         }
     }
 
-    record ExpenseResponse(Long id, String description, Category category, BigDecimal amount, LocalDate spentOn) {
-
-        static ExpenseResponse of(Expense expense) {
-            return new ExpenseResponse(expense.getId(), expense.getDescription(), expense.getCategory(),
-                expense.getAmount(), expense.getSpentOn());
-        }
-    }
-
     record CategoryOption(Category code, String label) {
     }
 
     private final ExpenseRepository expenses;
+    private final ProfileService profiles;
 
-    ExpenseController(ExpenseRepository expenses) {
+    ExpenseController(ExpenseRepository expenses, ProfileService profiles) {
         this.expenses = expenses;
+        this.profiles = profiles;
     }
 
     /** What money can be spent on. */
@@ -88,42 +87,45 @@ class ExpenseController {
 
     /** Oldest first, the order of a ledger. */
     @GetMapping("/expenses")
-    List<ExpenseResponse> list(@RequestParam @Min(Years.FIRST) @Max(Years.LAST) int year,
-            @AuthenticationPrincipal LoggedInUser user) {
-        return expenses
-            .findByUserIdAndSpentOnBetweenOrderBySpentOnAscIdAsc(user.getId(),
-                LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
-            .stream()
-            .map(ExpenseResponse::of)
-            .toList();
+    List<Line> list(@RequestParam @Min(Years.FIRST) @Max(Years.LAST) int year, OpenProfile profile) {
+        return expenses.lines(profile.id(), LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
     }
 
     @PostMapping("/expenses")
     @ResponseStatus(HttpStatus.CREATED)
-    ExpenseResponse create(@Valid @RequestBody ExpenseRequest request, @AuthenticationPrincipal LoggedInUser user) {
+    Line create(@Valid @RequestBody ExpenseRequest request, OpenProfile profile) {
         Years.check("spentOn", request.spentOn());
-        Expense expense = new Expense(user.getId(), request.description(), request.category(),
+        UserAccount person = profiles.personFor(profile, request.by(), profile.userId());
+        Expense expense = new Expense(profile.id(), person.getId(), request.description(), request.category(),
             request.amount(), request.spentOn());
-        return ExpenseResponse.of(expenses.save(expense));
+        return save(expense, person, profile);
     }
 
     @PutMapping("/expenses/{id}")
-    ExpenseResponse update(@PathVariable Long id, @Valid @RequestBody ExpenseRequest request,
-            @AuthenticationPrincipal LoggedInUser user) {
+    Line update(@PathVariable Long id, @Valid @RequestBody ExpenseRequest request, OpenProfile profile) {
         Years.check("spentOn", request.spentOn());
-        Expense expense = find(id, user);
-        expense.update(request.description(), request.category(), request.amount(), request.spentOn());
-        return ExpenseResponse.of(expenses.save(expense));
+        Expense expense = find(id, profile);
+        UserAccount person = profiles.personFor(profile, request.by(), expense.getUserId());
+        expense.update(person.getId(), request.description(), request.category(), request.amount(), request.spentOn());
+        return save(expense, person, profile);
     }
 
     @DeleteMapping("/expenses/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable Long id, @AuthenticationPrincipal LoggedInUser user) {
-        expenses.delete(find(id, user));
+    void delete(@PathVariable Long id, OpenProfile profile) {
+        expenses.delete(find(id, profile));
+        profiles.changed(profile);
     }
 
-    private Expense find(Long id, LoggedInUser user) {
-        return expenses.findByIdAndUserId(id, user.getId())
+    private Expense find(Long id, OpenProfile profile) {
+        return expenses.findByIdAndProfileId(id, profile.id())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private Line save(Expense expense, UserAccount person, OpenProfile profile) {
+        expenses.save(expense);
+        profiles.changed(profile);
+        return new Line(expense.getId(), expense.getDescription(), expense.getCategory(), expense.getAmount(),
+            expense.getSpentOn(), person.getUsername());
     }
 }

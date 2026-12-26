@@ -8,8 +8,11 @@ import Verdict from './Verdict.jsx'
 
 const LATEST = 4 // changes of a target that are always shown, next to what it was at first
 
-/** Every amount the targets were ever set to, and how the portfolio stands against it today. Nobody can edit it. */
-export default function History({ history, portfolio, today }) {
+/**
+ * Every amount the targets were ever set to, and how the portfolio stands against it today. Nobody can edit it. Where several
+ * people can change the targets, it says who did.
+ */
+export default function History({ history, portfolio, today, withNames }) {
   const stories = storiesOf(history, today)
   return (
     <Card flat className="history" aria-labelledby="history-heading">
@@ -29,7 +32,7 @@ export default function History({ history, portfolio, today }) {
                   <th scope="col">Verdict</th>
                 </tr>
               </thead>
-              {stories.map((story) => <Story key={story.id} story={story} portfolio={portfolio} today={today} />)}
+              {stories.map((story) => <Story key={story.id} story={story} portfolio={portfolio} today={today} withNames={withNames} />)}
             </table>
           </div>
         </>
@@ -39,10 +42,12 @@ export default function History({ history, portfolio, today }) {
 }
 
 /** One target, with what it is now at the top and what it was at first at the bottom. */
-function Story({ story: { year, lines, counts, isRemoved }, portfolio, today }) {
+function Story({ story: { year, lines, counts, isRemoved }, portfolio, today, withNames }) {
   const [all, setAll] = useState(false)
   const between = all ? 0 : lines.length - LATEST - 1
-  const row = (line) => <Row key={line.id} line={line} year={year} counts={counts} portfolio={portfolio} today={today} />
+  const row = (line) => (
+    <Row key={line.id} line={line} year={year} counts={counts} portfolio={portfolio} today={today} withNames={withNames} />
+  )
   return (
     <motion.tbody variants={LINES}>
       <motion.tr variants={LINE}>
@@ -64,17 +69,18 @@ function Story({ story: { year, lines, counts, isRemoved }, portfolio, today }) 
 }
 
 /** On a phone, what changed has no column of its own and stands below the amount (see portfolio.css). */
-function Row({ line, year, counts, portfolio: { worth, pace }, today }) {
+function Row({ line, year, counts, portfolio: { worth, pace }, today, withNames }) {
   const { day, time } = dayAndTime(line.changedAt)
   const { newYear, newAmount } = line
   const { share, verdict } = counts ? progressOf({ year: newYear, amount: newAmount }, worth, pace, today) : {}
+  const change = withNames ? `${changeOf(line, year)} by ${line.by}` : changeOf(line, year)
   return (
     <motion.tr variants={LINE}>
       <td><time dateTime={line.changedAt}>{day} <span className="audit-time">{time}</span></time></td>
-      <td className="change">{changeOf(line, year)}</td>
+      <td className="change">{change}</td>
       <td className="amount">
         <strong>{newAmount === null ? '–' : money(newAmount)}</strong>
-        <span className="change-below">{changeOf(line, year)}</span>
+        <span className="change-below">{change}</span>
       </td>
       <td className="amount">{counts && percentInWords(percentOf(share))}</td>
       <td><Verdict>{verdict}</Verdict></td>

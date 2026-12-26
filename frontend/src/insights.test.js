@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dateOfDay, dayOfYear, daysIn, daysInMonth, weekday } from './format.js'
+import { dateOfDay, dayOfYear, daysIn, daysInMonth, thisYear, today, weekday } from './format.js'
 import {
-  brightness, categoryOf, climbOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
-  monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, sumOf, sunHeight, usualMonth,
+  brightness, categoryOf, climbOf, dataOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
+  monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, spentBy, sumOf, sunHeight, usualMonth,
 } from './insights.js'
 
 const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) => index + 1)
@@ -211,4 +211,48 @@ test('amounts add up to the paisa', () => {
   assert.equal(sumOf([0.1, 0.2]), 0.3)
   assert.equal(sumOf([150000, 75000.5, 40000.25]), 265000.75)
   assert.equal(sumOf([]), 0)
+})
+
+test('the report on one person only counts what is theirs', () => {
+  const [asha, ravi] = ['asha', 'ravi'].map((by) => (entry) => ({ ...entry, by }))
+  const data = {
+    categories: ['kept as it is'],
+    summary: { year: 2024, total: 1500, count: 4, openingBalance: 9000, openingInvested: 500 },
+    entries: [
+      asha(income('2024-01-01', 5000)), asha(expense('2024-01-05', 700.5)), ravi(expense('2024-01-06', 400, 'Milk', 'GROCERIES')),
+      ravi(expense('2024-03-01', 300)), asha(expense('2024-03-02', 99.5, 'Vegetables', 'GROCERIES')), ravi(investment('2024-03-03', 250)),
+    ],
+    entriesBefore: [ravi(expense('2023-02-01', 80)), asha(expense('2023-02-01', 1000))],
+  }
+
+  const report = dataOf(data, 'ravi')
+  assert.deepEqual(report.categories, ['kept as it is'])
+  assert.deepEqual(report.entries.map(({ amount }) => amount), [400, 300, 250])
+  assert.deepEqual(report.summary, {
+    year: 2024, total: 700, invested: 250, count: 2, previousTotal: 80, openingBalance: 0, openingInvested: 0,
+    categories: [{ category: 'GROCERIES', total: 400 }, { category: 'HOUSING', total: 300 }],
+    months: [400, 0, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  })
+  assert.deepEqual([report.previous.year, report.previous.total, report.previous.months[1]], [2023, 80, 80])
+
+  // Its months work like those of everyone's ledger
+  const march = monthOfYear(dataOf(data, 'asha'), 3)
+  assert.deepEqual([march.summary.total, march.summary.count, march.previous.total], [99.5, 1, 0])
+  assert.equal(periodFlow(march).spent, 99.5)
+
+  assert.deepEqual(spentBy(data.entries, ['ravi', 'asha', 'mira']), [
+    { name: 'asha', spent: 800 }, { name: 'ravi', spent: 700 }, { name: 'mira', spent: 0 },
+  ])
+})
+
+test('the report on one person compares a year that still goes on with the same part of the one before', () => {
+  const year = thisYear()
+  const mine = (date, amount) => ({ ...expense(date, amount), by: 'asha' })
+  const report = dataOf({
+    summary: { year },
+    entries: [mine(today(), 10)],
+    entriesBefore: [mine(`${year - 1}-01-01`, 5), mine(`${year - 1}-12-31`, 7)],
+  }, 'asha')
+  assert.equal(report.summary.previousTotal, today().endsWith('12-31') ? 12 : 5)
+  assert.equal(report.previous.total, 12)
 })

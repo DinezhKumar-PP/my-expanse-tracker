@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useId, useRef } from 'react'
 import { fullDate, money, MONTHS, thisYear, today, weekday } from './format.js'
 import { daysOf, fullNameOf, timeOf } from './period.js'
+import { isAwaiting, isJoint, sharedWith, titleOf } from './profiles.js'
 import Icon from './ui/Icon.jsx'
 import { SOFT, SPRING } from './ui/motion.js'
 import Pills, { Thumb } from './ui/Pills.jsx'
@@ -9,11 +10,31 @@ import RollingNumber from './ui/RollingNumber.jsx'
 import { hasPeriod, VIEWS } from './views.js'
 
 /** The date, what the month or the year on screen comes down to, and the way to everything else. */
-export default function Header({ user, period, years, view, headline, onYear, onMonth, onAdd, onOptions, onLogout }) {
+export default function Header({
+  user, profiles, profile, period, years, view, headline, onYear, onMonth, onAdd, onProfile, onNewProfile, onPeople, onOptions, onLogout,
+}) {
   return (
     <header className="top-bar">
       {view === 'past' ? <p className="dateline">Past data</p> : <Dateline period={period} />}
       <div className="controls">
+        <AnimatePresence initial={false}>
+          {profile && isJoint(profile) && (
+            <motion.button
+              key="joint"
+              type="button"
+              className="button joint"
+              title="People in this joint profile"
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.7 }}
+              transition={SPRING}
+              onClick={onPeople}
+            >
+              <Icon name="people" />
+              <span>{titleOf(profile, profiles)}{isAwaiting(profile) && <small>{sharedWith(profile, user.username)}</small>}</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
         <Pills
           label="Year"
           className="years"
@@ -23,7 +44,16 @@ export default function Header({ user, period, years, view, headline, onYear, on
         />
         <Views view={view} onAdd={onAdd} />
         <button type="button" className="round-button add" aria-label="Add an entry" onClick={onAdd}><Icon name="plus" /></button>
-        <Account user={user} view={view} onOptions={onOptions} onLogout={onLogout} />
+        <Account
+          user={user}
+          profiles={profiles}
+          profile={profile}
+          view={view}
+          onProfile={onProfile}
+          onNewProfile={onNewProfile}
+          onOptions={onOptions}
+          onLogout={onLogout}
+        />
       </div>
       <Headline {...headline} />
       <AnimatePresence initial={false}>
@@ -132,15 +162,16 @@ function Views({ view, onAdd }) {
   )
 }
 
-/** Who is logged in, with a menu for what is not needed every day. */
-function Account({ user, view, onOptions, onLogout }) {
+/** Who is logged in, with a menu for what is not needed every day, such as opening another ledger. */
+function Account({ user, profiles, profile, view, onProfile, onNewProfile, onOptions, onLogout }) {
   const id = useId()
   const menu = useRef(null)
   const inPast = view === 'past'
 
-  function openOptions() {
-    menu.current.hidePopover() // first, so that the focus goes back to the button once the options are closed
-    onOptions()
+  /** Closes the menu first, so that the focus goes back to its button once a dialog is closed. */
+  const closing = (action) => () => {
+    menu.current.hidePopover()
+    action()
   }
 
   return (
@@ -150,6 +181,33 @@ function Account({ user, view, onOptions, onLogout }) {
       </button>
       <div ref={menu} id={id} popover="auto" className="account-menu glass">
         <p><strong>{user.name}</strong><span>Username: {user.username}</span><span>{user.email}</span></p>
+        {profile && profiles.length > 1 && (
+          <div className="pills profile-choices" role="group" aria-label="Ledger">
+            {profiles.map((item) => {
+              const isOpen = item.id === profile.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="pill"
+                  aria-pressed={isOpen}
+                  onClick={closing(() => { if (!isOpen) onProfile(isJoint(item) ? item.id : null) })}
+                >
+                  {isOpen && <span className="thumb" />}
+                  <span>
+                    <Icon name={isJoint(item) ? 'people' : 'person'} />
+                    <span>{titleOf(item, profiles)}{isJoint(item) && <small>{sharedWith(item, user.username)}</small>}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {!user.lookOnly && (
+          <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={closing(onNewProfile)}>
+            <Icon name="people" />New joint profile
+          </motion.button>
+        )}
         <motion.a
           href="#past"
           className="button wide"
@@ -161,7 +219,7 @@ function Account({ user, view, onOptions, onLogout }) {
           <Icon name="past" />Past data
         </motion.a>
         {!user.lookOnly && (
-          <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={openOptions}>
+          <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={closing(onOptions)}>
             <Icon name="options" />Options
           </motion.button>
         )}

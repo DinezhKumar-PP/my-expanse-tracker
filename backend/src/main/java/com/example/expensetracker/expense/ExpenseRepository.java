@@ -8,8 +8,12 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-/** Every query takes the user's id, so nobody can reach another person's expenses. */
+/** Every query takes the id of a profile, so nobody can reach the expenses of another one. */
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
+
+    /** An expense as the ledger shows it, with the username of the one it belongs to. */
+    record Line(Long id, String description, Category category, BigDecimal amount, LocalDate spentOn, String by) {
+    }
 
     /** What went to one category. */
     interface PartTotal {
@@ -26,26 +30,32 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     record CategoryTotal(Category category, BigDecimal total, long count) implements PartTotal {
     }
 
-    Optional<Expense> findByIdAndUserId(Long id, Long userId);
+    Optional<Expense> findByIdAndProfileId(Long id, Long profileId);
 
     /** The date of the latest expense, leaving out what is dated later than the given day. */
-    @Query("select max(e.spentOn) from Expense e where e.userId = :userId and e.spentOn <= :until")
-    Optional<LocalDate> latestDay(Long userId, LocalDate until);
+    @Query("select max(e.spentOn) from Expense e where e.profileId = :profileId and e.spentOn <= :until")
+    Optional<LocalDate> latestDay(Long profileId, LocalDate until);
 
-    List<Expense> findByUserIdAndSpentOnBetweenOrderBySpentOnAscIdAsc(Long userId, LocalDate from, LocalDate to);
+    /** Oldest first, the order of a ledger. */
+    @Query("""
+        select e.id, e.description, e.category, e.amount, e.spentOn, u.username
+        from Expense e join UserAccount u on u.id = e.userId
+        where e.profileId = :profileId and e.spentOn between :from and :to
+        order by e.spentOn, e.id""")
+    List<Line> lines(Long profileId, LocalDate from, LocalDate to);
 
     @Query("""
         select year(e.spentOn), month(e.spentOn), e.category, sum(e.amount)
         from Expense e
-        where e.userId = :userId and e.spentOn between :from and :to
+        where e.profileId = :profileId and e.spentOn between :from and :to
         group by year(e.spentOn), month(e.spentOn), e.category""")
-    List<MonthTotal> totalsByMonth(Long userId, LocalDate from, LocalDate to);
+    List<MonthTotal> totalsByMonth(Long profileId, LocalDate from, LocalDate to);
 
     @Query("""
         select e.category, sum(e.amount), count(e)
         from Expense e
-        where e.userId = :userId and e.spentOn between :from and :to
+        where e.profileId = :profileId and e.spentOn between :from and :to
         group by e.category
         order by sum(e.amount) desc""")
-    List<CategoryTotal> totalsByCategory(Long userId, LocalDate from, LocalDate to);
+    List<CategoryTotal> totalsByCategory(Long profileId, LocalDate from, LocalDate to);
 }

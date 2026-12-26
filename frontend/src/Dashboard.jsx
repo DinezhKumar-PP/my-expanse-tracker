@@ -6,7 +6,7 @@ import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
 import { dayOf, fullDate, money, monthOf, shortDate, thisMonth, thisYear, today, yearOf } from './format.js'
 import Header from './Header.jsx'
-import { monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
+import { dataOf, monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
 import { NO_FILTERS, titleOf } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
 import { useNewDay } from './newDay.js'
@@ -17,6 +17,11 @@ import Past from './past/Past.jsx'
 import { firstShown, fullNameOf, nearestDay, timeOf } from './period.js'
 import Portfolio from './portfolio/Portfolio.jsx'
 import TargetForm from './portfolio/TargetForm.jsx'
+import { isJoint, lastOpened, membersOf, newsOf, peopleOf, rememberOpened, useRegularLook } from './profiles.js'
+import EndProfile from './profiles/EndProfile.jsx'
+import Invitations from './profiles/Invitations.jsx'
+import NameForm from './profiles/NameForm.jsx'
+import People from './profiles/People.jsx'
 import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
 import { now, portfolioOf, progressOf } from './targets.js'
@@ -30,6 +35,12 @@ const DIALOG_TITLES = {
   edit: (type) => `Edit ${type}`,
   delete: (type) => `Delete this ${type}?`,
 }
+const PROFILE_TITLES = {
+  create: () => 'New joint profile',
+  people: ({ name }) => name,
+  rename: ({ name }) => `Rename ${name}`,
+  end: ({ name, owner }, user) => `${owner === user.username ? 'Delete' : 'Leave'} ${name}?`,
+}
 
 /** For visitors, who only get to look at the demo account. */
 const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
@@ -39,57 +50,108 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const view = useView()
   const [viewBefore, setViewBefore] = useState(view)
   const [place] = useState(placeBefore) // { year, month }, if the page was only loaded again for a new version
+  const [opened, setOpened] = useState(() => lastOpened(user.username)) // the id of a joint profile, null for one's own
+  const [known, setKnown] = useState({ profiles: [], invitations: [] }) // everything that can be opened, and may be joined
   const [year, setYear] = useState(place?.year ?? thisYear())
   const [month, setMonth] = useState(place ? place.month : thisMonth()) // null for the whole year
   const [reloads, setReloads] = useState(0) // add one to fetch everything again
-  const [data, setData] = useState(null) // of the whole year
+  const [data, setData] = useState(null) // of the whole year, with the profile it is from
   const [failed, setFailed] = useState(false)
   const [category, setCategory] = useState(null) // the category that is open in the spending view
+  const [person, setPerson] = useState(null) // whose spending it shows. Null for everyone's
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
-  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry }
-  const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater }
+  // Forms keep the profile they were opened in, so that nothing is ever written into another one
+  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile }
+  const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater, profile }
+  const [circle, setCircle] = useState(null) // { action: 'create' | 'people' | 'rename' | 'end', id } of a joint profile
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
   const [message, setMessage] = useState(place ? UPDATED : user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
 
   const brokers = useBrokers(reloads, onSessionEnded, user.lookOnly)
   const endSession = useEffectEvent(onSessionEnded)
+  const goHome = useEffectEvent(() => {
+    const gone = known.profiles.find(({ id }) => id === opened)
+    setMessage({ text: `${gone?.name ?? 'That joint profile'} was deleted, or you were taken out of it.`, icon: 'people' })
+    openProfile(null)
+  })
+  const onLoaded = useEffectEvent(takeOver)
 
   useEffect(() => {
-    let outdated = false // the user has already moved on to another year
-    Promise.all([
-      api.categories(), api.years(), api.yearSummary(year), api.yearSummary(year - 1), api.entries(year), api.entries(year - 1),
-      api.targets(),
-    ])
-      .then(([categories, years, summary, previous, entries, entriesBefore, { targets, targetHistory }]) => {
-        if (outdated) return
-        setData({ categories, years, summary, previous, entries, entriesBefore, targets, targetHistory })
-        setFailed(false)
-      })
-      .catch((error) => {
-        if (outdated) return
-        if (error.status === 401) endSession()
-        else setFailed(true)
-      })
+    let outdated = false // the user has already moved on to another year or profile
+    async function load() {
+      const asking = api.profiles()
+      if (opened) await asking // first, so that what the others write down meanwhile is seen as a change of this revision
+      const [latest, categories, years, summary, previous, entries, entriesBefore, { targets, targetHistory }] = await Promise.all([
+        asking, api.categories(), api.years(opened), api.yearSummary(opened, year), api.yearSummary(opened, year - 1),
+        api.entries(opened, year), api.entries(opened, year - 1), api.targets(opened),
+      ])
+      if (outdated) return
+      const profile = latest.profiles.find(({ id }) => id === opened) ?? latest.profiles[0]
+      onLoaded(latest)
+      setData({ profile, categories, years, summary, previous, entries, entriesBefore, targets, targetHistory })
+      setFailed(false)
+    }
+    load().catch((error) => {
+      if (outdated) return
+      if (error.status === 401) endSession()
+      else if (error.status === 404 && opened) goHome()
+      else setFailed(true)
+    })
     return () => { outdated = true }
-  }, [year, reloads])
+  }, [year, opened, reloads])
 
   const labels = useMemo(() => ({
     [api.INCOME]: 'Income',
     [api.SAVINGS]: 'Savings and investments',
     ...Object.fromEntries((data?.categories ?? []).map(({ code, label }) => [code, label])),
   }), [data])
+  const profile = data && (known.profiles.find(({ id }) => id === data.profile.id) ?? data.profile)
+  const joint = profile !== null && isJoint(profile)
+  const people = useMemo(() => data && peopleOf(data.profile, [...data.entriesBefore, ...data.entries]), [data])
   const past = useMemo(() => data && pastYears(data.years, thisYear()), [data])
-  const portfolio = useMemo(() => data && portfolioOf(data, brokers.list ?? [], now()), [data, brokers.list])
+  // What someone has at brokers is nobody else's business, so a joint profile only counts what is in its ledger
+  const portfolio = useMemo(() => data && portfolioOf(data, joint ? [] : brokers.list ?? [], now()), [data, joint, brokers.list])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
   const flow = useMemo(() => shown && periodFlow(shown), [shown])
   useEffect(() => { if (flow) moveSun(sunHeight(flow)) }, [flow])
+  const reader = people?.includes(person) ? person : null
+  const report = useMemo(() => {
+    if (!data || !reader) return { shown, flow }
+    const part = partOf(dataOf(data, reader), month)
+    return { shown: part, flow: periodFlow(part) }
+  }, [data, month, reader, shown, flow])
 
   const reload = () => setReloads((count) => count + 1)
   const closeDialog = () => setDialog(null)
-  const add = () => setDialog({ action: 'add', type: 'expense' }) // from wherever it is, since most entries are
-  const edit = (entry) => setDialog({ action: 'edit', type: entry.type, entry })
-  const remove = (entry) => setDialog({ action: 'delete', type: entry.type, entry })
+  const open = (action, type, entry) => { if (profile) setDialog({ action, type, entry, profile }) }
+  const add = () => open('add', 'expense') // from wherever it is, since most entries are
+  const edit = (entry) => open('edit', entry.type, entry)
+  const remove = (entry) => open('delete', entry.type, entry)
+
+  /** Without an id it is one's own. */
+  function openProfile(id) {
+    setOpened(id)
+    rememberOpened(user.username, id)
+    setFilters(NO_FILTERS)
+    setOpenMonths({})
+    setCategory(null)
+    setPerson(null)
+  }
+
+  /** Tells what the others did about invitations, such as accepting one. */
+  function takeOver(latest) {
+    const news = newsOf(known, latest)
+    if (news) setMessage({ text: news, icon: 'people' })
+    setKnown(latest)
+  }
+
+  useRegularLook(known, (latest) => {
+    if (!data) return
+    const isChanged = latest.profiles.find(({ id }) => id === data.profile.id)?.revision !== data.profile.revision
+    if (isChanged) reload()
+    else takeOver(latest)
+  }, onSessionEnded)
 
   // A page that stays open overnight on the current month or year moves on with the calendar
   useNewDay((before) => {
@@ -149,10 +211,42 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   }
 
   function handleTargetSaved({ targets, targetHistory }, message) {
-    setData((loaded) => ({ ...loaded, targets, targetHistory }))
+    setData((loaded) => (loaded.profile.id === aim.profile.id ? { ...loaded, targets, targetHistory } : loaded))
     setMessage(message)
     setAim(null)
     touchWater()
+  }
+
+  /** The new profile opens, and asks for the people to share it with. */
+  function handleCreated(latest, name) {
+    const { id } = latest.profiles.find((item) => item.name === name && item.owner === user.username)
+    setKnown(latest)
+    openProfile(id)
+    setCircle({ action: 'people', id })
+  }
+
+  function handleRenamed(latest) {
+    setKnown(latest)
+    setCircle({ ...circle, action: 'people' })
+  }
+
+  function handleEnded() {
+    const { name, owner } = known.profiles.find(({ id }) => id === circle.id)
+    setMessage(owner === user.username ? { text: `Deleted ${name}`, icon: 'trash' } : { text: `You left ${name}`, icon: 'logout' })
+    setCircle(null)
+    openProfile(null)
+  }
+
+  function handleJoined(latest, { id, name }) {
+    setKnown(latest)
+    setMessage({ text: `You joined ${name}`, icon: 'people' })
+    openProfile(id)
+    touchWater()
+  }
+
+  function handleAnswerFailed(isGone) {
+    setMessage({ text: isGone ? 'This invitation was taken back.' : 'That didn’t work. Try again in a moment.', icon: 'close' })
+    reload()
   }
 
   function handlePasswordChanged() {
@@ -174,20 +268,29 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     openView('ledger')
   }
 
-  function openSpending(wanted) {
+  /** The spending, on everything or on one category, by everyone or by one person. */
+  function openSpending(wanted, by = null) {
     setCategory(wanted)
+    setPerson(by)
     openView('spending')
   }
 
   const period = hasPeriod(view) ? { year, month } : { year: thisYear(), month: null }
   let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
-  if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
+  if (data && view === 'spending') headline = headlineFor(view, report.shown.summary, report.flow, reader)
+  else if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
   else if (data) headline = view === 'past' ? headlineOf(past) : headlineTo(data.targets, portfolio)
+
+  const isUpToDate = data !== null && data.summary.year === year && (opened ? data.profile.id === opened : !isJoint(data.profile))
+  const profileInDialog = circle && known.profiles.find(({ id }) => id === circle.id)
+  const isAlone = !people || people.length === 1
 
   return (
     <motion.div className="page" exit={{ opacity: 0, transition: { duration: 0.25 } }}>
       <Header
         user={user}
+        profiles={known.profiles}
+        profile={profile}
         period={period}
         years={data?.years ?? []}
         view={view}
@@ -199,11 +302,14 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         }}
         onMonth={setMonth}
         onAdd={add}
+        onProfile={openProfile}
+        onNewProfile={() => setCircle({ action: 'create' })}
+        onPeople={() => setCircle({ action: 'people', id: profile.id })}
         onOptions={() => setOptions('password')}
         onLogout={handleLogout}
       />
 
-      <main aria-busy={data?.summary.year !== year}>
+      <main aria-busy={!isUpToDate}>
         {failed && (
           <div className="banner glass" role="alert">
             <p>Couldn’t load your ledger. The server may be restarting.</p>
@@ -211,6 +317,14 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
           </div>
         )}
         {!data && !failed && <p className="visually-hidden" role="status">Loading your ledger…</p>}
+        <Invitations
+          invitations={known.invitations}
+          user={user}
+          onJoined={handleJoined}
+          onDeclined={setKnown}
+          onFailed={handleAnswerFailed}
+          onSessionEnded={onSessionEnded}
+        />
         {/* Each view starts at its top, also when the one before it was scrolled down */}
         <AnimatePresence mode="wait" onExitComplete={() => scrollTo(0, 0)}>
           {data && view === 'overview' && (
@@ -227,17 +341,23 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onLedger={openLedger}
               brokers={brokers}
               onConnect={() => setOptions('investments')}
+              profile={profile}
+              isAlone={isAlone}
+              onPeople={() => setCircle({ action: 'people', id: profile.id })}
             />
           )}
           {data && view === 'spending' && (
             <Spending
               key="spending"
               categories={data.categories}
-              shown={shown}
-              flow={flow}
+              shown={report.shown}
+              flow={report.flow}
               labels={labels}
               category={category}
               onCategory={setCategory}
+              people={people}
+              person={reader}
+              onPerson={setPerson}
               onMonth={setMonth}
               onLedger={openLedger}
               onAdd={add}
@@ -249,6 +369,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               categories={data.categories}
               shown={shown}
               labels={labels}
+              people={people}
               filters={filters}
               onFilter={setFilters}
               openMonths={openMonths}
@@ -281,7 +402,9 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               history={data.targetHistory}
               portfolio={portfolio}
               brokers={brokers}
-              onSet={setAim}
+              joint={joint}
+              isAlone={isAlone}
+              onSet={(wanted) => setAim({ ...wanted, profile })}
               onConnect={() => setOptions('investments')}
             />
           )}
@@ -292,16 +415,27 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         {dialog && (
           <Modal key={dialog.action} title={DIALOG_TITLES[dialog.action](dialog.type)} onClose={closeDialog}>
             {dialog.action === 'delete' ? (
-              <DeleteEntry entry={dialog.entry} title={titleOf(dialog.entry, labels)} onDeleted={handleDeleted} onCancel={closeDialog} onSessionEnded={onSessionEnded} />
+              <DeleteEntry
+                profile={dialog.profile}
+                entry={dialog.entry}
+                title={titleOf(dialog.entry, labels)}
+                onDeleted={handleDeleted}
+                onCancel={closeDialog}
+                onSessionEnded={onSessionEnded}
+              />
             ) : (
               <EntryForm
+                profile={dialog.profile}
+                people={membersOf(dialog.profile)}
+                username={user.username}
                 type={dialog.type}
                 entry={dialog.entry}
                 date={nearestDay(period)}
                 categories={data?.categories ?? []}
                 onType={(type) => setDialog({ ...dialog, type })}
                 onSaved={handleSaved}
-                onDelete={dialog.entry && (() => remove(dialog.entry))}
+                onDelete={dialog.entry && (() => setDialog({ ...dialog, action: 'delete', type: dialog.entry.type }))}
+                onGone={reload}
                 onCancel={closeDialog}
                 onSessionEnded={onSessionEnded}
               />
@@ -314,6 +448,45 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         {aim && (
           <Modal title={`Target for ${aim.isLater ? 'a future year' : thisYear()}`} onClose={() => setAim(null)}>
             <TargetForm {...aim} portfolio={portfolio} onSaved={handleTargetSaved} onCancel={() => setAim(null)} onSessionEnded={onSessionEnded} />
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {circle && (circle.action === 'create' || profileInDialog) && (
+          <Modal key={circle.action} title={PROFILE_TITLES[circle.action](profileInDialog, user)} onClose={() => setCircle(null)}>
+            {circle.action === 'create' && (
+              <NameForm onSaved={handleCreated} onCancel={() => setCircle(null)} onSessionEnded={onSessionEnded} />
+            )}
+            {circle.action === 'people' && (
+              <People
+                profile={profileInDialog}
+                user={user}
+                onChanged={setKnown}
+                onGone={reload}
+                onRename={() => setCircle({ ...circle, action: 'rename' })}
+                onEnd={() => setCircle({ ...circle, action: 'end' })}
+                onClose={() => setCircle(null)}
+                onSessionEnded={onSessionEnded}
+              />
+            )}
+            {circle.action === 'rename' && (
+              <NameForm
+                profile={profileInDialog}
+                onSaved={handleRenamed}
+                onCancel={() => setCircle({ ...circle, action: 'people' })}
+                onSessionEnded={onSessionEnded}
+              />
+            )}
+            {circle.action === 'end' && (
+              <EndProfile
+                profile={profileInDialog}
+                user={user}
+                onEnded={handleEnded}
+                onCancel={() => setCircle({ ...circle, action: 'people' })}
+                onSessionEnded={onSessionEnded}
+              />
+            )}
           </Modal>
         )}
       </AnimatePresence>
@@ -348,21 +521,22 @@ function partOf(data, month) {
 
 /**
  * What the year or month on screen comes down to, in one line: an amount, if there is one to show, and the words after
- * it. Only the ledger's balance is given to the paisa.
+ * it. Only the ledger's balance is given to the paisa. With a person, it is only about what they did.
  */
-function headlineFor(view, period, { cameIn, spent, kept, count, before, after }) {
+function headlineFor(view, period, { cameIn, spent, kept, count, before, after }, person) {
   const time = timeOf(period)
   const name = fullNameOf(period)
   const unit = period.month ? 'month' : 'year'
   if (view === 'ledger') {
     return { amount: Math.abs(after), words: `${after < 0 ? 'short' : 'in hand'}${time === 'now' ? '' : ` after ${name}`}.` }
   }
+  const by = person ? ` by ${person}` : ''
   if (count === 0) {
     if (time === 'ahead') return { amount: null, words: `${name} is still to come.` }
-    return { amount: null, words: time === 'now' ? `Nothing recorded this ${unit} yet.` : `Nothing recorded in ${name}.` }
+    return { amount: null, words: time === 'now' ? `Nothing recorded${by} this ${unit} yet.` : `Nothing recorded${by} in ${name}.` }
   }
   const when = time === 'now' ? `this ${unit}.` : `in ${name}.`
-  if (view === 'spending' || cameIn === 0) return { amount: Math.round(spent), words: `spent ${when}` }
+  if (view === 'spending' || cameIn === 0) return { amount: Math.round(spent), words: `spent${by} ${when}` }
   if (kept === 0) return { amount: null, words: 'Every rupee that came in was spent.' }
   if (kept < 0 && before + kept >= 0) return { amount: Math.round(-kept), words: `used from earlier ${unit}s.` }
   return { amount: Math.round(Math.abs(kept)), words: `${kept > 0 ? 'kept' : 'over'} ${when}` }

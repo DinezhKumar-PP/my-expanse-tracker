@@ -282,7 +282,10 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .controls { display: flex; align-items: center; gap: 0.6rem; }
 .controls .round-button { flex: none; }
 .in-bar, .view-short-name { display: none; }
-.years { max-width: 19rem; overflow-x: auto; scrollbar-width: none; }
+.years { flex: none; max-width: 19rem; overflow-x: auto; scrollbar-width: none; }
+.controls .joint { flex: 0 1 auto; min-width: 0; max-width: 18rem; min-height: 3rem; padding: 0.25rem 1.2rem 0.25rem 1rem; background-color: rgb(14 20 48 / 0.34); backdrop-filter: blur(0.9rem) saturate(1.5) brightness(0.75); line-height: 1.2; text-align: left; white-space: normal; }
+.joint span { min-width: 0; overflow-wrap: anywhere; }
+.joint small, .profile-choices small { display: block; font-size: 0.8rem; font-weight: 460; letter-spacing: 0; opacity: 0.87; }
 
 .month-tabs { grid-column: 1 / -1; }
 .months { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); margin-top: 0.7rem; }
@@ -290,7 +293,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .months [data-time='ahead'][aria-pressed='false'] { color: rgb(255 255 255 / 0.66); font-weight: 480; }
 .headline { grid-column: 1 / -1; font-size: clamp(2.3rem, 4.25rem, 9vw); font-weight: 640; letter-spacing: -0.052em; line-height: 1.08; text-shadow: 0 0.2rem 2.2rem rgb(6 10 30 / 0.45); }
 .headline-words { display: inline-block; }
-.headline-words > span { display: inline-block; white-space: pre; }
+.headline-words > span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; white-space: break-spaces; } /* a username can be long */
 .rolling { display: inline-block; font-variant-numeric: tabular-nums; }
 .rolling-signs { display: inline-flex; line-height: 1; vertical-align: baseline; }
 .wheel-window { display: inline-block; height: 1em; text-shadow: none; overflow: clip; overflow-clip-margin: 0.08em; mask: linear-gradient(transparent, #000 0.09em calc(100% - 0.06em), transparent); }
@@ -320,6 +323,10 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .account-menu p { display: grid; margin-bottom: 1rem; overflow-wrap: anywhere; }
 .account-menu p span { font-size: 0.86rem; color: var(--ink-soft); }
 .account-menu .button + .button { margin-top: 0.6rem; }
+.profile-choices { flex-direction: column; max-height: max(8rem, 100dvh - 29rem); margin-bottom: 0.6rem; border-radius: 1.55rem; overflow: clip auto; scrollbar-width: none; }
+.profile-choices .pill { flex: none; justify-items: start; min-height: 2.75rem; padding: 0.35rem 0.9rem; text-align: left; white-space: normal; }
+.profile-choices :is(.pill, .thumb) { border-radius: 1.28rem; }
+.profile-choices .pill > span:last-child { min-width: 0; gap: 0.7rem; overflow-wrap: anywhere; line-height: 1.25; }
 
 .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: var(--gap); padding: 0.9rem 1.35rem; }
 
@@ -355,7 +362,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .modal::backdrop { background: none; }
 .modal-shade { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgb(6 10 32 / 0.42), rgb(4 7 24 / 0.72)); }
 .modal-sheet { width: min(100%, 35rem); margin: auto; padding: 1.6rem; --glass-blur: 2.2rem; background-color: rgb(20 26 60 / 0.46); }
-.modal-sheet > h2 { margin-bottom: 1.1rem; font-size: 1.35rem; font-weight: 640; letter-spacing: -0.03em; }
+.modal-sheet > h2 { margin-bottom: 1.1rem; overflow-wrap: anywhere; font-size: 1.35rem; font-weight: 640; letter-spacing: -0.03em; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.7rem; margin-top: 0.25rem; }
 .modal-actions .delete { margin-right: auto; }
 
@@ -363,6 +370,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 
 .toasts { position: fixed; inset: auto 1rem 1.7rem; z-index: 5; display: grid; justify-items: center; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 0.75rem; max-width: 100%; padding: 0.6rem 1.35rem 0.6rem 0.65rem; border-radius: 99rem; background-color: rgb(20 26 60 / 0.55); font-weight: 550; pointer-events: auto; }
+.toast > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .toast-icon { display: grid; flex: none; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: linear-gradient(#ffc27d, #ff8431); color: #2b1002; }
 .toast-icon .icon { width: 1.15rem; height: 1.15rem; stroke-width: 2.6; }
 
@@ -375,6 +383,8 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .dateline { grid-column: 1 / -1; grid-row: 2; margin-top: 0.75rem; }
   .controls { grid-column: 1 / -1; grid-row: 1; }
   .years { margin-right: auto; }
+  .joint { margin-right: auto; }
+  .joint ~ .years { order: -1; max-width: 10rem; margin-right: 0; } /* the year keeps its place */
 }
 
 @media (max-width: 60rem) {

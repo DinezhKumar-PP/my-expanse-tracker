@@ -14,7 +14,7 @@ const AT_ONCE = 10 // years to choose from
 const USUALLY_AHEAD = 4 // years
 
 /** Sets the target for this year or, with isLater, for a year of one's choice after it. The backend decides what is valid. */
-export default function TargetForm({ target, isLater, portfolio, onSaved, onCancel, onSessionEnded }) {
+export default function TargetForm({ profile, target, isLater, portfolio, onSaved, onCancel, onSessionEnded }) {
   const [year, setYear] = useState(target?.year ?? thisYear() + (isLater ? USUALLY_AHEAD : 0))
   const [typed, setTyped] = useState(target ? inUnits(target.amount) : { number: '', unit: 'lakhs' })
   const [errors, setErrors] = useState({})
@@ -37,10 +37,10 @@ export default function TargetForm({ target, isLater, portfolio, onSaved, onCanc
 
   function submit(event) {
     event.preventDefault()
-    send(() => api.saveTarget(year, amount), { text: `Target for ${year}: ${money(amount)}` })
+    send(() => api.saveTarget(profile.id, year, amount), { text: `Target for ${year}: ${money(amount)}` })
   }
 
-  const remove = () => send(() => api.removeTarget(target.year), { text: `Removed the target for ${target.year}`, icon: 'trash' })
+  const remove = () => send(() => api.removeTarget(profile.id, target.year), { text: `Removed the target for ${target.year}`, icon: 'trash' })
 
   return (
     <form className="entry-form" onSubmit={submit} noValidate>

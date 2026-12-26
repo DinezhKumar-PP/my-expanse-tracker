@@ -7,7 +7,7 @@ import java.util.List;
 
 import com.example.expensetracker.ApiErrors;
 import com.example.expensetracker.Years;
-import com.example.expensetracker.user.LoggedInUser;
+import com.example.expensetracker.profile.OpenProfile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -15,7 +15,6 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,27 +52,26 @@ class PortfolioTargetController {
     }
 
     @GetMapping
-    TargetsResponse list(@AuthenticationPrincipal LoggedInUser user) {
-        List<TargetResponse> current = targets.targetsOf(user.getId()).stream()
+    TargetsResponse list(OpenProfile profile) {
+        List<TargetResponse> current = targets.targetsOf(profile).stream()
             .map(target -> new TargetResponse(target.getTargetYear(), target.getAmount()))
             .toList();
-        return new TargetsResponse(current, targets.historyOf(user.getId()));
+        return new TargetsResponse(current, targets.historyOf(profile));
     }
 
     @PutMapping("/{year}")
-    TargetsResponse set(@PathVariable int year, @Valid @RequestBody TargetRequest request,
-            @AuthenticationPrincipal LoggedInUser user) {
+    TargetsResponse set(@PathVariable int year, @Valid @RequestBody TargetRequest request, OpenProfile profile) {
         int thisYear = LocalDate.now(clock).getYear();
         if (year < thisYear || year > Years.LAST) {
             throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "year", "Choose a year from " + thisYear + " to " + Years.LAST);
         }
-        targets.set(user.getId(), year, request.amount(), clock.instant());
-        return list(user);
+        targets.set(profile, year, request.amount(), clock.instant());
+        return list(profile);
     }
 
     @DeleteMapping("/{year}")
-    TargetsResponse remove(@PathVariable int year, @AuthenticationPrincipal LoggedInUser user) {
-        targets.remove(user.getId(), year, clock.instant());
-        return list(user);
+    TargetsResponse remove(@PathVariable int year, OpenProfile profile) {
+        targets.remove(profile, year, clock.instant());
+        return list(profile);
     }
 }

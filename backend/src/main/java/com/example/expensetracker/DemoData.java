@@ -11,6 +11,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.stream.Stream;
 
 import com.example.expensetracker.expense.Category;
@@ -20,6 +23,8 @@ import com.example.expensetracker.income.Income;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.portfolio.PortfolioTarget;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
+import com.example.expensetracker.profile.OpenProfile;
+import com.example.expensetracker.profile.ProfileService;
 import com.example.expensetracker.user.UserAccount;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
@@ -35,6 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * In development, keeps a demo account filled with sample expenses and income. It starts with this year and the two
  * before, and then gets the entries of each new day. It also always has a target for this year and one for a later year.
+ * All of that is there twice: in its own ledger, and in a joint profile that it keeps together with a second account.
  */
 @Component
 @Profile("dev")
@@ -48,8 +54,16 @@ class DemoData {
     private static final String[] QUARTERLY_INTEREST = { "412.35", "468.90", "505.15", "537.60" };
     private static final int SEED = 9228; // one that spreads the entries well over each month
 
+    private static final String JOINT = "Home";
+    private static final int JOINT_SEED = 4417;
+    private static final String PARTNER = "priya."; // goes before the username and the email of the demo account
+    private static final String[] MEALS_OUT = { "Dinner out", "Pizza night", "Sunday brunch", "Ice cream" };
+    private static final String[] EVENINGS = { "Movie night", "Streaming subscription", "Concert tickets", "Board game" };
+    private static final String[] FURNISHINGS = { "Curtains", "Bed linen", "Table lamp", "Kitchen shelf" };
+
     private final UserService users;
     private final UserAccountRepository accounts;
+    private final ProfileService profiles;
     private final ExpenseRepository expenses;
     private final IncomeRepository income;
     private final PortfolioTargetService targets;
@@ -59,11 +73,12 @@ class DemoData {
     private final String password;
     private LocalDate filledUntil; // null until the first look
 
-    DemoData(UserService users, UserAccountRepository accounts, ExpenseRepository expenses, IncomeRepository income,
-            PortfolioTargetService targets, TransactionTemplate transaction, Clock clock,
+    DemoData(UserService users, UserAccountRepository accounts, ProfileService profiles, ExpenseRepository expenses,
+            IncomeRepository income, PortfolioTargetService targets, TransactionTemplate transaction, Clock clock,
             @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
         this.users = users;
         this.accounts = accounts;
+        this.profiles = profiles;
         this.expenses = expenses;
         this.income = income;
         this.targets = targets;
@@ -82,28 +97,48 @@ class DemoData {
             return;
         }
         transaction.executeWithoutResult(status -> {
-            Long userId = accounts.findByEmail(email).map(UserAccount::getId)
-                .orElseGet(() -> users.register("Demo User", email.split("@")[0], email, password).getId());
-            addSample(userId, firstEmptyDay(userId, today), today);
-            addTargets(userId, today);
+            Long userId = accountOf("Demo User", email, password);
+            OpenProfile own = profiles.ownOf(userId);
+            addSample(own, month -> new OwnMonth(own, month), today);
+            addTargets(own, own, year -> BigDecimal.valueOf(350_000 + 37_500L * (year - 2026)), today);
+
+            Long partnerId = accountOf("Priya", PARTNER + email, UUID.randomUUID().toString()); // nobody logs in to this one
+            OpenProfile joint = profiles.find(userId, JOINT).orElseGet(() -> createJoint(userId, partnerId));
+            OpenProfile asPartner = new OpenProfile(joint.id(), partnerId);
+            addSample(joint, month -> new JointMonth(joint, asPartner, month), today);
+            addTargets(joint, asPartner, year -> BigDecimal.valueOf(160_000 + 60_000L * (year - 2026)), today);
         });
         filledUntil = today;
     }
 
-    /** The day after the latest entry. An account without entries starts two years ago. */
-    private LocalDate firstEmptyDay(Long userId, LocalDate today) {
-        return Stream.of(Optional.ofNullable(filledUntil), expenses.latestDay(userId, today), income.latestDay(userId, today))
+    private Long accountOf(String name, String email, String password) {
+        return accounts.findByEmail(email).map(UserAccount::getId)
+            .orElseGet(() -> users.register(name, email.split("@")[0], email, password).getId());
+    }
+
+    private OpenProfile createJoint(Long userId, Long partnerId) {
+        OpenProfile joint = profiles.create(userId, JOINT);
+        profiles.invite(userId, joint.id(), PARTNER + email.split("@")[0]);
+        profiles.join(partnerId, joint.id());
+        return joint;
+    }
+
+    /** The day after the latest entry or the last look. A profile without entries starts two years ago. */
+    private LocalDate firstEmptyDay(OpenProfile profile, LocalDate today) {
+        return Stream.of(expenses.latestDay(profile.id(), today), income.latestDay(profile.id(), today))
             .flatMap(Optional::stream)
             .max(Comparator.naturalOrder())
+            .map(day -> filledUntil != null && filledUntil.isAfter(day) ? filledUntil : day)
             .map(day -> day.plusDays(1))
             .orElse(LocalDate.of(today.getYear() - 2, 1, 1));
     }
 
-    private void addSample(Long userId, LocalDate from, LocalDate to) {
+    private void addSample(OpenProfile profile, Function<YearMonth, SampleMonth> samples, LocalDate to) {
+        LocalDate from = firstEmptyDay(profile, to);
         List<Expense> spent = new ArrayList<>();
         List<Income> cameIn = new ArrayList<>();
         for (YearMonth month = YearMonth.from(from); !month.isAfter(YearMonth.from(to)); month = month.plusMonths(1)) {
-            SampleMonth sample = new SampleMonth(userId, month);
+            SampleMonth sample = samples.apply(month);
             spent.addAll(sample.expenses);
             cameIn.addAll(sample.income);
         }
@@ -111,128 +146,198 @@ class DemoData {
         cameIn.removeIf(entry -> entry.getReceivedOn().isBefore(from) || entry.getReceivedOn().isAfter(to));
         expenses.saveAll(spent);
         income.saveAll(cameIn);
+        profiles.changed(profile);
     }
 
     /** Fills in what is missing, which after New Year is the target of the new year. */
-    private void addTargets(Long userId, LocalDate today) {
+    private void addTargets(OpenProfile profile, OpenProfile other, IntFunction<BigDecimal> samples, LocalDate today) {
         int thisYear = today.getYear();
-        if (targets.targetsOf(userId).isEmpty() && !targets.hasHistory(userId)) {
-            addTargetHistory(userId, today);
+        if (targets.targetsOf(profile).isEmpty() && !targets.hasHistory(profile)) {
+            addTargetHistory(profile, other, samples, today);
         }
-        List<Integer> years = targets.targetsOf(userId).stream().map(PortfolioTarget::getTargetYear).toList();
+        List<Integer> years = targets.targetsOf(profile).stream().map(PortfolioTarget::getTargetYear).toList();
         if (!years.contains(thisYear)) {
-            targets.set(userId, thisYear, sampleTarget(thisYear), clock.instant());
+            targets.set(profile, thisYear, samples.apply(thisYear), clock.instant());
         }
         if (years.stream().allMatch(year -> year == thisYear)) {
-            targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4), clock.instant());
+            targets.set(profile, thisYear + 4, samples.apply(thisYear + 4), clock.instant());
         }
     }
 
-    /** What the owner of a new demo account did with the targets in the months before. */
-    private void addTargetHistory(Long userId, LocalDate today) {
+    /** What was done with the targets of a new demo account in the months before. */
+    private void addTargetHistory(OpenProfile profile, OpenProfile other, IntFunction<BigDecimal> samples, LocalDate today) {
         int thisYear = today.getYear();
+        BigDecimal now = samples.apply(thisYear);
+        BigDecimal later = samples.apply(thisYear + 4);
         BigDecimal less = BigDecimal.valueOf(50_000);
-        targets.set(userId, thisYear, sampleTarget(thisYear).subtract(less), at(today.minusDays(340), 20, 12));
-        targets.set(userId, thisYear, sampleTarget(thisYear), at(today.minusDays(170), 9, 47));
-        targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4).subtract(less), at(today.minusDays(43), 13, 31));
-        targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4), at(today.minusDays(19), 21, 26));
+        targets.set(profile, thisYear, now.subtract(less), at(today.minusDays(340), 20, 12));
+        targets.set(other, thisYear, now, at(today.minusDays(170), 9, 47));
+        targets.set(other, thisYear + 4, later.subtract(less), at(today.minusDays(43), 13, 31));
+        targets.set(profile, thisYear + 4, later, at(today.minusDays(19), 21, 26));
     }
 
     private Instant at(LocalDate day, int hour, int minute) {
         return day.atTime(hour, minute).atZone(clock.getZone()).toInstant();
     }
 
-    private static BigDecimal sampleTarget(int year) {
-        return BigDecimal.valueOf(350_000 + 37_500L * (year - 2026));
-    }
-
     /** What happens in a month. That never changes, so it can be added all at once or day by day. */
-    private static class SampleMonth {
+    private abstract static class SampleMonth {
 
         final List<Expense> expenses = new ArrayList<>();
         final List<Income> income = new ArrayList<>();
-        private final Long userId;
-        private final YearMonth month;
+        final YearMonth month;
+        final int raises; // salary, rent and savings go up every January
+        final boolean summer; // fans and air conditioning
         private final SplittableRandom random;
 
-        SampleMonth(Long userId, YearMonth month) {
-            this.userId = userId;
+        SampleMonth(YearMonth month, int seed) {
             this.month = month;
-            random = new SplittableRandom(SEED + month.getYear() * 12L + month.getMonthValue());
-            int raises = month.getYear() - 2026; // salary, rent and savings go up every January
-            addIncome(raises);
-            addRegularExpenses(raises);
+            raises = month.getYear() - 2026;
+            summer = month.getMonthValue() >= 4 && month.getMonthValue() <= 6;
+            random = new SplittableRandom(seed + month.getYear() * 12L + month.getMonthValue());
+        }
+
+        void add(OpenProfile profile, int day, Category category, String description, int rupees) {
+            expenses.add(new Expense(profile.id(), profile.userId(), description, category, BigDecimal.valueOf(rupees), month.atDay(day)));
+        }
+
+        void add(OpenProfile profile, int day, String description, BigDecimal amount) {
+            income.add(new Income(profile.id(), profile.userId(), description, amount, month.atDay(day)));
+        }
+
+        int anyDay() {
+            return between(1, month.lengthOfMonth());
+        }
+
+        int between(int low, int high) {
+            return random.nextInt(low, high + 1);
+        }
+
+        String pick(String[] options) {
+            return options[random.nextInt(options.length)];
+        }
+    }
+
+    /** In the ledger that the demo account has for itself. */
+    private static class OwnMonth extends SampleMonth {
+
+        private final OpenProfile own;
+
+        OwnMonth(OpenProfile own, YearMonth month) {
+            super(month, SEED);
+            this.own = own;
+            addIncome();
+            addRegularExpenses();
             addOtherExpenses();
             addYearlyExpenses();
         }
 
-        private void addIncome(int raises) {
-            add(1, "Salary", BigDecimal.valueOf(54000 + 4000 * raises));
+        private void addIncome() {
+            add(own, 1, "Salary", BigDecimal.valueOf(54000 + 4000 * raises));
             if (month.getMonthValue() % 3 == 0) {
-                add(month.lengthOfMonth(), "Savings account interest", new BigDecimal(QUARTERLY_INTEREST[month.getMonthValue() / 3 - 1]));
+                BigDecimal interest = new BigDecimal(QUARTERLY_INTEREST[month.getMonthValue() / 3 - 1]);
+                add(own, month.lengthOfMonth(), "Savings account interest", interest);
             }
             if (month.getMonth() == Month.OCTOBER) {
-                add(15, "Diwali bonus", BigDecimal.valueOf(20000 + 2500 * raises));
+                add(own, 15, "Diwali bonus", BigDecimal.valueOf(20000 + 2500 * raises));
             }
         }
 
-        private void addRegularExpenses(int raises) {
-            boolean summer = month.getMonthValue() >= 4 && month.getMonthValue() <= 6; // fans and air conditioning
-            add(1, Category.HOUSING, "House rent", 18500 + 1000 * raises);
-            add(5, Category.BILLS, "Broadband", 799);
-            add(7, Category.SAVINGS, "Index fund SIP", 4000 + 500 * raises);
-            add(8, Category.BILLS, "Electricity bill", between(summer ? 1900 : 850, summer ? 3100 : 1500));
-            add(12, Category.BILLS, "Mobile recharge", 349);
+        private void addRegularExpenses() {
+            add(own, 1, Category.HOUSING, "House rent", 18500 + 1000 * raises);
+            add(own, 5, Category.BILLS, "Broadband", 799);
+            add(own, 7, Category.SAVINGS, "Index fund SIP", 4000 + 500 * raises);
+            add(own, 8, Category.BILLS, "Electricity bill", between(summer ? 1900 : 850, summer ? 3100 : 1500));
+            add(own, 12, Category.BILLS, "Mobile recharge", 349);
             for (int week = 0; week < 4; week++) {
-                add(2 + week * 7, Category.GROCERIES, pick(GROCERIES), between(700, 2300));
+                add(own, 2 + week * 7, Category.GROCERIES, pick(GROCERIES), between(700, 2300));
             }
         }
 
         private void addOtherExpenses() {
             for (int i = 0; i < 3; i++) {
-                add(anyDay(), Category.EATING_OUT, pick(MEALS), between(250, 2100));
+                add(own, anyDay(), Category.EATING_OUT, pick(MEALS), between(250, 2100));
             }
             for (int i = 0; i < 2; i++) {
-                add(anyDay(), Category.TRANSPORT, pick(RIDES), between(300, 1600));
+                add(own, anyDay(), Category.TRANSPORT, pick(RIDES), between(300, 1600));
             }
-            add(anyDay(), Category.ENTERTAINMENT, pick(FUN), between(250, 1200));
+            add(own, anyDay(), Category.ENTERTAINMENT, pick(FUN), between(250, 1200));
             if (between(1, 3) == 1) {
-                add(anyDay(), Category.HEALTH, "Pharmacy", between(150, 1400));
+                add(own, anyDay(), Category.HEALTH, "Pharmacy", between(150, 1400));
             }
             if (between(1, 3) == 1) {
-                add(anyDay(), Category.SHOPPING, pick(SHOPS), between(900, 5200));
+                add(own, anyDay(), Category.SHOPPING, pick(SHOPS), between(900, 5200));
             }
         }
 
         private void addYearlyExpenses() {
             switch (month.getMonth()) {
-                case MARCH -> add(14, Category.HEALTH, "Health insurance premium", between(13500, 16500));
-                case MAY -> add(18, Category.TRAVEL, "Train tickets home", between(3200, 5200));
-                case JULY -> add(6, Category.EDUCATION, "Online course", between(2900, 6900));
-                case OCTOBER -> add(19, Category.SHOPPING, "Diwali gifts and sweets", between(7500, 12500));
-                case DECEMBER -> add(20, Category.TRAVEL, "Year-end trip to Goa", between(16500, 24500));
+                case MARCH -> add(own, 14, Category.HEALTH, "Health insurance premium", between(13500, 16500));
+                case MAY -> add(own, 18, Category.TRAVEL, "Train tickets home", between(3200, 5200));
+                case JULY -> add(own, 6, Category.EDUCATION, "Online course", between(2900, 6900));
+                case OCTOBER -> add(own, 19, Category.SHOPPING, "Diwali gifts and sweets", between(7500, 12500));
+                case DECEMBER -> add(own, 20, Category.TRAVEL, "Year-end trip to Goa", between(16500, 24500));
+                default -> { }
+            }
+        }
+    }
+
+    /** In the joint profile: a home that two people share. */
+    private static class JointMonth extends SampleMonth {
+
+        private final OpenProfile one;
+        private final OpenProfile other;
+
+        JointMonth(OpenProfile one, OpenProfile other, YearMonth month) {
+            super(month, JOINT_SEED);
+            this.one = one;
+            this.other = other;
+            addShares();
+            addRegularExpenses();
+            addOtherExpenses();
+            addYearlyExpenses();
+        }
+
+        private void addShares() {
+            add(one, 1, "Monthly share", BigDecimal.valueOf(30000 + 2000 * raises));
+            add(other, 1, "Monthly share", BigDecimal.valueOf(30000 + 2000 * raises));
+        }
+
+        private void addRegularExpenses() {
+            add(one, 2, Category.HOUSING, "House rent", 25000 + 1500 * raises);
+            add(other, 3, Category.BILLS, "Cook and cleaning", 4200 + 300 * raises);
+            add(other, 6, Category.BILLS, "Electricity bill", between(summer ? 2200 : 1100, summer ? 3900 : 1900));
+            add(other, 7, Category.SAVINGS, "Recurring deposit", 5000 + 500 * raises);
+            add(one, 10, Category.BILLS, "Broadband", 999);
+            for (int week = 0; week < 4; week++) {
+                add(either(), 4 + week * 7, Category.GROCERIES, pick(GROCERIES), between(900, 2600));
+            }
+        }
+
+        private void addOtherExpenses() {
+            for (int i = 0; i < 2; i++) {
+                add(either(), anyDay(), Category.EATING_OUT, pick(MEALS_OUT), between(600, 2400));
+            }
+            add(either(), anyDay(), Category.ENTERTAINMENT, pick(EVENINGS), between(300, 1400));
+            if (between(1, 3) == 1) {
+                add(either(), anyDay(), Category.SHOPPING, pick(FURNISHINGS), between(900, 4800));
+            }
+            if (between(1, 4) == 1) {
+                add(either(), anyDay(), Category.HEALTH, "Pharmacy", between(150, 1200));
+            }
+        }
+
+        private void addYearlyExpenses() {
+            switch (month.getMonth()) {
+                case JANUARY -> add(one, 17, Category.TRAVEL, "Holiday in Kerala", between(18000, 24000));
+                case MAY -> add(other, 16, Category.TRAVEL, "Weekend in Coorg", between(9000, 14000));
+                case OCTOBER -> add(other, 18, Category.SHOPPING, "Diwali lights and sweets", between(5000, 9000));
                 default -> { }
             }
         }
 
-        private void add(int day, Category category, String description, int rupees) {
-            expenses.add(new Expense(userId, description, category, BigDecimal.valueOf(rupees), month.atDay(day)));
-        }
-
-        private void add(int day, String description, BigDecimal amount) {
-            income.add(new Income(userId, description, amount, month.atDay(day)));
-        }
-
-        private int anyDay() {
-            return between(1, month.lengthOfMonth());
-        }
-
-        private int between(int low, int high) {
-            return random.nextInt(low, high + 1);
-        }
-
-        private String pick(String[] options) {
-            return options[random.nextInt(options.length)];
+        private OpenProfile either() {
+            return between(1, 2) == 1 ? one : other;
         }
     }
 }

@@ -5,6 +5,7 @@ import * as api from '../api.js'
 import { lookOf } from '../categories.js'
 import { amountFrom } from '../format.js'
 import DatePicker from '../ui/DatePicker.jsx'
+import DropDown from '../ui/DropDown.jsx'
 import Field, { Note } from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, SOFT } from '../ui/motion.js'
@@ -14,6 +15,8 @@ import './entry.css'
 const INCOME = { value: 'income', label: 'Came in' }
 const TYPES = [{ value: 'expense', label: 'Spent' }, { value: 'investment', label: 'Invested' }]
 const DIRECTIONS = [{ value: 'investment', label: 'Put in' }, { value: 'withdrawal', label: 'Taken out' }]
+const PERSON = { expense: 'Spent by', investment: 'Invested by', withdrawal: 'Taken out by', income: 'Received by' }
+const LONG_NAME = 14 // letters. On a phone, the field for a person has a line of its own when a name is longer.
 
 const EXAMPLES = {
   income: 'Such as salary, a refund, or the money you start with',
@@ -26,14 +29,23 @@ const MEANINGS = {
   withdrawal: 'It goes back to your cash. It does not count as income, because you kept it before.',
 }
 
-/** Adds an entry, which starts with the given date, or edits the one it is given. The backend decides what is valid. */
-export default function EntryForm({ type, entry, date, categories, onType, onSaved, onDelete, onCancel, onSessionEnded }) {
+/**
+ * Adds an entry, which starts with the given date, or edits the one it is given. In a joint profile it can be anyone's who is
+ * in it. The backend decides what is valid.
+ */
+export default function EntryForm({
+  profile, people, username, type, entry, date, categories, onType, onSaved, onDelete, onGone, onCancel, onSessionEnded,
+}) {
   const [category, setCategory] = useState(entry?.type === 'expense' ? entry.category : null)
+  const [by, setBy] = useState(entry?.by ?? username)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
+  const personId = useId()
   const isOther = type === 'expense' && category === 'OTHER'
   const isMove = type === 'investment' || type === 'withdrawal'
   const dateField = api.DATE_FIELDS[type]
+  const choices = people.includes(by) ? people : [by, ...people] // someone who left keeps their entries
+  const isShared = choices.length > 1
 
   async function submit(event) {
     event.preventDefault()
@@ -41,16 +53,19 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
     const { description, amount, date: day } = Object.fromEntries(new FormData(form))
     const details = { description, amount: amountFrom(amount), [dateField]: day }
     if (type === 'expense') details.category = category
+    if (isShared) details.by = by
 
     setErrors({})
     setBusy(true)
     try {
-      onSaved(await api.saveEntry(type, entry?.id, details))
+      onSaved(await api.saveEntry(profile.id, type, entry?.id, details))
     } catch (error) {
       setBusy(false)
       if (error.status === 401) onSessionEnded()
-      else if (error.status === 404) setErrors({ form: 'This entry no longer exists. Close this and reload the page.' })
-      else if (Object.keys(error.errors ?? {}).length > 0) {
+      else if (error.status === 404) {
+        setErrors({ form: entry ? 'This entry was deleted meanwhile, so it can’t be changed.' : 'You can’t write in this joint profile any more.' })
+        onGone()
+      } else if (Object.keys(error.errors ?? {}).length > 0) {
         flushSync(() => setErrors(error.errors))
         form.querySelector('[aria-invalid]')?.focus() // it can be out of sight on a phone
       } else setErrors({ form: 'Couldn’t save this entry. Try again in a moment.' })
@@ -91,7 +106,7 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
         data-autofocus
         error={errors.amount}
       />
-      <div className="field-row">
+      <div className={isShared ? `field-row shared ${choices.some((name) => name.length > LONG_NAME) ? 'long' : ''}` : 'field-row'}>
         <Field
           label={type === 'expense' && !isOther ? 'Description (optional)' : 'Description'}
           name="description"
@@ -101,6 +116,19 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
           hint={EXAMPLES[isOther ? 'other' : type]}
           error={errors.description}
         />
+        {isShared && (
+          <div className="field">
+            <label htmlFor={personId}>{PERSON[type]}</label>
+            <DropDown
+              id={personId}
+              label={PERSON[type]}
+              options={choices.map((name) => ({ value: name, label: name }))}
+              value={by}
+              onChoose={setBy}
+            />
+            <Note error={errors.by} />
+          </div>
+        )}
         <DatePicker label="Date" name="date" defaultValue={entry?.date ?? date} error={errors[dateField]} />
       </div>
       <AnimatePresence initial={false}>

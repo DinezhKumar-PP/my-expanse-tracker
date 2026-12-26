@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 import com.example.expensetracker.ApiErrors;
+import com.example.expensetracker.profile.ProfileService;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class UserService {
@@ -20,19 +22,29 @@ public class UserService {
     private static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserAccountRepository accounts;
+    private final ProfileService profiles;
     private final PasswordEncoder passwordEncoder;
+    private final TransactionTemplate transaction;
 
-    UserService(UserAccountRepository accounts, PasswordEncoder passwordEncoder) {
+    UserService(UserAccountRepository accounts, ProfileService profiles, PasswordEncoder passwordEncoder,
+            TransactionTemplate transaction) {
         this.accounts = accounts;
+        this.profiles = profiles;
         this.passwordEncoder = passwordEncoder;
+        this.transaction = transaction;
     }
 
+    /** Creates an account and the ledger that comes with it. */
     public UserAccount register(String name, String username, String email, String password) {
         checkLength("password", password);
         UserAccount account = new UserAccount(name.strip(), normalize(username), normalize(email), passwordEncoder.encode(password));
         checkIsFree(account);
         try {
-            return accounts.save(account);
+            return transaction.execute(status -> {
+                accounts.save(account);
+                profiles.createOwn(account.getId());
+                return account;
+            });
         }
         catch (DataIntegrityViolationException e) {
             checkIsFree(account); // someone took the username or the email a moment earlier

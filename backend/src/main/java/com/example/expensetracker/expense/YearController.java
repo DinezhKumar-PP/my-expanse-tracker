@@ -15,11 +15,10 @@ import com.example.expensetracker.expense.ExpenseRepository.MonthTotal;
 import com.example.expensetracker.expense.ExpenseRepository.PartTotal;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.income.IncomeRepository.YearIncome;
-import com.example.expensetracker.user.LoggedInUser;
+import com.example.expensetracker.profile.OpenProfile;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -67,11 +66,11 @@ class YearController {
 
     /** Every year that has entries, oldest first. */
     @GetMapping
-    List<YearTotal> years(@AuthenticationPrincipal LoggedInUser user) {
-        Map<Integer, BigDecimal> cameIn = income.totalsByYear(user.getId()).stream()
+    List<YearTotal> years(OpenProfile profile) {
+        Map<Integer, BigDecimal> cameIn = income.totalsByYear(profile.id()).stream()
             .collect(Collectors.toMap(YearIncome::year, YearIncome::total));
         Map<Integer, List<MonthTotal>> wentOut = expenses
-            .totalsByMonth(user.getId(), LocalDate.of(Years.FIRST, 1, 1), LocalDate.of(Years.LAST, 12, 31)).stream()
+            .totalsByMonth(profile.id(), LocalDate.of(Years.FIRST, 1, 1), LocalDate.of(Years.LAST, 12, 31)).stream()
             .collect(Collectors.groupingBy(MonthTotal::year));
         return Stream.concat(cameIn.keySet().stream(), wentOut.keySet().stream()).distinct().sorted()
             .map(year -> {
@@ -83,26 +82,25 @@ class YearController {
     }
 
     @GetMapping("/{year}")
-    YearSummary summary(@PathVariable @Min(Years.FIRST) @Max(Years.LAST) int year,
-            @AuthenticationPrincipal LoggedInUser user) {
+    YearSummary summary(@PathVariable @Min(Years.FIRST) @Max(Years.LAST) int year, OpenProfile profile) {
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
 
-        List<BigDecimal> months = spentEachMonth(expenses.totalsByMonth(user.getId(), from, to));
-        List<CategoryTotal> totals = expenses.totalsByCategory(user.getId(), from, to);
+        List<BigDecimal> months = spentEachMonth(expenses.totalsByMonth(profile.id(), from, to));
+        List<CategoryTotal> totals = expenses.totalsByCategory(profile.id(), from, to);
         List<CategoryTotal> spending = totals.stream().filter(part -> part.category().isSpending()).toList();
         long count = spending.stream().mapToLong(CategoryTotal::count).sum();
 
         LocalDate today = LocalDate.now(clock);
         LocalDate compareUntil = year == today.getYear() ? today : to;
         BigDecimal previousTotal = spentIn(
-            expenses.totalsByCategory(user.getId(), from.minusYears(1), compareUntil.minusYears(1)));
+            expenses.totalsByCategory(profile.id(), from.minusYears(1), compareUntil.minusYears(1)));
 
         LocalDate first = LocalDate.of(Years.FIRST, 1, 1);
         LocalDate dayBefore = from.minusDays(1);
-        List<CategoryTotal> earlier = expenses.totalsByCategory(user.getId(), first, dayBefore);
+        List<CategoryTotal> earlier = expenses.totalsByCategory(profile.id(), first, dayBefore);
         BigDecimal openingInvested = investedIn(earlier);
-        BigDecimal openingBalance = income.total(user.getId(), first, dayBefore)
+        BigDecimal openingBalance = income.total(profile.id(), first, dayBefore)
             .subtract(spentIn(earlier)).subtract(openingInvested);
 
         return new YearSummary(year, spentIn(totals), count, previousTotal, investedIn(totals),

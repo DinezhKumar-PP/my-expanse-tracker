@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,6 +36,7 @@ import java.util.stream.Stream;
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
+import com.example.expensetracker.profile.ProfileService;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
 
@@ -133,6 +135,8 @@ class ExpenseTrackerApiTests {
         assertThat(visitor.get("/api/income?year=2025").status()).isEqualTo(401);
         assertThat(visitor.addIncome("Salary", "50000", "2025-01-01").status()).isEqualTo(401);
         assertThat(visitor.get("/api/targets").status()).isEqualTo(401);
+        assertThat(visitor.get("/api/profiles").status()).isEqualTo(401);
+        assertThat(visitor.createProfile("Home").status()).isEqualTo(401);
         assertThat(visitor.get("/api/brokers").status()).isEqualTo(401);
         assertThat(visitor.connect("GROWW", BROKERS.newToken()).status()).isEqualTo(401);
         assertThat(visitor.changePassword(PASSWORD, "battery-staple").status()).isEqualTo(401);
@@ -238,9 +242,10 @@ class ExpenseTrackerApiTests {
 
     @Test
     void visitorsOnlyLookAtTheDemoAccount() {
-        Browser demo = new Browser();
-        demo.register("Demo User", "demo", "demo@example.com", PASSWORD);
-        demo.login("demo@example.com", PASSWORD);
+        Browser demo = demoAccount();
+        demo.createProfile("Home");
+        demo.addExpense("Rent", "HOUSING", "18500", "2026-12-01");
+        demo.profile = null;
         String rent = "/api/expenses/" + demo.addExpense("Rent", "HOUSING", "18500", "2026-12-01").body().get("id").asLong();
         JsonNode year = demo.get("/api/years/2026").body();
         assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isFalse();
@@ -251,9 +256,12 @@ class ExpenseTrackerApiTests {
             assertThat(demo.login(login, PASSWORD).status()).isEqualTo(204);
             assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
         }
-        for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026", "/api/targets")) {
+        for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026", "/api/targets",
+                "/api/profiles")) {
             assertThat(demo.get(open).status()).as(open).isEqualTo(200);
         }
+        demo.open("Home");
+        assertThat(entries(demo, 2026)).containsExactly("2026-12-01 Rent 18500");
         for (Response refused : List.of(
                 demo.addExpense("Tea", "EATING_OUT", "20", "2026-12-02"),
                 demo.addIncome("Salary", "100", "2026-12-02"),
@@ -261,6 +269,10 @@ class ExpenseTrackerApiTests {
                 demo.send("DELETE", rent, null),
                 demo.setTarget(2030, "1000000"),
                 demo.send("DELETE", "/api/targets/2026", null),
+                demo.createProfile("Mine"),
+                demo.send("PUT", "/api/profiles/" + demo.profile, Map.of("name", "Mine")),
+                demo.send("DELETE", "/api/profiles/" + demo.profile, null),
+                demo.invite("somebody"),
                 demo.changePassword(PASSWORD, "another " + PASSWORD),
                 demo.get("/api/brokers"),
                 demo.get("/api/%62rokers"),
@@ -268,6 +280,7 @@ class ExpenseTrackerApiTests {
             assertThat(refused.status()).isEqualTo(403);
             assertThat(refused.fieldError("form")).startsWith("This demo is only to look at.");
         }
+        demo.profile = null;
         assertThat(demo.get("/api/years/2026").body()).isEqualTo(year);
         assertThat(demo.send("POST", "/api/auth/logout", null).status()).isEqualTo(204);
 
@@ -803,6 +816,271 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void aJointProfileIsKeptByEveryoneInIt() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        asha.addExpense("Only mine", "OTHER", "5", "2025-04-01");
+
+        assertThat(profiles(asha.createProfile(" Home "))).containsExactly(" of asha: asha", "Home of asha: asha");
+        assertThat(profiles(asha.invite(" " + ravi.username.toUpperCase(Locale.ROOT)))).last().isEqualTo("Home of asha: asha, (ravi)");
+        assertThat(profiles(ravi.get("/api/profiles"))).containsExactly(" of ravi: ravi");
+        JsonNode invitation = ravi.get("/api/profiles").body().get("invitations").get(0);
+        assertThat(invitation.get("name").asString()).isEqualTo("Home");
+        assertThat(invitation.get("from").asString()).isEqualTo(asha.username);
+        Response joined = ravi.send("POST", "/api/profiles/" + invitation.get("id").asLong() + "/join", null);
+        assertThat(profiles(joined)).containsExactly(" of ravi: ravi", "Home of asha: asha, ravi");
+        assertThat(joined.body().get("invitations")).isEmpty();
+
+        ravi.open("Home");
+        Response rent = asha.addExpense("Rent", "HOUSING", "18000", "2025-04-01");
+        Response food = ravi.addExpense("Food", "GROCERIES", "900", "2025-04-02");
+        Response salary = asha.addIncome("Salary", "50000", "2025-04-03");
+        assertThat(entries(asha, 2025)).isEqualTo(entries(ravi, 2025))
+            .containsExactly("2025-04-01 Rent 18000", "2025-04-02 Food 900", "2025-04-03 Salary 50000");
+        assertThat(people(asha, 2025)).containsExactly("asha", "ravi", "asha");
+
+        // Everyone can change what the others wrote down. It still belongs to the same person.
+        String path = "/api/expenses/" + rent.body().get("id").asLong();
+        Response changed = ravi.send("PUT", path, expense("Rent and water", "HOUSING", "18500", "2025-04-01"));
+        assertThat(changed.status()).isEqualTo(200);
+        assertThat(nameOf(changed.body().get("by"))).isEqualTo("asha");
+        assertThat(asha.send("DELETE", "/api/expenses/" + food.body().get("id").asLong(), null).status()).isEqualTo(204);
+        assertThat(ravi.send("PUT", "/api/income/" + salary.body().get("id").asLong(), income("Pay", "51000", "2025-04-03")).status())
+            .isEqualTo(200);
+        assertThat(entries(asha, 2025)).containsExactly("2025-04-01 Rent and water 18500", "2025-04-03 Pay 51000");
+        assertThat(asha.get("/api/years/2025").body()).isEqualTo(ravi.get("/api/years/2025").body());
+        assertThat(ravi.get("/api/years").body().get(0).get("total").decimalValue()).isEqualByComparingTo("18500");
+        assertThat(openingBalance(ravi, 2026)).isEqualByComparingTo("32500");
+
+        // Targets, too. Their history says who it was.
+        asha.setTarget(2026, "100000");
+        ravi.setTarget(2026, "120000");
+        assertThat(targets(asha.send("DELETE", "/api/targets/2026", null))).isEmpty();
+        assertThat(ravi.get("/api/targets").body().get("targetHistory").valueStream().map(line -> nameOf(line.get("by"))))
+            .containsExactly("asha", "ravi", "asha");
+
+        // None of it is in the ledgers they keep for themselves, and the other way round.
+        asha.profile = null;
+        ravi.profile = null;
+        assertThat(entries(asha, 2025)).containsExactly("2025-04-01 Only mine 5");
+        assertThat(entries(ravi, 2025)).isEmpty();
+        assertThat(ravi.get("/api/years").body()).isEmpty();
+        assertThat(ravi.get("/api/targets").body().get("targetHistory")).isEmpty();
+        assertThat(asha.send("PUT", path, expense("Mine now", "OTHER", "1", "2025-04-01")).status()).isEqualTo(404);
+        assertThat(asha.send("DELETE", path, null).status()).isEqualTo(404);
+    }
+
+    @Test
+    void nobodyElseGetsIntoAJointProfile() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser meera = loggedInBrowser("meera");
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        asha.invite(meera.username);
+        asha.setTarget(2026, "100000");
+        String rent = "/api/expenses/" + asha.addExpense("Rent", "HOUSING", "18000", "2025-04-01").body().get("id").asLong();
+        String salary = "/api/income/" + asha.addIncome("Salary", "50000", "2025-04-03").body().get("id").asLong();
+
+        Runnable raviIsKeptOut = () -> {
+            ravi.profile = asha.profile;
+            for (Response refused : List.of(
+                    ravi.get("/api/expenses?year=2025"), ravi.get("/api/income?year=2025"), ravi.get("/api/years"),
+                    ravi.get("/api/years/2025"), ravi.get("/api/targets"),
+                    ravi.addExpense("Tea", "GROCERIES", "20", "2025-04-04"), ravi.addIncome("Gift", "20", "2025-04-04"),
+                    ravi.send("PUT", rent, expense("Mine now", "OTHER", "1", "2025-04-01")), ravi.send("DELETE", rent, null),
+                    ravi.send("PUT", salary, income("Mine now", "1", "2025-04-01")), ravi.send("DELETE", salary, null),
+                    ravi.setTarget(2026, "5"), ravi.send("DELETE", "/api/targets/2026", null),
+                    ravi.invite(newUsername()), ravi.send("DELETE", ravi.memberPath(meera.username), null),
+                    ravi.send("PUT", "/api/profiles/" + asha.profile, Map.of("name", "Mine")),
+                    ravi.send("DELETE", "/api/profiles/" + asha.profile, null))) {
+                assertThat(refused.status()).isEqualTo(404);
+            }
+            ravi.profile = null;
+            assertThat(ravi.send("PUT", rent, expense("Mine now", "OTHER", "1", "2025-04-01")).status()).isEqualTo(404);
+            assertThat(ravi.send("DELETE", salary, null).status()).isEqualTo(404);
+        };
+        String join = "/api/profiles/" + asha.profile + "/join";
+
+        raviIsKeptOut.run(); // as long as he has not said yes
+        assertThat(ravi.send("DELETE", asha.memberPath(ravi.username), null).status()).isEqualTo(200); // no, thanks
+        assertThat(ravi.get("/api/profiles").body().get("invitations")).isEmpty();
+        assertThat(ravi.send("POST", join, null).status()).isEqualTo(404);
+        raviIsKeptOut.run();
+
+        asha.invite(ravi.username);
+        assertThat(ravi.send("POST", join, null).status()).isEqualTo(200);
+        ravi.open("Home");
+        ravi.addExpense("Food", "GROCERIES", "900", "2025-04-02");
+        assertThat(profiles(ravi.send("DELETE", asha.memberPath(ravi.username), null))).containsExactly(" of ravi: ravi"); // he leaves
+        raviIsKeptOut.run();
+
+        asha.invite(ravi.username);
+        ravi.send("POST", join, null);
+        assertThat(profiles(asha.send("DELETE", asha.memberPath(ravi.username), null))).last().isEqualTo("Home of asha: asha, (meera)");
+        raviIsKeptOut.run();
+
+        assertThat(entries(asha, 2025)).containsExactly("2025-04-01 Rent 18000", "2025-04-02 Food 900", "2025-04-03 Salary 50000");
+        assertThat(people(asha, 2025)).containsExactly("asha", "ravi", "asha"); // his entries stay
+        assertThat(targets(asha.get("/api/targets"))).containsExactly("2026: 100000.00");
+        for (String nonsense : List.of("0", "-1", "Home", "", "99999999999999999999")) {
+            assertThat(asha.get("/api/expenses?year=2025&profile=" + nonsense).status()).as(nonsense).isEqualTo(404);
+        }
+    }
+
+    @Test
+    void onlyTheOwnerDecidesWhoIsInAJointProfile() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser meera = loggedInBrowser("meera");
+        asha.createProfile("Home");
+        String home = "/api/profiles/" + asha.profile;
+        for (Browser member : List.of(ravi, meera)) {
+            asha.invite(member.username);
+            member.send("POST", home + "/join", null);
+            member.open("Home");
+        }
+
+        for (Response refused : List.of(
+                ravi.invite(newUsername()),
+                ravi.send("DELETE", ravi.memberPath(meera.username), null),
+                ravi.send("DELETE", ravi.memberPath(asha.username), null),
+                ravi.send("PUT", home, Map.of("name", "Mine")),
+                ravi.send("DELETE", home, null),
+                asha.send("DELETE", asha.memberPath(asha.username), null))) { // an owner can't leave
+            assertThat(refused.status()).isEqualTo(404);
+        }
+        assertThat(profiles(ravi.get("/api/profiles"))).last().isEqualTo("Home of asha: asha, ravi, meera");
+
+        assertThat(profiles(asha.send("PUT", home, Map.of("name", "Our home")))).last().isEqualTo("Our home of asha: asha, ravi, meera");
+        ravi.addExpense("Food", "GROCERIES", "900", "2025-04-02");
+        assertThat(profiles(asha.send("DELETE", home, null))).containsExactly(" of asha: asha");
+        assertThat(profiles(ravi.get("/api/profiles"))).containsExactly(" of ravi: ravi");
+        assertThat(ravi.get("/api/expenses?year=2025").status()).isEqualTo(404);
+
+        // Nobody can do any of this to the ledger that someone keeps for themselves.
+        long own = asha.get("/api/profiles").body().get("profiles").get(0).get("id").asLong();
+        for (Response refused : List.of(
+                asha.send("PUT", "/api/profiles/" + own, Map.of("name", "Mine")),
+                asha.send("DELETE", "/api/profiles/" + own, null),
+                asha.send("DELETE", "/api/profiles/" + own + "/members/" + asha.username, null),
+                asha.send("POST", "/api/profiles/" + own + "/members", Map.of("username", ravi.username)))) {
+            assertThat(refused.status()).isEqualTo(404);
+        }
+    }
+
+    @Test
+    void anEntryCanBelongToAnyoneInTheProfile() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser meera = loggedInBrowser("meera");
+        asha.createProfile("Home");
+        String join = "/api/profiles/" + asha.profile + "/join";
+        asha.invite(ravi.username);
+        ravi.send("POST", join, null);
+        asha.invite(meera.username); // she has not answered
+
+        Response rent = asha.send("POST", "/api/expenses", with(expense("Rent", "HOUSING", "18000", "2025-04-01"), "by", ravi.username));
+        assertThat(rent.status()).isEqualTo(201);
+        assertThat(nameOf(rent.body().get("by"))).isEqualTo("ravi");
+        Response salary = asha.send("POST", "/api/income", with(income("Salary", "50000", "2025-04-03"), "by", ravi.username));
+        assertThat(nameOf(salary.body().get("by"))).isEqualTo("ravi");
+        String path = "/api/expenses/" + rent.body().get("id").asLong();
+        assertThat(asha.send("PUT", path, with(expense("Rent", "HOUSING", "18000", "2025-04-01"), "by", asha.username)).status()).isEqualTo(200);
+        assertThat(people(asha, 2025)).containsExactly("asha", "ravi");
+
+        for (String nobody : List.of(meera.username, loggedInBrowser().username, newUsername(), "")) {
+            Response refused = asha.send("POST", "/api/expenses", with(expense("Tea", "GROCERIES", "20", "2025-04-04"), "by", nobody));
+            assertThat(refused.status()).isEqualTo(400);
+            assertThat(refused.fieldError("by")).isEqualTo("Choose someone in this profile");
+        }
+
+        // Someone who has left keeps their entries, but gets no new ones.
+        ravi.send("DELETE", asha.memberPath(ravi.username), null);
+        path = "/api/income/" + salary.body().get("id").asLong();
+        assertThat(asha.send("PUT", path, with(income("Pay", "51000", "2025-04-03"), "by", ravi.username)).status()).isEqualTo(200);
+        assertThat(people(asha, 2025)).containsExactly("asha", "ravi");
+        assertThat(asha.send("POST", "/api/income", with(income("Pay", "1", "2025-05-03"), "by", ravi.username)).status()).isEqualTo(400);
+        asha.profile = null;
+        assertThat(asha.send("POST", "/api/income", with(income("Pay", "1", "2025-05-03"), "by", ravi.username)).status()).isEqualTo(400);
+    }
+
+    @Test
+    void anInvitationNeedsAUsernameThatExists() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        demoAccount();
+        asha.createProfile("Home");
+        assertThat(asha.invite("  ").fieldError("username")).isEqualTo("Enter a username");
+        assertThat(asha.invite(newUsername()).fieldError("username")).isEqualTo("Nobody has this username");
+        assertThat(asha.invite(ravi.email).fieldError("username")).isEqualTo("Nobody has this username");
+        assertThat(asha.invite(asha.username).fieldError("username")).isEqualTo("That is your own username");
+        assertThat(asha.invite("demo").fieldError("username")).isEqualTo("The demo account can’t join anyone");
+
+        assertThat(asha.invite(ravi.username).status()).isEqualTo(200);
+        assertThat(asha.invite(ravi.username).fieldError("username")).isEqualTo(ravi.username + " is invited already");
+        ravi.send("POST", "/api/profiles/" + asha.profile + "/join", null);
+        assertThat(ravi.send("POST", "/api/profiles/" + asha.profile + "/join", null).status()).isEqualTo(200); // twice does no harm
+        assertThat(asha.invite(ravi.username).fieldError("username")).isEqualTo(ravi.username + " is in this profile already");
+
+        for (int people = 3; people <= 10; people++) {
+            assertThat(asha.invite(loggedInBrowser().username).status()).isEqualTo(200);
+        }
+        assertThat(asha.invite(loggedInBrowser().username).fieldError("username")).isEqualTo("There is room for 10 people in a joint profile");
+    }
+
+    @Test
+    void aJointProfileNeedsANameOfItsOwn() {
+        Browser asha = loggedInBrowser("asha");
+        for (String empty : List.of("", " ")) {
+            assertThat(asha.createProfile(empty).fieldError("name")).isEqualTo("Enter a name");
+        }
+        assertThat(asha.createProfile("x".repeat(41)).fieldError("name")).isEqualTo("Use 40 characters or fewer");
+        assertThat(asha.createProfile("Home").status()).isEqualTo(201);
+        assertThat(asha.createProfile("Home ").fieldError("name")).isEqualTo("You already have a joint profile with this name");
+        asha.createProfile("Trip");
+        Response taken = asha.send("PUT", "/api/profiles/" + asha.profile, Map.of("name", "Home"));
+        assertThat(taken.fieldError("name")).isEqualTo("You already have a joint profile with this name");
+        assertThat(asha.send("PUT", "/api/profiles/" + asha.profile, Map.of("name", "Trip")).status()).isEqualTo(200);
+
+        for (int number = 3; number <= 10; number++) {
+            assertThat(asha.createProfile("Number " + number).status()).isEqualTo(201);
+        }
+        assertThat(asha.createProfile("Number 11").fieldError("name")).startsWith("You have 10 joint profiles");
+        assertThat(loggedInBrowser().createProfile("Home").status()).isEqualTo(201); // someone else can use the same name
+    }
+
+    @Test
+    void everyChangeOfAProfileShows() {
+        Browser asha = loggedInBrowser("asha");
+        asha.createProfile("Home");
+        long before = revision(asha);
+        asha.get("/api/expenses?year=2025");
+        asha.addExpense("Tea", "GROCERIES", "0", "2025-04-04");
+        asha.send("DELETE", "/api/expenses/0", null);
+        assertThat(revision(asha)).isEqualTo(before);
+
+        String tea = "/api/expenses/" + asha.addExpense("Tea", "GROCERIES", "20", "2025-04-04").body().get("id").asLong();
+        assertThat(revision(asha)).isEqualTo(before + 1);
+        asha.send("PUT", tea, expense("Tea", "GROCERIES", "25", "2025-04-04"));
+        assertThat(revision(asha)).isEqualTo(before + 2);
+        asha.send("DELETE", tea, null);
+        assertThat(revision(asha)).isEqualTo(before + 3);
+        String gift = "/api/income/" + asha.addIncome("Gift", "20", "2025-04-04").body().get("id").asLong();
+        assertThat(revision(asha)).isEqualTo(before + 4);
+        asha.send("PUT", gift, income("Gift", "25", "2025-04-04"));
+        assertThat(revision(asha)).isEqualTo(before + 5);
+        asha.send("DELETE", gift, null);
+        assertThat(revision(asha)).isEqualTo(before + 6);
+        asha.setTarget(2026, "5000");
+        assertThat(revision(asha)).isEqualTo(before + 7);
+        asha.setTarget(2026, "5000"); // saved without a change
+        assertThat(revision(asha)).isEqualTo(before + 7);
+        asha.send("DELETE", "/api/targets/2026", null);
+        assertThat(revision(asha)).isEqualTo(before + 8);
+    }
+
+    @Test
     void currentYearIsComparedWithTheSamePartOfLastYear() {
         Browser browser = loggedInBrowser();
         browser.addExpense("On this date last year", "OTHER", "100", "2025-03-10");
@@ -822,6 +1100,10 @@ class ExpenseTrackerApiTests {
             Browser visitor = new Browser();
             visitor.login(email, PASSWORD);
             visitor.addExpense("Flight, booked early", "TRAVEL", "5000", "2027-12-24"); // must not count as the latest day
+            visitor.open("Home");
+            assertThat(people(visitor, 2026)).contains("user", "priya.user").hasSizeGreaterThan(150);
+            assertThat(targets(visitor.get("/api/targets"))).containsExactly("2026: 160000.00", "2030: 400000.00");
+            visitor.profile = null;
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2026: 350000.00", "2030: 500000.00");
             assertThat(history(visitor.get("/api/targets"))).containsExactly(
                 "2026-12-07T21:26:00Z CHANGED 2030 450000.00 2030 500000.00",
@@ -855,12 +1137,23 @@ class ExpenseTrackerApiTests {
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2027: 387500.00", "2030: 500000.00");
             assertThat(history(visitor.get("/api/targets"))).hasSize(5).first().asString().endsWith("ADDED - - 2027 387500.00");
         }
+
+        // The joint profile gets its entries in the same way.
+        browser.open("Home");
+        other.open("Home");
+        for (int year = 2024; year <= 2027; year++) {
+            assertThat(entries(browser, year)).isNotEmpty().isEqualTo(entries(other, year));
+            assertThat(people(browser, year)).isEqualTo(people(other, year));
+        }
+        assertThat(entries(browser, 2027)).contains("2027-01-01 Monthly share 32000", "2027-03-10 Broadband 999")
+            .noneMatch(entry -> entry.startsWith("2027-04"));
+        assertThat(targets(other.get("/api/targets"))).containsExactly("2027: 220000.00", "2030: 400000.00");
     }
 
     /** The class only runs in development. Every new one is like starting the app again. */
     private DemoData demoData(String email) {
         return new DemoData(context.getBean(UserService.class), context.getBean(UserAccountRepository.class),
-            context.getBean(ExpenseRepository.class), context.getBean(IncomeRepository.class),
+            context.getBean(ProfileService.class), context.getBean(ExpenseRepository.class), context.getBean(IncomeRepository.class),
             context.getBean(PortfolioTargetService.class), context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
     }
 
@@ -891,16 +1184,61 @@ class ExpenseTrackerApiTests {
             .toList();
     }
 
+    /** The profiles in an answer, such as "Home of asha: asha, (ravi)" if ravi has not joined yet. One's own has no name. */
+    private static List<String> profiles(Response response) {
+        assertThat(response.status()).isBetween(200, 201);
+        return response.body().get("profiles").valueStream()
+            .map(profile -> profile.get("name").asString() + " of " + nameOf(profile.get("owner")) + ": "
+                + profile.get("members").valueStream()
+                    .map(member -> String.format(member.get("joined").asBoolean() ? "%s" : "(%s)", nameOf(member.get("username"))))
+                    .collect(Collectors.joining(", ")))
+            .toList();
+    }
+
+    /** Whom the entries of a year belong to, in the order of {@link #entries}. */
+    private static List<String> people(Browser browser, int year) {
+        return Stream.of("expenses", "income")
+            .flatMap(kind -> browser.get("/api/" + kind + "?year=" + year).body().valueStream())
+            .map(entry -> nameOf(entry.get("by")))
+            .toList();
+    }
+
+    /** The part of a username that says who it is. */
+    private static String nameOf(JsonNode username) {
+        return username.asString().split("-")[0];
+    }
+
+    /** Goes up with every change of the profile that is open. */
+    private static long revision(Browser browser) {
+        return browser.get("/api/profiles").body().get("profiles").valueStream()
+            .filter(profile -> profile.get("id").asLong() == browser.profile)
+            .findFirst().orElseThrow().get("revision").asLong();
+    }
+
     private static String inRupees(JsonNode amount) {
         return amount.isNull() ? "-" : amount.decimalValue().setScale(2).toPlainString();
     }
 
     private Browser loggedInBrowser() {
+        return loggedInBrowser("user");
+    }
+
+    /** The username begins with the name, for the tests with several people. */
+    private Browser loggedInBrowser(String name) {
         Browser browser = new Browser();
-        browser.email = newEmail();
-        browser.register("Test user", browser.email, PASSWORD);
+        browser.username = newUsername(name);
+        browser.email = browser.username + "@example.com";
+        browser.register("Test user", browser.username, browser.email, PASSWORD);
         assertThat(browser.login(browser.email, PASSWORD).status()).isEqualTo(204);
         return browser;
+    }
+
+    /** There is only one for all the tests. The first that needs it creates it. */
+    private Browser demoAccount() {
+        Browser demo = new Browser();
+        demo.register("Demo User", "demo", "demo@example.com", PASSWORD);
+        assertThat(demo.login("demo@example.com", PASSWORD).status()).isEqualTo(204);
+        return demo;
     }
 
     private static String newEmail() {
@@ -908,7 +1246,11 @@ class ExpenseTrackerApiTests {
     }
 
     private static String newUsername() {
-        return "user-" + UUID.randomUUID().toString().substring(0, 18);
+        return newUsername("user");
+    }
+
+    private static String newUsername(String name) {
+        return name + "-" + UUID.randomUUID().toString().substring(0, 18);
     }
 
     private static void assertMoney(JsonNode broker, String shares, String cash) {
@@ -928,6 +1270,12 @@ class ExpenseTrackerApiTests {
         return Map.of("description", description, "category", category, "amount", amount, "spentOn", spentOn);
     }
 
+    private static Map<String, String> with(Map<String, String> details, String field, String value) {
+        Map<String, String> more = new HashMap<>(details);
+        more.put(field, value);
+        return more;
+    }
+
     private record Response(int status, JsonNode body) {
 
         String fieldError(String field) {
@@ -942,7 +1290,9 @@ class ExpenseTrackerApiTests {
         private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
         private boolean sendCsrfHeader = true;
         private boolean fromOutside;
+        private String username;
         private String email;
+        private Long profile; // the joint one that is open, if any
 
         Browser() {
             get("/api/auth/me"); // the first request hands out the CSRF cookie
@@ -994,12 +1344,39 @@ class ExpenseTrackerApiTests {
             return send("PUT", "/api/targets/" + year, Map.of("amount", amount));
         }
 
+        /** Creates a joint profile and, if that works, opens it. */
+        Response createProfile(String name) {
+            Response response = send("POST", "/api/profiles", Map.of("name", name));
+            if (response.status() == 201) {
+                open(name.strip());
+            }
+            return response;
+        }
+
+        void open(String name) {
+            profile = get("/api/profiles").body().get("profiles").valueStream()
+                .filter(item -> item.get("name").asString().equals(name))
+                .findFirst().orElseThrow().get("id").asLong();
+        }
+
+        /** Into the profile that is open. */
+        Response invite(String username) {
+            return send("POST", "/api/profiles/" + profile + "/members", Map.of("username", username));
+        }
+
+        String memberPath(String username) {
+            return "/api/profiles/" + profile + "/members/" + username;
+        }
+
         HttpCookie cookie(String name) {
             return cookies.getCookieStore().getCookies().stream()
                 .filter(cookie -> cookie.getName().equals(name)).findFirst().orElse(null);
         }
 
         private HttpRequest.Builder request(String path) {
+            if (profile != null && !path.contains("profile=")) {
+                path += (path.contains("?") ? "&" : "?") + "profile=" + profile;
+            }
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
             HttpCookie csrf = cookie("XSRF-TOKEN");
             if (sendCsrfHeader && csrf != null) {

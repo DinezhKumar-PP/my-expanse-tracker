@@ -7,7 +7,8 @@ import { categoryOf } from '../insights.js'
 import { fullNameOf, nameOf, shortNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
-import { BOUNCY, DECK, LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
+import { BOUNCY, CARD, DECK, LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
+import Pills from '../ui/Pills.jsx'
 import MonthBars from './MonthBars.jsx'
 import RunningTotal from './RunningTotal.jsx'
 import Wheel from './Wheel.jsx'
@@ -17,9 +18,11 @@ const totalsOf = (summary) => Object.fromEntries(summary.categories.map(({ categ
 
 /**
  * Where the money of a month or a year went, by category and over time. What was invested was not spent, so it stands beside
- * the wheel.
+ * the wheel. In a joint profile this is a report on everyone in it together or, with a person, on what is theirs.
  */
-export default function Spending({ categories, shown, flow, labels, category, onCategory, onMonth, onLedger, onAdd }) {
+export default function Spending({
+  categories, shown, flow, labels, category, onCategory, people, person, onPerson, onMonth, onLedger, onAdd,
+}) {
   const { summary, previous, entries } = shown
   const now = useMemo(() => totalsOf(summary), [summary])
   const before = useMemo(() => totalsOf(previous), [previous])
@@ -27,9 +30,20 @@ export default function Spending({ categories, shown, flow, labels, category, on
   const isSavings = category === SAVINGS
   const nothing = isSavings ? 'Nothing invested' : 'Nothing spent'
   const color = category ? lookOf(category).color : undefined
+  const isShared = people.length > 1
 
   return (
-    <motion.div className="spending" variants={DECK} initial="hidden" animate="shown" exit="gone">
+    <motion.div className={isShared ? 'spending shared' : 'spending'} variants={DECK} initial="hidden" animate="shown" exit="gone">
+      {isShared && (
+        <motion.div className="spenders" variants={CARD}>
+          <Pills
+            label="Report on"
+            options={[{ value: null, label: 'Everyone' }, ...people.map((name) => ({ value: name, label: name }))]}
+            value={person}
+            onChoose={onPerson}
+          />
+        </motion.div>
+      )}
       <Card className="wheel-card" flat aria-labelledby="wheel-heading">
         <h2 id="wheel-heading" className="visually-hidden">Spending by category</h2>
         <Wheel
@@ -90,7 +104,7 @@ export default function Spending({ categories, shown, flow, labels, category, on
               period={summary}
               previous={previous}
               onBack={() => onCategory(null)}
-              onLedger={() => onLedger({ category })}
+              onLedger={() => onLedger({ category, by: person })}
             />
           ) : (
             <Ranking

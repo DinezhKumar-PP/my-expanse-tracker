@@ -20,6 +20,7 @@ another month of the year, and **All** shows the complete year.
   what was spent in its months. Open a year to see it in the other views, or press one of its months. Only the current
   year stands at the top of the page.
 - **Options**, in the same menu, is where you change your password and connect your brokers.
+- **Joint profiles** are ledgers that several people keep together. The same menu switches between them and your own.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses, income and targets.
 
@@ -60,7 +61,8 @@ It prints an address like `https://some-words.trycloudflare.com`, which works on
 Cloudflare's program: `winget install Cloudflare.cloudflared`.
 
 - The address works while this PC is on and both commands are running.
-- Everyone who has the address can open the login page and create an account. Nobody can see another account.
+- Everyone who has the address can open the login page and create an account. Nobody can see another account, apart from
+  the joint profiles that both have joined.
 - Visitors get the finished app, never the project's files. Pages that are open load a new version by themselves.
 - The demo account is there too, but only to look at, because its password is in this repository. Nobody can change
   anything in it, and the money at its brokers is made up.
@@ -110,6 +112,27 @@ As in most expense trackers, there are three kinds of entries:
   the year before it closed with. To start from money you already have, add it as income.
 - A month starts with the balance brought forward from the months before it, and ends with the one it carries forward.
 - Pick a category, or search, to add up only the entries that match, starting from zero.
+
+## Joint profiles
+
+A household, or friends on a trip, can keep one ledger together. Everyone still has a ledger of their own, which stays
+private.
+
+- Press **New joint profile** in the menu under the round button at the top right, then invite people by their username.
+- They get a request at the top of their page, to **Accept** or **Decline**. Until they accept, it says **Awaiting** with
+  their username wherever you see the profile, and they see nothing of what is in it. You get a message once they answer.
+- Everyone who has accepted can add, change and delete everything in it: expenses, income, investments and targets. What
+  the others change appears by itself within about 20 seconds.
+- Each entry has the username of the person who spent, invested or received the money. That is you, unless you pick
+  somebody else in the form.
+- For a report of one person, press their name under **Who spent what** on the overview, or pick it in **Spending**. The
+  ledger can show the entries of one person, too.
+- Only the person who made the profile can invite and remove people, rename it and delete it. The others can leave
+  whenever they want. What they entered stays, with their username.
+- The money at your brokers is not shown there, and nobody gets to see your tokens.
+- There is room for 10 people in a joint profile, and you can make 10 of them.
+
+The demo account keeps one, **Home**, together with the sample user `priya.demo`.
 
 ## Money at your brokers
 
@@ -165,6 +188,13 @@ what comes before the @ in its email:
 & "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source db/add-username.sql"
 ```
 
+**A database without the table `profiles`** is from before there were joint ones. Stop the app and run this once, after the
+one above if you need both. Everything that is there stays, in the owner's own ledger:
+
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source db/add-profiles.sql"
+```
+
 **Start again from scratch:** stop the app, run `DROP DATABASE expense_tracker;` in Workbench, then `db/setup.sql`
 again, and `npm start`.
 
@@ -181,12 +211,12 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `targets.js` how far the targets are, and `brokers.js` reads the brokers. |
-| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, and `brokers.js` reads the brokers. |
+| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
-| `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` brings an older database up to date. |
+| `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |
 
 ## Animation

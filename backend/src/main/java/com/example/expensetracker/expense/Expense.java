@@ -20,7 +20,8 @@ public class Expense {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long userId;
+    private Long profileId;
+    private Long userId; // whose expense it is
     private String description;
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR) // plain text column, not a MySQL ENUM
@@ -32,12 +33,13 @@ public class Expense {
         // for JPA
     }
 
-    public Expense(Long userId, String description, Category category, BigDecimal amount, LocalDate spentOn) {
-        this.userId = userId;
-        update(description, category, amount, spentOn);
+    public Expense(Long profileId, Long userId, String description, Category category, BigDecimal amount, LocalDate spentOn) {
+        this.profileId = profileId;
+        update(userId, description, category, amount, spentOn);
     }
 
-    public void update(String description, Category category, BigDecimal amount, LocalDate spentOn) {
+    public void update(Long userId, String description, Category category, BigDecimal amount, LocalDate spentOn) {
+        this.userId = userId;
         this.description = description.strip();
         this.category = category;
         this.amount = amount;
@@ -46,6 +48,10 @@ public class Expense {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getUserId() {
+        return userId;
     }
 
     public String getDescription() {

@@ -1,0 +1,22 @@
+/* Who is in a joint profile */
+
+.people { display: grid; }
+.person { display: flex; align-items: center; gap: 0.8rem; min-height: 3.5rem; padding-block: 0.4rem; border-bottom: 1px solid var(--line); }
+.person-mark { display: grid; flex: none; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: linear-gradient(rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.12)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.45); font-weight: 650; }
+.person.invited .person-mark { background: none; box-shadow: none; outline: 1.5px dashed rgb(255 255 255 / 0.6); outline-offset: -1px; }
+.person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 560; line-height: 1.3; }
+.person-name small { display: block; font-size: 0.86rem; font-weight: 440; color: var(--ink-soft); }
+.person-actions { display: flex; flex: none; gap: 0.4rem; }
+.person-actions .button { min-height: 2.4rem; padding: 0.3rem 0.9rem; }
+
+.invite .field { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.6rem; }
+.invite :is(label, .error, .hint) { grid-column: 1 / -1; }
+
+/* An invitation to one */
+
+.invitation p { flex: 1 1 20rem; overflow-wrap: anywhere; }
+.invitation-actions { display: flex; flex: none; gap: 0.6rem; }
+@media (max-width: 47.5rem) {
+  .invitation-actions { flex: 1; }
+  .invitation-actions .button { flex: 1; }
+}

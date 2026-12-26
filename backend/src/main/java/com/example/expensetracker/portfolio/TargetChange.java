@@ -14,7 +14,7 @@ import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** A line of the audit history: what someone did to a target, and when. Lines are only ever added. */
+/** A line of the audit history: who did what to a target, and when. Lines are only ever added. */
 @Entity
 @Immutable
 @Table(name = "portfolio_target_audit")
@@ -26,7 +26,8 @@ class TargetChange {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long userId;
+    private Long profileId;
+    private Long userId; // who did it
     private Instant changedAt;
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR) // plain text column, not a MySQL ENUM
@@ -40,8 +41,9 @@ class TargetChange {
         // for JPA
     }
 
-    TargetChange(Long userId, Instant changedAt, Status status, Integer oldYear, BigDecimal oldAmount, Integer newYear,
-            BigDecimal newAmount) {
+    TargetChange(Long profileId, Long userId, Instant changedAt, Status status, Integer oldYear, BigDecimal oldAmount,
+            Integer newYear, BigDecimal newAmount) {
+        this.profileId = profileId;
         this.userId = userId;
         this.changedAt = changedAt;
         this.status = status;

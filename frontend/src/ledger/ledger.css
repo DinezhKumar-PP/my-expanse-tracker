@@ -20,6 +20,8 @@
 .particulars-line { display: flex; align-items: center; gap: 0.75rem; }
 .particulars-line img { width: calc(var(--row, 1) * 1.9rem); height: calc(var(--row, 1) * 1.9rem); margin-block: -0.25rem; flex: none; }
 .ledger .category-name { width: 12rem; color: var(--ink-soft); }
+.ledger .by { width: 1%; color: var(--ink-soft); }
+.by > span { display: block; width: max-content; max-width: min(16rem, 17vw); overflow-wrap: anywhere; } /* as wide as the longest name */
 .ledger .amount { width: 9rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
 .ledger .balance-column { width: 11rem; }
 .ledger .came-in { font-weight: 580; }
@@ -66,8 +68,9 @@
 .below, .amount-above, .totals-below { display: none; }
 
 @media (max-width: 68rem) {
-  .ledger .category-name { display: none; }
+  .ledger :is(.category-name, .by) { display: none; }
   .below { display: block; font-size: calc(var(--row, 1) * 0.85rem); line-height: 1.35; color: var(--ink-soft); }
+  .below > :not(.date-below, :last-child)::after { content: ' · '; }
   .date-below { display: none; }
   .ledger .amount { width: 7.5rem; }
 }

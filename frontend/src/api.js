@@ -45,9 +45,25 @@ export async function login(emailOrUsername, password) {
   return me()
 }
 
+// The ledgers that someone can open. Every call answers with { profiles, invitations } as they are afterwards.
+// profiles: [{ id, name, owner, revision, members: [{ username, joined }] }], one's own first, which has an empty name. The
+// others are joint profiles. The revision goes up with every change of a ledger, whoever makes it.
+// invitations: [{ id, name, from }], the joint profiles that wait for an answer
+export const profiles = () => request('GET', '/profiles')
+export const createProfile = (name) => request('POST', '/profiles', { name })
+export const renameProfile = (id, name) => request('PUT', `/profiles/${id}`, { name })
+export const deleteProfile = (id) => request('DELETE', `/profiles/${id}`)
+export const invite = (id, username) => request('POST', `/profiles/${id}/members`, { username })
+export const joinProfile = (id) => request('POST', `/profiles/${id}/join`)
+/** Takes someone out of it or an invitation back. With one's own username it is a way to leave, or to say no. */
+export const removeMember = (id, username) => request('DELETE', `/profiles/${id}/members/${encodeURIComponent(username)}`)
+
+/** The address of something in a profile, which is given by its id. Without one it is one's own. */
+const within = (profile, path) => (profile ? `${path}${path.includes('?') ? '&' : '?'}profile=${profile}` : path)
+
 export const categories = () => request('GET', '/categories')
-export const years = () => request('GET', '/years')
-export const yearSummary = (year) => request('GET', `/years/${year}`)
+export const years = (profile) => request('GET', within(profile, '/years'))
+export const yearSummary = (profile, year) => request('GET', within(profile, `/years/${year}`))
 
 // The money at each broker: { code, label, connected, shares, cash, readAt }. The last three are null until a token
 // has worked, and stay as they were when it stops working. Every call answers with the broker as it is afterwards.
@@ -59,14 +75,15 @@ export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 // What the investments should be worth at the end of this year and of a later one. Every call answers with
 // { targets, targetHistory } as they are afterwards. targets: [{ year, amount }], the nearest first. There is only one for a
 // later year, so saving another replaces it. targetHistory: every change so far, the latest first, as
-// [{ id, changedAt, status, oldYear, oldAmount, newYear, newAmount }]. The status is 'ADDED', 'CHANGED' or 'REMOVED'.
-export const targets = () => request('GET', '/targets')
-export const saveTarget = (year, amount) => request('PUT', `/targets/${year}`, { amount })
-export const removeTarget = (year) => request('DELETE', `/targets/${year}`)
+// [{ id, changedAt, status, oldYear, oldAmount, newYear, newAmount, by }]. The status is 'ADDED', 'CHANGED' or 'REMOVED'.
+export const targets = (profile) => request('GET', within(profile, '/targets'))
+export const saveTarget = (profile, year, amount) => request('PUT', within(profile, `/targets/${year}`), { amount })
+export const removeTarget = (profile, year) => request('DELETE', within(profile, `/targets/${year}`))
 
 // The backend keeps income apart from everything else. The rest of the app sees all of it as ledger entries:
-// { type, id, description, category, amount, date }. The type is 'income', 'expense', 'investment' for money that was
-// put into savings or investments, or 'withdrawal' for money that was taken out of there again.
+// { type, id, description, category, amount, date, by }. The type is 'income', 'expense', 'investment' for money that was
+// put into savings or investments, or 'withdrawal' for money that was taken out of there again. It belongs to the person
+// with the username in by.
 const PATHS = { income: '/income', expense: '/expenses', investment: '/expenses', withdrawal: '/expenses' }
 export const DATE_FIELDS = { income: 'receivedOn', expense: 'spentOn', investment: 'spentOn', withdrawal: 'spentOn' }
 export const INCOME = 'INCOME' // stands in for a category on income, which has none
@@ -80,10 +97,10 @@ function toEntry(type, item) {
 }
 
 /** A year's entries, oldest first. On the same day, income is written before everything else. */
-export async function entries(year) {
+export async function entries(profile, year) {
   const [income, expenses] = await Promise.all([
-    request('GET', `/income?year=${year}`),
-    request('GET', `/expenses?year=${year}`),
+    request('GET', within(profile, `/income?year=${year}`)),
+    request('GET', within(profile, `/expenses?year=${year}`)),
   ])
   return [
     ...income.map((item) => toEntry('income', item)),
@@ -92,11 +109,11 @@ export async function entries(year) {
 }
 
 /** Changes the entry with this id, or adds a new one if there is no id. */
-export async function saveEntry(type, id, details) {
+export async function saveEntry(profile, type, id, details) {
   const item = MOVES[type] ? { ...details, category: MOVES[type] } : details
   return toEntry(type, id
-    ? await request('PUT', `${PATHS[type]}/${id}`, item)
-    : await request('POST', PATHS[type], item))
+    ? await request('PUT', within(profile, `${PATHS[type]}/${id}`), item)
+    : await request('POST', within(profile, PATHS[type]), item))
 }
 
-export const deleteEntry = ({ type, id }) => request('DELETE', `${PATHS[type]}/${id}`)
+export const deleteEntry = (profile, { type, id }) => request('DELETE', within(profile, `${PATHS[type]}/${id}`))

@@ -6,13 +6,13 @@ import { fullDate, money } from '../format.js'
 import SlideButton from '../ui/SlideButton.jsx'
 import './entry.css'
 
-export default function DeleteEntry({ entry, title, onDeleted, onCancel, onSessionEnded }) {
+export default function DeleteEntry({ profile, entry, title, onDeleted, onCancel, onSessionEnded }) {
   const [failed, setFailed] = useState(null) // says why
 
   async function remove() {
     setFailed(null)
     try {
-      await api.deleteEntry(entry)
+      await api.deleteEntry(profile.id, entry)
     } catch (error) {
       if (error.status === 401) {
         onSessionEnded()

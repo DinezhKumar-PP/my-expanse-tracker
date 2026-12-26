@@ -81,6 +81,7 @@
 .audit td strong { font-weight: 640; }
 .audit td.change, .audit-time, .change-below { color: var(--ink-soft); }
 .audit-time, .audit strong { white-space: nowrap; }
+.audit td.change, .change-below { overflow-wrap: anywhere; }
 .change-below { display: none; }
 .audit .audit-more { padding-block: 0; }
 .audit-more .link { width: 100%; min-height: 2.75rem; }

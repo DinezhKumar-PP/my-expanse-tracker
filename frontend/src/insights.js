@@ -1,8 +1,8 @@
 // What the views say about a year or a month, worked out from its ledger entries.
 // Amounts are added up in paise, which keeps the sums exact, and returned in rupees.
 
-import { dayOf, dayOfYear, daysIn, daysInMonth, monthOf } from './format.js'
-import { periodBefore } from './period.js'
+import { dayOf, dayOfYear, daysIn, daysInMonth, monthOf, today } from './format.js'
+import { periodBefore, timeOf } from './period.js'
 
 const toPaise = (rupees) => Math.round(rupees * 100)
 const clamp = (number) => Math.min(1, Math.max(0, number))
@@ -105,6 +105,29 @@ export function monthOfYear({ summary, entries, entriesBefore }, month, daysToCo
     entries: own,
   }
 }
+
+/**
+ * The data of a year as if one person had kept the ledger alone. A year that still goes on is compared with the same part of
+ * the one before. What earlier years left over is not known for a single person, so it is left out.
+ */
+export function dataOf(data, person) {
+  const [entries, entriesBefore] = [data.entries, data.entriesBefore].map((list) => list.filter(({ by }) => by === person))
+  const { year } = data.summary
+  const isComparable = ({ date }) => timeOf({ year }) !== 'now' || date.slice(5) <= today().slice(5)
+  const sums = (list) => ({ ...sumsOf(list), months: monthFlows(list).map(({ spent }) => spent), openingBalance: 0, openingInvested: 0 })
+  return {
+    ...data,
+    entries,
+    entriesBefore,
+    summary: { year, ...sums(entries), previousTotal: sumsOf(entriesBefore.filter(isComparable)).total },
+    previous: { year: year - 1, ...sums(entriesBefore) },
+  }
+}
+
+/** What each of these people spent, the one who spent most first. */
+export const spentBy = (entries, people) => people
+  .map((name) => ({ name, spent: flowOf(entries.filter(({ by }) => by === name)).spent }))
+  .sort((a, b) => b.spent - a.spent)
 
 /** What was invested in a year and the two years before it, or in a month and the two before that. The latest is last. */
 export function investedLately({ years, entries, entriesBefore }, { year, month }) {

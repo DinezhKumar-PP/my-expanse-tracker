@@ -14,8 +14,8 @@ const GAP = 2
 
 const keyOf = (entry) => `${entry.type}-${entry.id}`
 
-/** The largest categories and the newest entries of a month or a year. */
-export default function Recent({ summary, entries, labels, onCategory, onShowSpending, onEdit, onAdd }) {
+/** The largest categories and the newest entries of a month or a year, with whose they are where several people add some. */
+export default function Recent({ summary, entries, labels, withNames, onCategory, onShowSpending, onEdit, onAdd }) {
   const box = useRef(null)
   const rows = useRef(new Map())
   const [room, setRoom] = useState(4)
@@ -88,7 +88,7 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
                   <button type="button" className="latest-entry" onClick={() => onEdit(entry)}>
                     <img src={lookOf(entry.category).icon} alt="" />
                     <span className="latest-name">{titleOf(entry, labels)}</span>
-                    <span className="latest-date">{shortDate(entry)}</span>
+                    <span className="latest-date">{shortDate(entry)}{withNames && ` · ${entry.by}`}</span>
                     <span className={entry.type === 'income' ? 'latest-amount came-in' : 'latest-amount'}>
                       {(entry.type === 'income' || entry.type === 'withdrawal') && '+'}{money(entry.amount)}
                     </span>

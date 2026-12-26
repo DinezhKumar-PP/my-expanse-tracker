@@ -1,6 +1,6 @@
 import { monthOf } from './format.js'
 
-export const NO_FILTERS = { category: null, search: '' }
+export const NO_FILTERS = { category: null, search: '', by: null }
 
 const toPaise = (rupees) => Math.round(rupees * 100)
 
@@ -32,13 +32,16 @@ function writeLedger(entries, opening) {
   return ledger
 }
 
-/** The ledger of a year or a month, or only the entries in it that match a category or search. The labels name the categories. */
-export function ledgerFor(entries, openingBalance, { category, search }, labels) {
+/**
+ * The ledger of a year or a month, or only the entries in it that match a search, a category or a person. The labels name
+ * the categories.
+ */
+export function ledgerFor(entries, openingBalance, { category, search, by }, labels) {
   const text = search.trim().toLowerCase()
-  if (!category && !text) return { isFiltered: false, ...writeLedger(entries, toPaise(openingBalance)) }
+  if (!category && !text && !by) return { isFiltered: false, ...writeLedger(entries, toPaise(openingBalance)) }
 
   // With other entries left out there is no true balance, so this adds up only what is shown.
   const matches = entries.filter((entry) =>
-    (!category || entry.category === category) && titleOf(entry, labels).toLowerCase().includes(text))
+    (!category || entry.category === category) && (!by || entry.by === by) && titleOf(entry, labels).toLowerCase().includes(text))
   return { isFiltered: true, ...writeLedger(matches, 0) }
 }

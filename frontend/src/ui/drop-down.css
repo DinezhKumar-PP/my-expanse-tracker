@@ -13,7 +13,7 @@
 @supports (appearance: base-select) {
   .drop-down, .drop-down::picker(select) { appearance: base-select; }
   .drop-down { align-items: center; gap: 0.5rem; padding-right: 0.75rem; background-image: none; }
-  .drop-down::picker-icon { content: ''; width: 1.1rem; height: 1.1rem; margin-left: auto; background: var(--chevron) center / contain no-repeat; transition: rotate 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .drop-down::picker-icon { content: ''; flex: none; width: 1.1rem; height: 1.1rem; margin-left: auto; background: var(--chevron) center / contain no-repeat; transition: rotate 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
   .drop-down:open::picker-icon { rotate: 180deg; }
 
   .drop-down::picker(select) {

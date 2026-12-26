@@ -20,8 +20,11 @@ const WORDS = {
 
 const MOST_ANIMATED_ROWS = 60 // unfolding more rows than this at once would stutter
 
-export default function Ledger({ categories, shown, labels, filters, onFilter, openMonths, onOpenMonths, onEdit, onDelete, onAdd }) {
+export default function Ledger({
+  categories, shown, labels, people, filters, onFilter, openMonths, onOpenMonths, onEdit, onDelete, onAdd,
+}) {
   const { summary, entries } = shown
+  const isShared = people.length > 1 // only then it says whose an entry is
   const ledger = ledgerFor(entries, summary.openingBalance, filters, labels)
   const wholeYear = !ledger.isFiltered && !summary.month
   const words = WORDS[ledger.isFiltered ? 'matches' : wholeYear ? 'year' : 'month']
@@ -67,6 +70,14 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
               value={filters.category ?? ''}
               onChoose={(code) => onFilter({ ...filters, category: code || null })}
             />
+            {isShared && (
+              <DropDown
+                label="Person"
+                options={[{ value: '', label: 'Everyone' }, ...people.map((name) => ({ value: name, label: name }))]}
+                value={filters.by ?? ''}
+                onChoose={(name) => onFilter({ ...filters, by: name || null })}
+              />
+            )}
             <label className="search">
               <Icon name="search" />
               <input
@@ -110,6 +121,7 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
                   <th scope="col" className="date">Date</th>
                   <th scope="col">Particulars</th>
                   <th scope="col" className="category-name">Category</th>
+                  {isShared && <th scope="col" className="by">By</th>}
                   <th scope="col" className="amount debit-credit">Debit (₹)</th>
                   <th scope="col" className="amount debit-credit">Credit (₹)</th>
                   <th scope="col" className="amount balance-column">
@@ -120,12 +132,13 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
                 </tr>
               </thead>
               {words.opening && (
-                <tbody><SumRow label={words.opening} sums={{ balance: ledger.opening }} /></tbody>
+                <tbody><SumRow label={words.opening} sums={{ balance: ledger.opening }} isShared={isShared} /></tbody>
               )}
               {ledger.pages.map((page) => (
                 <tbody key={page.key}>
                   {wholeYear && (
                     <SumRow
+                      isShared={isShared}
                       className="month-row"
                       onClick={() => setOpen([page], !isOpen(page))}
                       label={(
@@ -142,6 +155,7 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
                         key={`${line.entry.type}-${line.entry.id}`}
                         line={line}
                         labels={labels}
+                        isShared={isShared}
                         delay={unfolded > MOST_ANIMATED_ROWS ? null : Math.min(index, 14) * 0.018}
                         onEdit={onEdit}
                         onDelete={onDelete}
@@ -149,11 +163,11 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
                     ))}
                   </AnimatePresence>
                   {wholeYear && isOpen(page) && (
-                    <SumRow className="month-total" label={`${MONTHS[page.month - 1]} total`} sums={page} />
+                    <SumRow className="month-total" label={`${MONTHS[page.month - 1]} total`} sums={page} isShared={isShared} />
                   )}
                 </tbody>
               ))}
-              <tfoot><SumRow label={words.closing} sums={ledger} /></tfoot>
+              <tfoot><SumRow label={words.closing} sums={ledger} isShared={isShared} /></tfoot>
             </table>
           </div>
         )}
@@ -164,11 +178,11 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
 
 const entriesOf = ({ length }) => `${length} ${length === 1 ? 'entry' : 'entries'}`
 
-/* On narrow screens the date, category, debit and credit columns are hidden, and what they
+/* On narrow screens the date, category, person, debit and credit columns are hidden, and what they
    say moves into the two columns that are left (see ledger.css). */
 
 /** How high and how visible a row is follows --row, from 0 (folded away) to 1. */
-function EntryRow({ line: { entry, side, paise, balance }, labels, delay, onEdit, onDelete }) {
+function EntryRow({ line: { entry, side, paise, balance }, labels, isShared, delay, onEdit, onDelete }) {
   const title = titleOf(entry, labels)
   const folding = delay === null ? { duration: 0 } : { duration: 0.28, delay, ease: [0.2, 0.7, 0.2, 1] }
   return (
@@ -188,11 +202,13 @@ function EntryRow({ line: { entry, side, paise, balance }, labels, delay, onEdit
             <span className="below">
               <span className="date-below">{shortDate(entry)}</span>
               {entry.description && <span>{labels[entry.category]}</span>}
+              {isShared && <span>{entry.by}</span>}
             </span>
           </span>
         </span>
       </td>
       <td className="category-name">{labels[entry.category]}</td>
+      {isShared && <td className="by"><span>{entry.by}</span></td>}
       <td className="amount debit-credit">{side === 'debit' && figure(paise)}</td>
       <td className="amount debit-credit came-in">{side === 'credit' && figure(paise)}</td>
       <td className="amount balance-column">
@@ -212,7 +228,7 @@ function EntryRow({ line: { entry, side, paise, balance }, labels, delay, onEdit
 }
 
 /** A row that is not an entry: an opening or closing balance, or a month and its totals. */
-function SumRow({ label, sums: { debit, credit, balance } = {}, ...row }) {
+function SumRow({ label, sums: { debit, credit, balance } = {}, isShared, ...row }) {
   return (
     <tr {...row}>
       <td className="date" />
@@ -225,6 +241,7 @@ function SumRow({ label, sums: { debit, credit, balance } = {}, ...row }) {
         )}
       </th>
       <td className="category-name" />
+      {isShared && <td className="by" />}
       <td className="amount debit-credit">{debit > 0 && figure(debit)}</td>
       <td className="amount debit-credit">{credit > 0 && figure(credit)}</td>
       <td className="amount balance-column">{balance !== undefined && <DrCr paise={balance} />}</td>

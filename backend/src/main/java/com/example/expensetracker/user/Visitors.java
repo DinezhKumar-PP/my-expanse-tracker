@@ -18,6 +18,10 @@ public class Visitors {
         this.demoEmail = demoEmail;
     }
 
+    public boolean isDemo(String email) {
+        return demoEmail.equals(email);
+    }
+
     boolean isOutside(HttpServletRequest request) {
         return request.getHeader(FROM_OUTSIDE) != null;
     }
@@ -27,6 +31,6 @@ public class Visitors {
      * there it is only to look at. SecurityConfig says what that includes.
      */
     public boolean mayOnlyLook(HttpServletRequest request) {
-        return isOutside(request) && demoEmail.equals(request.getRemoteUser());
+        return isOutside(request) && isDemo(request.getRemoteUser());
     }
 }

@@ -17,7 +17,8 @@ public class Income {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long userId;
+    private Long profileId;
+    private Long userId; // who received it
     private String description;
     private BigDecimal amount;
     private LocalDate receivedOn;
@@ -26,12 +27,13 @@ public class Income {
         // for JPA
     }
 
-    public Income(Long userId, String description, BigDecimal amount, LocalDate receivedOn) {
-        this.userId = userId;
-        update(description, amount, receivedOn);
+    public Income(Long profileId, Long userId, String description, BigDecimal amount, LocalDate receivedOn) {
+        this.profileId = profileId;
+        update(userId, description, amount, receivedOn);
     }
 
-    public void update(String description, BigDecimal amount, LocalDate receivedOn) {
+    public void update(Long userId, String description, BigDecimal amount, LocalDate receivedOn) {
+        this.userId = userId;
         this.description = description.strip();
         this.amount = amount;
         this.receivedOn = receivedOn;
@@ -39,6 +41,10 @@ public class Income {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getUserId() {
+        return userId;
     }
 
     public String getDescription() {
