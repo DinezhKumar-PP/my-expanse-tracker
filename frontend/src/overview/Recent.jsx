@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lookOf } from '../categories.js'
 import { money, shortDate } from '../format.js'
+import { titleOf } from '../ledger.js'
 import { fullNameOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -86,7 +87,7 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
                 >
                   <button type="button" className="latest-entry" onClick={() => onEdit(entry)}>
                     <img src={lookOf(entry.category).icon} alt="" />
-                    <span className="latest-name">{entry.description}</span>
+                    <span className="latest-name">{titleOf(entry, labels)}</span>
                     <span className="latest-date">{shortDate(entry)}</span>
                     <span className={entry.type === 'income' ? 'latest-amount came-in' : 'latest-amount'}>
                       {(entry.type === 'income' || entry.type === 'withdrawal') && '+'}{money(entry.amount)}

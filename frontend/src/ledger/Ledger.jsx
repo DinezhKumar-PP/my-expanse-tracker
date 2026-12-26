@@ -3,7 +3,7 @@ import { INCOME, SAVINGS } from '../api.js'
 import { lookOf } from '../categories.js'
 import { figure, money, MONTHS, shortDate } from '../format.js'
 import { sumOf } from '../insights.js'
-import { ledgerFor, NO_FILTERS } from '../ledger.js'
+import { ledgerFor, NO_FILTERS, titleOf } from '../ledger.js'
 import { fullNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import DropDown from '../ui/DropDown.jsx'
@@ -22,7 +22,7 @@ const MOST_ANIMATED_ROWS = 60 // unfolding more rows than this at once would stu
 
 export default function Ledger({ categories, shown, labels, filters, onFilter, openMonths, onOpenMonths, onEdit, onDelete, onAdd }) {
   const { summary, entries } = shown
-  const ledger = ledgerFor(entries, summary.openingBalance, filters)
+  const ledger = ledgerFor(entries, summary.openingBalance, filters, labels)
   const wholeYear = !ledger.isFiltered && !summary.month
   const words = WORDS[ledger.isFiltered ? 'matches' : wholeYear ? 'year' : 'month']
   const written = ledger.pages.reduce((count, page) => count + page.lines.length, 0)
@@ -169,6 +169,7 @@ const entriesOf = ({ length }) => `${length} ${length === 1 ? 'entry' : 'entries
 
 /** How high and how visible a row is follows --row, from 0 (folded away) to 1. */
 function EntryRow({ line: { entry, side, paise, balance }, labels, delay, onEdit, onDelete }) {
+  const title = titleOf(entry, labels)
   const folding = delay === null ? { duration: 0 } : { duration: 0.28, delay, ease: [0.2, 0.7, 0.2, 1] }
   return (
     <motion.tr
@@ -183,8 +184,11 @@ function EntryRow({ line: { entry, side, paise, balance }, labels, delay, onEdit
         <span className="particulars-line">
           <img src={lookOf(entry.category).icon} alt="" />
           <span>
-            {entry.description}
-            <span className="below"><span className="date-below">{shortDate(entry)}</span>{labels[entry.category]}</span>
+            {title}
+            <span className="below">
+              <span className="date-below">{shortDate(entry)}</span>
+              {entry.description && <span>{labels[entry.category]}</span>}
+            </span>
           </span>
         </span>
       </td>
@@ -196,10 +200,10 @@ function EntryRow({ line: { entry, side, paise, balance }, labels, delay, onEdit
         <span className="balance"><DrCr paise={balance} /></span>
       </td>
       <td className="row-actions">
-        <button type="button" className="icon-button" aria-label={`Edit ${entry.description}`} onClick={() => onEdit(entry)}>
+        <button type="button" className="icon-button" aria-label={`Edit ${title}`} onClick={() => onEdit(entry)}>
           <Icon name="pencil" />
         </button>
-        <button type="button" className="icon-button" aria-label={`Delete ${entry.description}`} onClick={() => onDelete(entry)}>
+        <button type="button" className="icon-button" aria-label={`Delete ${title}`} onClick={() => onDelete(entry)}>
           <Icon name="trash" />
         </button>
       </td>

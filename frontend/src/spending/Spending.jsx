@@ -224,7 +224,7 @@ function CategoryDetails({ category, label, total, before, whole, details, perio
         )}
         <Fact name={isSavings ? 'Investments' : 'Expenses'}>{count}</Fact>
         {count > 0 && <Fact name="On average">{money(Math.round((total + takenOut) / count))}</Fact>}
-        {largest && <Fact name="Largest">{money(largest.amount)}<small>{largest.description}, {shortDate(largest)}</small></Fact>}
+        {largest && <Fact name="Largest">{money(largest.amount)}<small>{largest.description && `${largest.description}, `}{shortDate(largest)}</small></Fact>}
         {takenOut > 0 && <Fact name="Taken out again">{money(takenOut)}</Fact>}
         <Fact name={`All of ${nameOf(previous)}`}>{money(before)}</Fact>
       </dl>

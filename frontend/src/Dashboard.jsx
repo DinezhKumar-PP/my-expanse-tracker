@@ -7,7 +7,7 @@ import EntryForm from './entry/EntryForm.jsx'
 import { dayOf, fullDate, money, monthOf, shortDate, thisMonth, thisYear, today, yearOf } from './format.js'
 import Header from './Header.jsx'
 import { monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
-import { NO_FILTERS } from './ledger.js'
+import { NO_FILTERS, titleOf } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
 import { useNewDay } from './newDay.js'
 import { placeBefore, useNewVersion } from './newVersion.js'
@@ -74,6 +74,11 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     return () => { outdated = true }
   }, [year, reloads])
 
+  const labels = useMemo(() => ({
+    [api.INCOME]: 'Income',
+    [api.SAVINGS]: 'Savings and investments',
+    ...Object.fromEntries((data?.categories ?? []).map(({ code, label }) => [code, label])),
+  }), [data])
   const past = useMemo(() => data && pastYears(data.years, thisYear()), [data])
   const portfolio = useMemo(() => data && portfolioOf(data, brokers.list ?? [], now()), [data, brokers.list])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
@@ -128,7 +133,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     if (isNew) setFilters(NO_FILTERS) // so the new entry is not filtered out of view
     const day = yearOf(saved) === thisYear() ? shortDate(saved) : fullDate(saved)
     setMessage({
-      text: `${isNew ? 'Added' : 'Saved'} ${saved.description}, ${money(saved.amount)}${saved.date === today() ? '' : ` on ${day}`}`,
+      text: `${isNew ? 'Added' : 'Saved'} ${titleOf(saved, labels)}, ${money(saved.amount)}${saved.date === today() ? '' : ` on ${day}`}`,
     })
     closeDialog()
     show(saved)
@@ -137,7 +142,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   }
 
   function handleDeleted(entry) {
-    setMessage({ text: `Deleted ${entry.description}`, icon: 'trash' })
+    setMessage({ text: `Deleted ${titleOf(entry, labels)}`, icon: 'trash' })
     closeDialog()
     reload()
     touchWater()
@@ -174,11 +179,6 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     openView('spending')
   }
 
-  const labels = useMemo(() => ({
-    [api.INCOME]: 'Income',
-    [api.SAVINGS]: 'Savings and investments',
-    ...Object.fromEntries((data?.categories ?? []).map(({ code, label }) => [code, label])),
-  }), [data])
   const period = hasPeriod(view) ? { year, month } : { year: thisYear(), month: null }
   let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
   if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
@@ -293,7 +293,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         {dialog && (
           <Modal key={dialog.action} title={DIALOG_TITLES[dialog.action](dialog.type)} onClose={closeDialog}>
             {dialog.action === 'delete' ? (
-              <DeleteEntry entry={dialog.entry} onDeleted={handleDeleted} onCancel={closeDialog} onSessionEnded={onSessionEnded} />
+              <DeleteEntry entry={dialog.entry} title={titleOf(dialog.entry, labels)} onDeleted={handleDeleted} onCancel={closeDialog} onSessionEnded={onSessionEnded} />
             ) : (
               <EntryForm
                 type={dialog.type}

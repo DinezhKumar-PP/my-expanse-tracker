@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ledgerFor, NO_FILTERS } from './ledger.js'
+import { ledgerFor, NO_FILTERS, titleOf } from './ledger.js'
 
 const income = (date, amount) => ({ type: 'income', category: 'INCOME', description: 'Salary', date, amount })
 const expense = (date, amount, category, description) => ({ type: 'expense', category, description, date, amount })
@@ -32,6 +32,14 @@ test('a month of its own starts from the balance it is given', () => {
 
   const february = ledgerFor([], 1249.5, NO_FILTERS)
   assert.deepEqual([february.opening, february.balance, february.pages], [124950, 124950, []])
+})
+
+test('an expense without a description goes by its category', () => {
+  const labels = { GROCERIES: 'Groceries', HOUSING: 'Rent and housing' }
+  const entries = [expense('2026-03-02', 1000, 'HOUSING', ''), expense('2026-03-09', 49.5, 'GROCERIES', 'Vegetables')]
+  assert.deepEqual(entries.map((entry) => titleOf(entry, labels)), ['Rent and housing', 'Vegetables'])
+  const found = (search) => balances(ledgerFor(entries, 0, { ...NO_FILTERS, search }, labels))
+  assert.deepEqual([found('rent'), found('veg'), found('fuel')], [[-100000], [-4950], []])
 })
 
 test('the balance goes below zero when more is spent than came in', () => {

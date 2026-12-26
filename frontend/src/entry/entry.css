@@ -30,6 +30,7 @@
 
 @media (max-width: 47.5rem) {
   .category-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .category-choices label { font-size: min(0.74rem, 3vw); } /* so that Entertainment fits on the narrowest */
   .category-choices img { width: 2.6rem; }
   .field-row { grid-template-columns: 1fr; }
   .modal-actions .button { flex: 1; padding-inline: 0.7rem; }

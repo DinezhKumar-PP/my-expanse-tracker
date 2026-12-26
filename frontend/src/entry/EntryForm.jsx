@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState } from 'react'
+import { flushSync } from 'react-dom'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
 import { amountFrom } from '../format.js'
@@ -18,6 +19,7 @@ const EXAMPLES = {
   income: 'Such as salary, a refund, or the money you start with',
   investment: 'Such as a SIP, a fixed deposit, shares or gold',
   withdrawal: 'Such as fund units you sold, or a deposit that ended',
+  other: 'Say what it was, such as a gift or a repair',
 }
 const MEANINGS = {
   investment: 'It is still your money, so it counts as kept and not as spent.',
@@ -26,16 +28,19 @@ const MEANINGS = {
 
 /** Adds an entry, which starts with the given date, or edits the one it is given. The backend decides what is valid. */
 export default function EntryForm({ type, entry, date, categories, onType, onSaved, onDelete, onCancel, onSessionEnded }) {
+  const [category, setCategory] = useState(entry?.type === 'expense' ? entry.category : null)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
+  const isOther = type === 'expense' && category === 'OTHER'
   const isMove = type === 'investment' || type === 'withdrawal'
   const dateField = api.DATE_FIELDS[type]
 
   async function submit(event) {
     event.preventDefault()
-    const form = Object.fromEntries(new FormData(event.currentTarget))
-    const details = { description: form.description, amount: amountFrom(form.amount), [dateField]: form.date }
-    if (type === 'expense') details.category = form.category || null
+    const form = event.currentTarget
+    const { description, amount, date: day } = Object.fromEntries(new FormData(form))
+    const details = { description, amount: amountFrom(amount), [dateField]: day }
+    if (type === 'expense') details.category = category
 
     setErrors({})
     setBusy(true)
@@ -45,14 +50,21 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
       setBusy(false)
       if (error.status === 401) onSessionEnded()
       else if (error.status === 404) setErrors({ form: 'This entry no longer exists. Close this and reload the page.' })
-      else if (Object.keys(error.errors ?? {}).length > 0) setErrors(error.errors)
-      else setErrors({ form: 'Couldn’t save this entry. Try again in a moment.' })
+      else if (Object.keys(error.errors ?? {}).length > 0) {
+        flushSync(() => setErrors(error.errors))
+        form.querySelector('[aria-invalid]')?.focus() // it can be out of sight on a phone
+      } else setErrors({ form: 'Couldn’t save this entry. Try again in a moment.' })
     }
   }
 
   function choose(next) {
     setErrors({})
     onType(next)
+  }
+
+  function chooseCategory(code) {
+    setErrors({ ...errors, category: undefined, description: undefined }) // the description may not be needed any more
+    setCategory(code)
   }
 
   return (
@@ -81,12 +93,12 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
       />
       <div className="field-row">
         <Field
-          label="Description"
+          label={type === 'expense' && !isOther ? 'Description (optional)' : 'Description'}
           name="description"
           defaultValue={entry?.description}
           maxLength={140}
           autoComplete="off"
-          hint={EXAMPLES[type]}
+          hint={EXAMPLES[isOther ? 'other' : type]}
           error={errors.description}
         />
         <DatePicker label="Date" name="date" defaultValue={entry?.date ?? date} error={errors[dateField]} />
@@ -94,7 +106,7 @@ export default function EntryForm({ type, entry, date, categories, onType, onSav
       <AnimatePresence initial={false}>
         {type === 'expense' && (
           <Folding key="categories">
-            <CategoryPicker categories={categories} chosen={entry?.category} error={errors.category} />
+            <CategoryPicker categories={categories} chosen={category} onChoose={chooseCategory} error={errors.category} />
           </Folding>
         )}
         {isMove && (
@@ -134,7 +146,7 @@ function Folding({ children }) {
   )
 }
 
-function CategoryPicker({ categories, chosen, error }) {
+function CategoryPicker({ categories, chosen, onChoose, error }) {
   const id = useId()
   return (
     <fieldset className="category-picker" aria-describedby={error ? id : undefined}>
@@ -147,7 +159,7 @@ function CategoryPicker({ categories, chosen, error }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ ...BOUNCY, delay: 0.12 + index * 0.025 }}
           >
-            <input type="radio" name="category" value={code} defaultChecked={code === chosen} />
+            <input type="radio" name="category" value={code} checked={code === chosen} onChange={() => onChoose(code)} />
             <img src={lookOf(code).icon} alt="" />
             <span>{label}</span>
           </motion.label>

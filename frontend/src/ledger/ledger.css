@@ -85,7 +85,7 @@
   .ledger thead th { position: static; }
   .ledger tfoot > tr > * { position: static; height: auto; padding-block: 0.8rem; }
   .date-below { display: inline; }
-  .date-below::after { content: ' · '; }
+  .date-below:not(:last-child)::after { content: ' · '; }
   .amount-above, .totals-below { display: block; }
   .totals-below, .balance { font-size: calc(var(--row, 1) * 0.85rem); font-weight: 440; color: var(--ink-soft); }
   .totals-below { display: flex; flex-wrap: wrap; gap: 0 0.45rem; font-variant-numeric: tabular-nums; }

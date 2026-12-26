@@ -33,4 +33,9 @@ public enum Category {
     public boolean isSpending() {
         return this != SAVINGS && this != SAVINGS_OUT;
     }
+
+    /** Whether it says what the money was spent on, so that an expense needs no description. */
+    public boolean saysEnough() {
+        return isSpending() && this != OTHER;
+    }
 }

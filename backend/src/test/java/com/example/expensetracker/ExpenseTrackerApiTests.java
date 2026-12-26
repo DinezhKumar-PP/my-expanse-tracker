@@ -493,7 +493,7 @@ class ExpenseTrackerApiTests {
 
         Response empty = browser.send("POST", "/api/expenses", Map.of());
         assertThat(empty.status()).isEqualTo(400);
-        assertThat(empty.fieldError("description")).isEqualTo("Enter a description");
+        assertThat(empty.fieldError("description")).isEmpty(); // it depends on the category
         assertThat(empty.fieldError("category")).isEqualTo("Choose a category");
         assertThat(empty.fieldError("amount")).isEqualTo("Enter an amount");
         assertThat(empty.fieldError("spentOn")).isEqualTo("Choose a date");
@@ -505,6 +505,45 @@ class ExpenseTrackerApiTests {
         assertThat(browser.addExpense("Tea", "NOT_A_CATEGORY", "20", "2025-01-01").status()).isEqualTo(400);
         assertThat(browser.get("/api/years/99999").status()).isEqualTo(400);
         assertThat(browser.get("/api/years").body()).isEmpty();
+    }
+
+    @Test
+    void aCategoryThatSaysEnoughNeedsNoDescription() {
+        Browser browser = loggedInBrowser();
+        JsonNode categories = browser.get("/api/categories").body();
+        assertThat(categories).hasSize(11);
+        for (JsonNode option : categories) {
+            String category = option.get("code").asString();
+            Response blank = browser.addExpense("  ", category, "58000", "2025-06-14");
+            Response none = browser.send("POST", "/api/expenses", Map.of("category", category, "amount", "20", "spentOn", "2025-06-15"));
+            if (category.equals("OTHER")) {
+                assertThat(List.of(blank, none)).allMatch(answer -> answer.status() == 400
+                    && answer.fieldError("description").equals("Enter a description"));
+            }
+            else {
+                assertThat(List.of(blank, none)).as(category).allMatch(answer -> answer.status() == 201
+                    && answer.body().get("description").asString().isEmpty());
+            }
+        }
+        assertThat(browser.get("/api/expenses?year=2025").body()).hasSize(20);
+
+        // the category is always needed, and the rest of the rules still count
+        Response noCategory = browser.send("POST", "/api/expenses", Map.of("description", "Tea", "amount", "20", "spentOn", "2025-06-14"));
+        assertThat(noCategory.status()).isEqualTo(400);
+        assertThat(noCategory.fieldError("category")).isEqualTo("Choose a category");
+        assertThat(browser.addExpense("a".repeat(141), "GROCERIES", "20", "2025-06-14").fieldError("description")).isEqualTo("Use 140 characters or fewer");
+        Response allAtOnce = browser.addExpense("", "OTHER", "0", "2025-06-14");
+        assertThat(allAtOnce.fieldError("description")).isEqualTo("Enter a description");
+        assertThat(allAtOnce.fieldError("amount")).isEqualTo("Enter an amount above zero");
+        for (String moved : List.of("SAVINGS", "SAVINGS_OUT")) { // there, nobody has picked a category
+            assertThat(browser.addExpense("", moved, "20", "2025-06-14").fieldError("description")).isEqualTo("Enter a description");
+        }
+
+        // the same when an entry is changed
+        String path = "/api/expenses/" + browser.addExpense("", "TRAVEL", "900", "2024-06-14").body().get("id").asLong();
+        assertThat(browser.send("PUT", path, expense("", "OTHER", "900", "2024-06-14")).fieldError("description")).isEqualTo("Enter a description");
+        assertThat(browser.send("PUT", path, expense("Gift", "OTHER", "900", "2024-06-14")).status()).isEqualTo(200);
+        assertThat(browser.send("PUT", path, expense("", "HEALTH", "900", "2024-06-14")).body().get("description").asString()).isEmpty();
     }
 
     @Test

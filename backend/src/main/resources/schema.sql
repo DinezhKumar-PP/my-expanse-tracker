@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS expenses (
     id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id     BIGINT         NOT NULL,
-    description VARCHAR(140)   NOT NULL,
+    description VARCHAR(140)   NOT NULL, -- empty if the category says enough
     category    VARCHAR(30)    NOT NULL,
     amount      DECIMAL(12, 2) NOT NULL,
     spent_on    DATE           NOT NULL,

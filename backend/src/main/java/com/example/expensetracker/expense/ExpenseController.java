@@ -8,11 +8,11 @@ import java.util.List;
 import com.example.expensetracker.Years;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -35,7 +35,6 @@ import org.springframework.web.server.ResponseStatusException;
 class ExpenseController {
 
     record ExpenseRequest(
-        @NotBlank(message = "Enter a description")
         @Size(max = 140, message = "Use 140 characters or fewer")
         String description,
 
@@ -49,6 +48,16 @@ class ExpenseController {
 
         @NotNull(message = "Choose a date")
         LocalDate spentOn) {
+
+        ExpenseRequest {
+            description = description == null ? "" : description;
+        }
+
+        /** Has the name of the field that the message belongs to. */
+        @AssertTrue(message = "Enter a description")
+        boolean isDescription() {
+            return category == null || category.saysEnough() || !description.isBlank();
+        }
     }
 
     record ExpenseResponse(Long id, String description, Category category, BigDecimal amount, LocalDate spentOn) {

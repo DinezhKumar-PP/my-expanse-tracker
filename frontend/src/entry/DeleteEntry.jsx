@@ -6,7 +6,7 @@ import { fullDate, money } from '../format.js'
 import SlideButton from '../ui/SlideButton.jsx'
 import './entry.css'
 
-export default function DeleteEntry({ entry, onDeleted, onCancel, onSessionEnded }) {
+export default function DeleteEntry({ entry, title, onDeleted, onCancel, onSessionEnded }) {
   const [failed, setFailed] = useState(null) // says why
 
   async function remove() {
@@ -36,7 +36,7 @@ export default function DeleteEntry({ entry, onDeleted, onCancel, onSessionEnded
         transition={{ duration: 0.7, delay: 0.3 }}
       />
       <p>
-        <strong>{entry.description}</strong>
+        <strong>{title}</strong>
         {money(entry.amount)} on {fullDate(entry)}. This can’t be undone.
       </p>
       {failed && <p className="error" role="alert">{failed}</p>}

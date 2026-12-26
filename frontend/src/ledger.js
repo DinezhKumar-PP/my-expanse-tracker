@@ -4,6 +4,9 @@ export const NO_FILTERS = { category: null, search: '' }
 
 const toPaise = (rupees) => Math.round(rupees * 100)
 
+/** What an entry is called: by its description, or by its category if it has none. */
+export const titleOf = (entry, labels) => entry.description || labels[entry.category]
+
 /**
  * Writes entries, oldest first, into a ledger with one page per month and the balance after each line.
  * Income is credit and raises the balance; an expense is debit and lowers it, so a balance below zero
@@ -29,13 +32,13 @@ function writeLedger(entries, opening) {
   return ledger
 }
 
-/** The ledger of a year or a month, or only the entries in it that match a category or search. */
-export function ledgerFor(entries, openingBalance, { category, search }) {
+/** The ledger of a year or a month, or only the entries in it that match a category or search. The labels name the categories. */
+export function ledgerFor(entries, openingBalance, { category, search }, labels) {
   const text = search.trim().toLowerCase()
   if (!category && !text) return { isFiltered: false, ...writeLedger(entries, toPaise(openingBalance)) }
 
   // With other entries left out there is no true balance, so this adds up only what is shown.
   const matches = entries.filter((entry) =>
-    (!category || entry.category === category) && entry.description.toLowerCase().includes(text))
+    (!category || entry.category === category) && titleOf(entry, labels).toLowerCase().includes(text))
   return { isFiltered: true, ...writeLedger(matches, 0) }
 }
