@@ -31,9 +31,8 @@ dist/
 # Old copy of the database, from when this project ran its own MySQL server
 db/data*/
 
-# This PC's own settings and scripts, and editor files
+# Local overrides and editor files
 *.local
-*.local.*
 .idea/
 *.iml
 .vscode/

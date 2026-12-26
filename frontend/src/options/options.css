@@ -34,6 +34,16 @@
 .token .button { min-width: 6.6rem; }
 .token .error, .token .hint { grid-column: 1 / -1; }
 
+/* Two fields next to each other, with everything there is to say about them below */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+.pair .field { display: contents; }
+.pair .field-box, .pair .button { grid-row: 1; }
+@media (width < 23rem) { /* no room for that */
+  .pair { grid-template-columns: minmax(0, 1fr) auto; }
+  .pair .field:first-child .field-box { grid-column: 1 / -1; }
+  .pair .field:last-child .field-box, .pair .button { grid-row: 2; }
+}
+
 /* On a phone the token gets the whole width, below the name */
 @media (width < 40rem) {
   .broker > div.folding { grid-row: 2; }

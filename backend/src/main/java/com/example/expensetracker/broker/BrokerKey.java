@@ -32,6 +32,16 @@ class BrokerKey {
         // for JPA
     }
 
+    BrokerKey(Long userId, Broker broker) {
+        this.userId = userId;
+        this.broker = broker;
+    }
+
+    void setLocked(String key, String secret) {
+        this.lockedKey = key;
+        this.lockedSecret = secret;
+    }
+
     String getLockedKey() {
         return lockedKey;
     }

@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -25,17 +26,17 @@ class GrowwTokens {
 
     private final ReadOnlyHttp http;
     private final Clock clock;
+    private final Map<Long, Integer> requests = new HashMap<>(); // of each user on that day
     private LocalDate day;
-    private int requests;
 
     GrowwTokens(ReadOnlyHttp http, Clock clock) {
         this.http = http;
         this.clock = clock;
     }
 
-    /** Refuses until the owner of the key has approved the day's access on Groww. */
-    String today(String key, String secret) throws TokenRefusedException, BrokerSilentException {
-        countRequest();
+    /** Refuses until the user has approved the day's access on Groww. */
+    String today(Long userId, String key, String secret) throws TokenRefusedException, BrokerSilentException {
+        countRequest(userId);
         String timestamp = String.valueOf(clock.instant().getEpochSecond());
         ReadOnlyHttp.Answer answer = http.askGrowwForToken(
             Map.of("Authorization", "Bearer " + key, "X-API-VERSION", "1.0"),
@@ -53,16 +54,15 @@ class GrowwTokens {
         return token;
     }
 
-    private synchronized void countRequest() throws BrokerSilentException {
+    private synchronized void countRequest(Long userId) throws BrokerSilentException {
         LocalDate today = LocalDate.now(clock);
         if (!today.equals(day)) {
             day = today;
-            requests = 0;
+            requests.clear();
         }
-        if (requests == REQUESTS_A_DAY) {
+        if (requests.merge(userId, 1, Integer::sum) > REQUESTS_A_DAY) {
             throw new BrokerSilentException("no more than " + REQUESTS_A_DAY + " requests for a token a day");
         }
-        requests++;
     }
 
     private static String sha256(String text) {

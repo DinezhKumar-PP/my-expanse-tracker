@@ -13,9 +13,6 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -36,10 +33,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.IncomeRepository;
@@ -285,7 +278,8 @@ class ExpenseTrackerApiTests {
                 demo.changePassword(PASSWORD, "another " + PASSWORD),
                 demo.get("/api/brokers"),
                 demo.get("/api/%62rokers"),
-                demo.connect("DHAN", "a token"))) {
+                demo.connect("DHAN", "a token"),
+                demo.connectWithKey("a.key", "its-secret"))) {
             assertThat(refused.status()).isEqualTo(403);
             assertThat(refused.fieldError("form")).startsWith("This demo is only to look at.");
         }
@@ -402,9 +396,9 @@ class ExpenseTrackerApiTests {
         Browser browser = loggedInBrowser();
         String token = BROKERS.newToken();
 
-        Response refused = browser.connect("GROWW", "not-a-token");
+        Response refused = browser.connect("INDMONEY", "not-a-token");
         assertThat(refused.status()).isEqualTo(400);
-        assertThat(refused.fieldError("token")).isEqualTo("Groww didn’t accept this token. Make a new one there");
+        assertThat(refused.fieldError("token")).isEqualTo("INDmoney didn’t accept this token. Make a new one there");
         assertThat(browser.connect("GROWW", " ").fieldError("token")).isEqualTo("Paste the token here");
         assertThat(browser.connect("GROWW", token + "\n" + token).fieldError("token")).startsWith("That doesn’t look like a token");
         assertThat(browser.connect("GROWW", "x".repeat(4001)).fieldError("token")).isEqualTo("That is too long to be a token");
@@ -459,18 +453,16 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
-    void anApiKeyGetsTheTokenOfTheDay() throws Exception {
+    void anApiKeyGetsTheTokenOfTheDay() {
         Browser owner = loggedInBrowser();
         Browser other = loggedInBrowser();
-        keepKeyOf(owner);
+        JsonNode notApproved = owner.connectWithKey(PretendBrokers.KEY, PretendBrokers.SECRET).body();
+        assertGroww(notApproved, false, true);
+        assertThat(notApproved.get("shares").isNull()).isTrue();
         JsonNode atFirst = owner.get("/api/brokers").body();
         assertGroww(atFirst.get(0), true, true); // connected, until reading shows otherwise
         assertThat(atFirst.get(1).get("hasKey").asBoolean()).isFalse();
         assertGroww(other.get("/api/brokers").body().get(0), false, false);
-
-        JsonNode notApproved = readGroww(owner);
-        assertGroww(notApproved, false, true);
-        assertThat(notApproved.get("shares").isNull()).isTrue();
 
         BROKERS.accessApproved = true;
         JsonNode read = readGroww(owner);
@@ -499,20 +491,56 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
-    void anApiKeyLeavesTokensForOtherPrograms() throws Exception {
-        now = now.plus(Duration.ofDays(1));
+    void anApiKeyNeedsItsSecret() {
+        BROKERS.accessApproved = true;
+        Browser browser = loggedInBrowser();
+        String key = PretendBrokers.KEY;
+        String secret = PretendBrokers.SECRET;
+
+        Response empty = browser.connectWithKey(" ", "");
+        assertThat(empty.status()).isEqualTo(400);
+        assertThat(empty.fieldError("key")).isEqualTo("Paste the API key");
+        assertThat(empty.fieldError("secret")).isEqualTo("Paste its secret too");
+        assertThat(browser.connectWithKey("two words", secret).fieldError("key")).startsWith("That doesn’t look like an API key");
+        assertThat(browser.connectWithKey(key, "two words").fieldError("secret")).startsWith("That doesn’t look like a secret");
+        assertThat(browser.connectWithKey("x".repeat(4001), secret).fieldError("key")).isEqualTo("That is too long to be an API key");
+        assertThat(browser.connectWithKey(key, "x".repeat(1001)).fieldError("secret")).isEqualTo("That is too long to be a secret");
+        assertThat(browser.connect("GROWW", key).fieldError("token"))
+            .isEqualTo("Groww didn’t accept this as a token. An API key needs its secret too");
+        assertThat(browser.send("PUT", "/api/brokers/DHAN/key", Map.of("key", key, "secret", secret)).status()).isEqualTo(404);
+        assertGroww(browser.get("/api/brokers").body().get(0), false, false); // none of that was kept
+
+        assertGroww(browser.connectWithKey(key, "wrong").body(), false, true);
+        JsonNode read = browser.connectWithKey("  Bearer " + key + "\n", secret + " ").body(); // copied along with them
+        assertGroww(read, true, true);
+        assertMoney(read, "14605.00", "1500.25");
+    }
+
+    @Test
+    void anApiKeyIsKeptWhileGrowwIsSilent() {
+        BROKERS.accessApproved = true;
+        Browser browser = loggedInBrowser();
+        BROKERS.down = true;
+        assertThat(browser.connectWithKey(PretendBrokers.KEY, PretendBrokers.SECRET).status()).isEqualTo(502);
+        BROKERS.down = false;
+        assertMoney(readGroww(browser), "14605.00", "1500.25");
+    }
+
+    @Test
+    void anApiKeyLeavesTokensForOtherPrograms() {
         Browser owner = loggedInBrowser();
-        keepKeyOf(owner);
         int before = BROKERS.tokenRequests.get();
-        for (int i = 0; i < 40; i++) {
+        owner.connectWithKey(PretendBrokers.KEY, PretendBrokers.SECRET);
+        for (int i = 1; i < 40; i++) {
             assertGroww(readGroww(owner), false, true);
         }
         assertThat(owner.send("POST", "/api/brokers/GROWW/read", null).status()).isEqualTo(502);
         assertThat(BROKERS.tokenRequests).hasValue(before + 40);
 
+        assertGroww(loggedInBrowser().connectWithKey(PretendBrokers.KEY, "wrong").body(), false, true); // others can go on
         now = now.plus(Duration.ofDays(1));
         assertGroww(readGroww(owner), false, true);
-        assertThat(BROKERS.tokenRequests).hasValue(before + 41);
+        assertThat(BROKERS.tokenRequests).hasValue(before + 42);
     }
 
     private static JsonNode readGroww(Browser browser) {
@@ -524,23 +552,6 @@ class ExpenseTrackerApiTests {
         assertThat(groww.get("hasKey").asBoolean()).as("hasKey").isEqualTo(hasKey);
     }
 
-    private void keepKeyOf(Browser owner) throws Exception {
-        jdbc.update("""
-            INSERT INTO broker_keys (user_id, broker, locked_key, locked_secret)
-            SELECT id, 'GROWW', ?, ? FROM users WHERE email = ?""",
-            lock(PretendBrokers.KEY), lock(PretendBrokers.SECRET), owner.email);
-    }
-
-    /** Whatever puts an API key into the database has to encrypt it like this: 16 random bytes, then AES-GCM, all in hex. */
-    private static String lock(String text) throws Exception {
-        byte[] start = new byte[16];
-        new SecureRandom().nextBytes(start);
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(Files.readAllBytes(Path.of("target/token.key")), "AES"),
-            new GCMParameterSpec(128, start));
-        return HexFormat.of().formatHex(start) + HexFormat.of().formatHex(cipher.doFinal(text.getBytes(StandardCharsets.UTF_8)));
-    }
-
     @Test
     void tokensAreEncryptedAndNeverSentBack() {
         Browser browser = loggedInBrowser();
@@ -550,6 +561,14 @@ class ExpenseTrackerApiTests {
         assertThat(browser.get("/api/brokers").body().toString()).doesNotContain(token);
         assertThat(jdbc.queryForList("SELECT locked_token FROM broker_accounts WHERE locked_token IS NOT NULL", String.class))
             .isNotEmpty().allSatisfy(locked -> assertThat(locked).matches("[0-9a-f]+"));
+
+        String key = PretendBrokers.KEY;
+        String secret = PretendBrokers.SECRET;
+        assertThat(browser.connectWithKey(key, secret).body().toString()).doesNotContain(key, secret);
+        assertThat(browser.get("/api/brokers").body().toString()).doesNotContain(key, secret);
+        assertThat(jdbc.queryForList("SELECT CONCAT(locked_key, '/', locked_secret) FROM broker_keys", String.class))
+            .isNotEmpty().allSatisfy(locked -> assertThat(locked).matches("[0-9a-f]+/[0-9a-f]+")
+                .doesNotContain(HexFormat.of().formatHex(key.getBytes()), HexFormat.of().formatHex(secret.getBytes())));
     }
 
     @Test
@@ -1438,6 +1457,10 @@ class ExpenseTrackerApiTests {
 
         Response connect(String broker, String token) {
             return send("PUT", "/api/brokers/" + broker + "/token", Map.of("token", token));
+        }
+
+        Response connectWithKey(String key, String secret) {
+            return send("PUT", "/api/brokers/GROWW/key", Map.of("key", key, "secret", secret));
         }
 
         Response setTarget(int year, String amount) {

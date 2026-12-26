@@ -61,7 +61,7 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
 
 /** What is needed before there is anything to show. */
 function Nothing({ keyed, silent, onApprove }) {
-  if (!keyed) return 'Paste a token from your broker, and the money you have there shows up here.'
+  if (!keyed) return 'Connect your brokers, and the money you have there shows up here.'
   if (silent.includes(keyed.code)) return `${keyed.label} isn’t answering`
   return <>{keyed.label} shows up here after you <Approval broker={keyed} onApprove={onApprove} /></>
 }
@@ -90,10 +90,10 @@ export function Details({ read, silent, onApprove, onConnect }) {
   )
 }
 
-/** Leads to where an API key is given access for the day. */
+/** Leads to where an API key is approved for the day. */
 function Approval({ broker, onApprove }) {
   return (
-    <a className="link away" href={lookOf(broker).approval} target="_blank" rel="noreferrer" onClick={onApprove}>
+    <a className="link away" href={lookOf(broker).page} target="_blank" rel="noreferrer" onClick={onApprove}>
       approve access<Icon name="away" />
     </a>
   )

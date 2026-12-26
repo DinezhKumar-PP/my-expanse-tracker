@@ -70,6 +70,7 @@ export const yearSummary = (profile, year) => request('GET', within(profile, `/y
 // the day's access has been approved at the broker. Every call answers with the broker as it is afterwards.
 export const brokers = () => request('GET', '/brokers')
 export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/token`, { token })
+export const connectWithKey = (code, key, secret) => request('PUT', `/brokers/${code}/key`, { key, secret })
 export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 

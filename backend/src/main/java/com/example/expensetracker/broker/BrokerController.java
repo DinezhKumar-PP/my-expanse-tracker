@@ -42,6 +42,16 @@ class BrokerController {
         String token) {
     }
 
+    record KeyRequest(
+        @NotBlank(message = "Paste the API key")
+        @Size(max = 4000, message = "That is too long to be an API key")
+        String key,
+
+        @NotBlank(message = "Paste its secret too")
+        @Size(max = 1000, message = "That is too long to be a secret")
+        String secret) {
+    }
+
     /**
      * Says whether there is a token or an API key, but never what they are. The amounts are null until a token has worked,
      * and stay as they were when it stopped working.
@@ -81,17 +91,15 @@ class BrokerController {
     @PutMapping("/{broker}/token")
     BrokerResponse connect(@PathVariable Broker broker, @Valid @RequestBody TokenRequest request,
             @AuthenticationPrincipal LoggedInUser user) {
-        String token = request.token().strip().replaceFirst("(?i)^bearer\\s+", "");
-        if (!token.matches("[!-~]+")) { // spaces or other scripts cannot be part of one
-            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "token", "That doesn’t look like a token. Copy it again");
-        }
+        String token = cleaned(request.token(), "token", "a token");
         BrokerAccount account = accountAt(broker, user);
         try {
             account.setMoney(readers.get(broker).read(token), clock.instant());
         }
         catch (TokenRefusedException e) {
-            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "token",
-                broker.getLabel() + " didn’t accept this token. Make a new one there");
+            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "token", broker == Broker.GROWW
+                ? "Groww didn’t accept this as a token. An API key needs its secret too"
+                : broker.getLabel() + " didn’t accept this token. Make a new one there");
         }
         catch (BrokerSilentException e) {
             log.warn("{} could not be read: {}", broker.getLabel(), e.getMessage());
@@ -100,6 +108,30 @@ class BrokerController {
         }
         account.setLockedToken(vault.lock(token));
         return response(accounts.save(account), user);
+    }
+
+    /**
+     * Keeps an API key of Groww and its secret, and reads what is there. That only works once the day's access has been
+     * approved at Groww, and until then a wrong key looks the same as a right one.
+     */
+    @PutMapping("/GROWW/key")
+    BrokerResponse connectWithKey(@Valid @RequestBody KeyRequest request, @AuthenticationPrincipal LoggedInUser user) {
+        String lockedKey = vault.lock(cleaned(request.key(), "key", "an API key"));
+        String lockedSecret = vault.lock(cleaned(request.secret(), "secret", "a secret"));
+        BrokerKey key = keys.findByUserIdAndBroker(user.getId(), Broker.GROWW)
+            .orElseGet(() -> new BrokerKey(user.getId(), Broker.GROWW));
+        key.setLocked(lockedKey, lockedSecret);
+        keys.save(key);
+        return readAgain(Broker.GROWW, user);
+    }
+
+    /** Without what is often copied along with it. */
+    private static String cleaned(String pasted, String field, String what) {
+        String text = pasted.strip().replaceFirst("(?i)^bearer\\s+", "");
+        if (!text.matches("[!-~]+")) { // spaces or other scripts cannot be part of it
+            throw ApiErrors.forField(HttpStatus.BAD_REQUEST, field, "That doesn’t look like " + what + ". Copy it again");
+        }
+        return text;
     }
 
     /**
@@ -157,7 +189,8 @@ class BrokerController {
             return null;
         }
         try {
-            return vault.lock(growwTokens.today(vault.unlock(key.getLockedKey()), vault.unlock(key.getLockedSecret())));
+            return vault.lock(growwTokens.today(user.getId(), vault.unlock(key.getLockedKey()),
+                vault.unlock(key.getLockedSecret())));
         }
         catch (TokenRefusedException e) {
             return null;

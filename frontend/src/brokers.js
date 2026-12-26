@@ -10,9 +10,9 @@ const LOOKS = {
   GROWW: {
     letters: 'G',
     color: '#1bb690',
-    page: 'https://groww.in/user/profile/trading-apis',
-    path: 'On groww.in: Trading APIs, Generate API keys',
-    approval: 'https://groww.in/trade-api/api-keys', // where an API key is given access for the day
+    wantsKey: true, // with its secret. It lasts, but needs the user's approval every day, on the same page
+    page: 'https://groww.in/trade-api/api-keys',
+    path: 'On groww.in: Generate API key, approve it daily',
   },
   INDMONEY: {
     letters: 'IN',

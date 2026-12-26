@@ -27,7 +27,7 @@ class PretendBrokers {
 
     /** An API key at Groww, and its secret. */
     static final String KEY = "an.api.key";
-    static final String SECRET = "the secret of the key";
+    static final String SECRET = "the-secret-of-the-key";
 
     /** Everything that was asked of it, except for reading. */
     final Set<String> notReading = ConcurrentHashMap.newKeySet();

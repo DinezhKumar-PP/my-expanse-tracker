@@ -136,29 +136,29 @@ The demo account keeps one, **Home**, together with the sample user `priya.demo`
 
 ## Money at your brokers
 
-Paste an access token for each broker under **Options, Investments**. The app then reads what you have there and shows
-it on the overview, each time you open the page or press **Refresh**.
+Paste what each broker gives you under **Options, Investments**. The app then reads what you have there and shows it on
+the overview, each time you open the page or press **Refresh**.
 
-| Broker | Where to get a token | How long it lasts |
-|---|---|---|
-| Groww | [groww.in](https://groww.in/user/profile/trading-apis): Trading APIs, Generate API keys. Groww charges for this. | Until 6 in the morning |
-| INDmoney | [indstocks.com](https://www.indstocks.com/app/api-trading/access-tokens): API trading, Access tokens | Until 7 the next morning |
-| Dhan | [web.dhan.co](https://web.dhan.co): Profile, Trading & Data APIs | 24 hours |
+| Broker | What to paste | Where to get it | How long it lasts |
+|---|---|---|---|
+| Groww | API key and secret | [groww.in](https://groww.in/trade-api/api-keys): Generate API key. Groww charges for this. | Until you revoke it, with your approval once a day |
+| INDmoney | Access token | [indstocks.com](https://www.indstocks.com/app/api-trading/access-tokens): API trading, Access tokens | Until 7 the next morning |
+| Dhan | Access token | [web.dhan.co](https://web.dhan.co): Profile, Trading & Data APIs | 24 hours |
 
 - Counted are your Indian shares at their latest price, and the cash you can withdraw. Mutual funds and US stocks are
   not. Shares you buy today are listed by the brokers from the next day, and a share without a price counts at what
   you paid for it.
 - These are investments, not income or spending: the ledger and what you kept stay as they are.
 - When a token has expired, the last amounts stay, with their date, until you paste a new one.
-- Groww also gives out API keys, which last. If there is one with its secret in the table `broker_keys`, the app gets each
-  day's token itself, once you have approved the day's access at
-  [groww.in/trade-api/api-keys](https://groww.in/trade-api/api-keys). It asks for no more than 40 tokens a day, because
-  Groww hands out 150 and other programs may share the key. There is no form for keys: a script has to put them there,
-  encrypted as the server tests show.
+- Groww wants you to approve its API key every day, on the page where you made it. The overview has a link to it. When you
+  come back from there, the app gets the day's token itself. It asks for no more than 40 a day, because Groww hands out
+  150 and other programs may share the key.
+- The [access tokens](https://groww.in/user/profile/trading-apis) that Groww makes for one day work too. Paste one instead
+  of the API key, and leave the secret empty. Keys with a TOTP do not work here.
 - The app can only read. It sends nothing but `GET` requests, and only to these three brokers. The one exception is the
   request that swaps an API key for a token. Tokens and API keys could also place orders, so treat them like passwords.
   They are encrypted in the database and never sent back to the browser. What unlocks them is a file outside this folder,
-  `.expense-tracker/token.key` in your user folder. Without that file, paste new tokens and put the API keys there again.
+  `.expense-tracker/token.key` in your user folder. Without that file, paste everything again.
 
 ## Portfolio targets
 
