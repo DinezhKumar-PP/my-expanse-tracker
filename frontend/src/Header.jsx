@@ -17,7 +17,7 @@ export default function Header({ user, year, years, view, headline, onYear, onAd
           label="Year"
           className="years"
           options={yearsToShow(years, year).map((value) => ({ value, label: value }))}
-          value={year}
+          value={view === 'past' ? null : year}
           onChoose={onYear}
         />
         <Views view={view} onAdd={onAdd} />
@@ -29,9 +29,13 @@ export default function Header({ user, year, years, view, headline, onYear, onAd
   )
 }
 
-/** This year always has a place, even before its first entry. */
+/**
+ * Only this year always has a place. The ones before it are in the past data, and stand here as long as they are open.
+ * The ones after it are here as soon as they have an entry.
+ */
 function yearsToShow(years, year) {
-  return [...new Set([...years.map((item) => item.year), thisYear(), year])].sort()
+  const later = years.map((item) => item.year).filter((item) => item > thisYear())
+  return [...new Set([year, thisYear(), ...later])].sort()
 }
 
 function Dateline({ year }) {
@@ -77,7 +81,7 @@ function Headline({ amount, words }) {
   )
 }
 
-/** The three views. On a phone this is the bar at the bottom of the screen, with the button to add in it. */
+/** The views. On a phone this is the bar at the bottom of the screen, with the button to add in it. */
 function Views({ view, onAdd }) {
   const row = useId()
   return (

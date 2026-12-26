@@ -549,7 +549,11 @@ class ExpenseTrackerApiTests {
         JsonNode years = browser.get("/api/years").body(); // years with only income are listed too
         assertThat(years.valueStream().map(y -> y.get("year").asInt())).containsExactly(2023, 2024, 2025);
         assertThat(years.get(0).get("total").decimalValue()).isEqualByComparingTo("0");
+        assertThat(years.get(0).get("income").decimalValue()).isEqualByComparingTo("1000");
         assertThat(years.get(1).get("total").decimalValue()).isEqualByComparingTo("2100.25");
+        assertThat(years.get(1).get("income").decimalValue()).isEqualByComparingTo("0");
+        assertThat(years.get(1).get("months").valueStream().map(m -> m.decimalValue().doubleValue()))
+            .containsExactly(100.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0);
         assertThat(browser.get("/api/years/2025").body().get("total").decimalValue()).isEqualByComparingTo("0");
     }
 
@@ -608,7 +612,10 @@ class ExpenseTrackerApiTests {
         JsonNode years = browser.get("/api/years").body(); // years in which money was only moved are listed too
         assertThat(years.valueStream().map(y -> y.get("year").asInt())).containsExactly(2025, 2026);
         assertThat(years.get(0).get("total").decimalValue()).isEqualByComparingTo("300");
+        assertThat(years.get(0).get("income").decimalValue()).isEqualByComparingTo("1000");
+        assertThat(years.get(0).get("invested").decimalValue()).isEqualByComparingTo("260.50");
         assertThat(years.get(1).get("total").decimalValue()).isEqualByComparingTo("0");
+        assertThat(years.get(1).get("invested").decimalValue()).isEqualByComparingTo("50");
 
         assertThat(browser.get("/api/categories").body().valueStream().map(c -> c.get("code").asString()))
             .contains("HOUSING", "OTHER").doesNotContain("SAVINGS", "SAVINGS_OUT");

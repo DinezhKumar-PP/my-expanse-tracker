@@ -9,6 +9,8 @@ lake: it is night while nothing is kept, and the sun rises as you keep more of w
 - **Spending** is a wheel with a wedge for each category, next to the year month by month. What you invested stands
   beside the wheel, because it was not spent.
 - **Ledger** lists every entry with its debit, credit and the running balance.
+- **Past data** has a card for each earlier year, with the share you kept and what was spent in its months. Open a year
+  to see it in the other views. Only the current year stands at the top of the page.
 - **Options**, under the round button at the top right, is where you change your password and connect your brokers.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses and income.
@@ -91,8 +93,8 @@ As in most expense trackers, there are three kinds of entries:
 - An expense is a **debit** and income is a **credit**. Money you invest is a debit as well, and money you take out of
   savings is a credit. The balance after each line is marked **Cr** when money is left over, and **Dr** when more has
   gone out than came in.
-- A new year gets its tab by itself on 1 January. Each year opens with the balance the year before it closed with. To
-  start from money you already have, add it as income.
+- On 1 January the new year opens by itself, and the old one moves to the past data. Each year opens with the balance
+  the year before it closed with. To start from money you already have, add it as income.
 - Pick a month to see only that month, with the balance brought forward from the months before it.
 - Pick a category, or search, to add up only the entries that match, starting from zero.
 

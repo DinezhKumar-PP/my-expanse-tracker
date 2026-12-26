@@ -6,11 +6,15 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.example.expensetracker.Years;
 import com.example.expensetracker.expense.ExpenseRepository.CategoryTotal;
+import com.example.expensetracker.expense.ExpenseRepository.MonthTotal;
+import com.example.expensetracker.expense.ExpenseRepository.PartTotal;
 import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.income.IncomeRepository.YearIncome;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,7 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/years")
 class YearController {
 
-    record YearTotal(int year, BigDecimal total) {
+    /**
+     * @param total what was spent
+     * @param income what came in
+     * @param invested what was put into savings and investments, less what was taken out again
+     * @param months what was spent in each month, January first
+     */
+    record YearTotal(int year, BigDecimal total, BigDecimal income, BigDecimal invested, List<BigDecimal> months) {
     }
 
     /**
@@ -55,15 +65,20 @@ class YearController {
         this.clock = clock;
     }
 
-    /** Every year that has entries, oldest first, with what was spent. */
+    /** Every year that has entries, oldest first. */
     @GetMapping
     List<YearTotal> years(@AuthenticationPrincipal LoggedInUser user) {
-        Map<Integer, BigDecimal> spent = new TreeMap<>();
-        income.years(user.getId()).forEach(year -> spent.put(year, BigDecimal.ZERO));
-        expenses.totalsByYear(user.getId()).forEach(part ->
-            spent.merge(part.period(), part.category().isSpending() ? part.total() : BigDecimal.ZERO, BigDecimal::add));
-        return spent.entrySet().stream()
-            .map(year -> new YearTotal(year.getKey(), year.getValue()))
+        Map<Integer, BigDecimal> cameIn = income.totalsByYear(user.getId()).stream()
+            .collect(Collectors.toMap(YearIncome::year, YearIncome::total));
+        Map<Integer, List<MonthTotal>> wentOut = expenses
+            .totalsByMonth(user.getId(), LocalDate.of(Years.FIRST, 1, 1), LocalDate.of(Years.LAST, 12, 31)).stream()
+            .collect(Collectors.groupingBy(MonthTotal::year));
+        return Stream.concat(cameIn.keySet().stream(), wentOut.keySet().stream()).distinct().sorted()
+            .map(year -> {
+                List<MonthTotal> parts = wentOut.getOrDefault(year, List.of());
+                return new YearTotal(year, spentIn(parts), cameIn.getOrDefault(year, BigDecimal.ZERO), investedIn(parts),
+                    spentEachMonth(parts));
+            })
             .toList();
     }
 
@@ -73,12 +88,7 @@ class YearController {
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
 
-        BigDecimal[] months = new BigDecimal[12];
-        Arrays.fill(months, BigDecimal.ZERO);
-        expenses.totalsByMonth(user.getId(), from, to).stream()
-            .filter(part -> part.category().isSpending())
-            .forEach(part -> months[part.period() - 1] = months[part.period() - 1].add(part.total()));
-
+        List<BigDecimal> months = spentEachMonth(expenses.totalsByMonth(user.getId(), from, to));
         List<CategoryTotal> totals = expenses.totalsByCategory(user.getId(), from, to);
         List<CategoryTotal> spending = totals.stream().filter(part -> part.category().isSpending()).toList();
         long count = spending.stream().mapToLong(CategoryTotal::count).sum();
@@ -96,18 +106,27 @@ class YearController {
             .subtract(spentIn(earlier)).subtract(openingInvested);
 
         return new YearSummary(year, spentIn(totals), count, previousTotal, investedIn(totals),
-            openingBalance, openingInvested, List.of(months), spending);
+            openingBalance, openingInvested, months, spending);
     }
 
-    private static BigDecimal spentIn(List<CategoryTotal> totals) {
-        return totals.stream()
+    private static List<BigDecimal> spentEachMonth(List<MonthTotal> parts) {
+        BigDecimal[] months = new BigDecimal[12];
+        Arrays.fill(months, BigDecimal.ZERO);
+        parts.stream()
             .filter(part -> part.category().isSpending())
-            .map(CategoryTotal::total)
+            .forEach(part -> months[part.month() - 1] = months[part.month() - 1].add(part.total()));
+        return List.of(months);
+    }
+
+    private static BigDecimal spentIn(List<? extends PartTotal> parts) {
+        return parts.stream()
+            .filter(part -> part.category().isSpending())
+            .map(PartTotal::total)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static BigDecimal investedIn(List<CategoryTotal> totals) {
-        return totals.stream()
+    private static BigDecimal investedIn(List<? extends PartTotal> parts) {
+        return parts.stream()
             .map(part -> switch (part.category()) {
                 case SAVINGS -> part.total();
                 case SAVINGS_OUT -> part.total().negate();

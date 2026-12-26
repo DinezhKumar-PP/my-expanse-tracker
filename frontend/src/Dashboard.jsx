@@ -6,12 +6,13 @@ import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
 import { money, monthOf, thisYear, today, yearOf } from './format.js'
 import Header from './Header.jsx'
-import { sunHeight, yearFlow } from './insights.js'
+import { pastYears, sumOf, sunHeight, yearFlow } from './insights.js'
 import { ledgerFor, NO_FILTERS } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
 import { useNewDay } from './newDay.js'
 import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
+import Past from './past/Past.jsx'
 import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
 import { throwCoins } from './ui/coins.js'
@@ -30,6 +31,7 @@ const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here c
 
 export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const view = useView()
+  const [viewBefore, setViewBefore] = useState(view)
   const [year, setYear] = useState(thisYear)
   const [reloads, setReloads] = useState(0) // add one to fetch everything again
   const [data, setData] = useState(null)
@@ -61,6 +63,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     return () => { outdated = true }
   }, [year, reloads])
 
+  const past = useMemo(() => data && pastYears(data.years, thisYear()), [data])
   const flow = useMemo(() => data && yearFlow(data.entries), [data])
   useEffect(() => { if (flow) moveSun(sunHeight(flow)) }, [flow])
 
@@ -79,12 +82,29 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     reload()
   })
 
+  /** Starts with the latest month of a year, and with all of its entries. */
+  function openYear(wanted) {
+    setYear(wanted)
+    setPickedMonth(null)
+    setFilters(NO_FILTERS)
+  }
+
+  // The past data is the way into an earlier year, and also the way out of it
+  if (view !== viewBefore) {
+    setViewBefore(view)
+    if (view === 'past' && year !== thisYear()) openYear(thisYear())
+  }
+
   /** Brings an entry that was just written down into view. */
   function show(saved) {
     setOpenMonths((open) => ({ ...open, [saved.date.slice(0, 7)]: true }))
+    reload()
+    if (view === 'past') {
+      if (yearOf(saved) < thisYear()) return // it counts on its year's card
+      openView('overview')
+    }
     setPickedMonth(monthOf(saved))
     setYear(yearOf(saved))
-    reload()
   }
 
   function handleSaved(saved) {
@@ -142,8 +162,11 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         year={year}
         years={data?.years ?? []}
         view={view}
-        headline={data ? headlineFor(view, data, flow) : { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }}
-        onYear={setYear}
+        headline={data ? headlineFor(view, data, flow, past) : { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }}
+        onYear={(chosen) => {
+          setYear(chosen)
+          if (view === 'past') openView('overview')
+        }}
         onAdd={() => add('expense')}
         onOptions={() => setOptions('password')}
         onLogout={handleLogout}
@@ -157,7 +180,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
           </div>
         )}
         {!data && !failed && <p className="visually-hidden" role="status">Loading your ledger…</p>}
-        <AnimatePresence mode="wait">
+        {/* Each view starts at its top, also when the one before it was scrolled down */}
+        <AnimatePresence mode="wait" onExitComplete={() => scrollTo(0, 0)}>
           {data && view === 'overview' && (
             <Overview
               key="overview"
@@ -199,6 +223,21 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onOpenMonths={setOpenMonths}
               onEdit={edit}
               onDelete={remove}
+              onAdd={() => add('expense')}
+            />
+          )}
+          {data && view === 'past' && (
+            <Past
+              key="past"
+              years={past}
+              onOpen={(wanted) => {
+                openYear(wanted)
+                openView('overview')
+              }}
+              onMonth={(wanted, month) => {
+                openYear(wanted)
+                openLedger({ month })
+              }}
               onAdd={() => add('expense')}
             />
           )}
@@ -257,7 +296,8 @@ function latestMonth(entries, isThisYear) {
  * What the year comes down to, in one line: an amount, if there is one to show, and the words after it.
  * Only the ledger's balance is given to the paisa.
  */
-function headlineFor(view, { summary, entries }, { cameIn, spent, kept, count }) {
+function headlineFor(view, { summary, entries }, { cameIn, spent, kept, count }, past) {
+  if (view === 'past') return headlineOf(past)
   const isThisYear = summary.year === thisYear()
   const when = isThisYear ? 'this year.' : `in ${summary.year}.`
   if (view === 'ledger') {
@@ -270,4 +310,13 @@ function headlineFor(view, { summary, entries }, { cameIn, spent, kept, count })
   if (kept === 0) return { amount: null, words: 'Every rupee that came in was spent.' }
   if (kept < 0 && summary.openingBalance + kept >= 0) return { amount: Math.round(-kept), words: 'used from earlier years.' }
   return { amount: Math.round(Math.abs(kept)), words: `${kept > 0 ? 'kept' : 'over'} ${when}` }
+}
+
+/** What all the past years come down to together. */
+function headlineOf(years) {
+  const when = `before ${thisYear()}.`
+  if (years.length === 0) return { amount: null, words: `Nothing ${when}` }
+  const [cameIn, spent, kept] = ['cameIn', 'spent', 'kept'].map((part) => sumOf(years.map(({ flow }) => flow[part])))
+  if (cameIn === 0) return { amount: Math.round(spent), words: `spent ${when}` }
+  return { amount: Math.round(Math.abs(kept)), words: `${kept < 0 ? 'overspent' : 'kept'} ${when}` }
 }

@@ -282,7 +282,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .dateline { font-size: 1rem; font-weight: 520; text-shadow: 0 1px 0.75rem rgb(6 10 30 / 0.55); }
 .controls { display: flex; align-items: center; gap: 0.6rem; }
 .in-bar { display: none; }
-.years { max-width: 19rem; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.years { max-width: 19rem; overflow-x: auto; scrollbar-width: none; }
 
 .headline { grid-column: 1 / -1; font-size: clamp(2.3rem, 4.25rem, 9vw); font-weight: 640; letter-spacing: -0.052em; line-height: 1.08; text-shadow: 0 0.2rem 2.2rem rgb(6 10 30 / 0.45); }
 .headline-words { display: inline-block; }
@@ -383,7 +383,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .headline { font-size: clamp(2rem, 11.2vw, 3.4rem); margin-top: -0.5rem; }
   .account-menu { top: 4.7rem; right: 0.75rem; }
 
-  /* the views become a bar at the bottom, with the button to add in the middle of it */
+  /* the views become a bar at the bottom, with the button to add at the end of it */
   .views { position: fixed; inset: auto 0.75rem calc(0.75rem + env(safe-area-inset-bottom)); z-index: 4; padding: 0.35rem; background: rgb(14 20 48 / 0.55); backdrop-filter: blur(1.4rem) saturate(1.6) brightness(0.7); }
   .views .pill { flex: 1; min-height: 3.3rem; padding: 0 0.25rem; }
   .views .pill > span:last-child { flex-direction: column; gap: 0.1rem; font-size: 0.72rem; }
@@ -400,11 +400,12 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 }
 
 @media (max-width: 24.5rem) {
-  .years .pill { padding-inline: 0.8rem; } /* so that four years fit */
+  .views .pill { padding-inline: 0.1rem; }
+  .views .pill > span:last-child { font-size: 0.68rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
   .slide-label { color: #fff; background: none; }
 }
 

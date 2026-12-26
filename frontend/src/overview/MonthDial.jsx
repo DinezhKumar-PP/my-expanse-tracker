@@ -2,7 +2,7 @@ import { motion, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import moonUrl from '../art/moon.webp'
 import { money, monthBefore, MONTHS } from '../format.js'
-import { brightness } from '../insights.js'
+import { brightness, resultOf } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import { useGlide } from '../ui/useGlide.js'
@@ -122,12 +122,6 @@ export default function MonthDial({ months, month, onMonth }) {
       </div>
     </Card>
   )
-}
-
-function resultOf({ count, cameIn, spent, kept }) {
-  if (count === 0) return { amount: null, words: 'Nothing yet' }
-  if (cameIn === 0) return { amount: spent, words: 'spent' }
-  return kept < 0 ? { amount: -kept, words: 'over' } : { amount: kept, words: 'kept' }
 }
 
 /**

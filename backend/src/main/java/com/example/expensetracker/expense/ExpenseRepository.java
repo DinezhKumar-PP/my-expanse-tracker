@@ -11,11 +11,19 @@ import org.springframework.data.jpa.repository.Query;
 /** Every query takes the user's id, so nobody can reach another person's expenses. */
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
-    /** @param period a year, or a month from 1 to 12 */
-    record PeriodTotal(int period, Category category, BigDecimal total) {
+    /** What went to one category. */
+    interface PartTotal {
+
+        Category category();
+
+        BigDecimal total();
     }
 
-    record CategoryTotal(Category category, BigDecimal total, long count) {
+    /** @param month from 1 to 12 */
+    record MonthTotal(int year, int month, Category category, BigDecimal total) implements PartTotal {
+    }
+
+    record CategoryTotal(Category category, BigDecimal total, long count) implements PartTotal {
     }
 
     Optional<Expense> findByIdAndUserId(Long id, Long userId);
@@ -27,18 +35,11 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findByUserIdAndSpentOnBetweenOrderBySpentOnAscIdAsc(Long userId, LocalDate from, LocalDate to);
 
     @Query("""
-        select year(e.spentOn), e.category, sum(e.amount)
-        from Expense e
-        where e.userId = :userId
-        group by year(e.spentOn), e.category""")
-    List<PeriodTotal> totalsByYear(Long userId);
-
-    @Query("""
-        select month(e.spentOn), e.category, sum(e.amount)
+        select year(e.spentOn), month(e.spentOn), e.category, sum(e.amount)
         from Expense e
         where e.userId = :userId and e.spentOn between :from and :to
-        group by month(e.spentOn), e.category""")
-    List<PeriodTotal> totalsByMonth(Long userId, LocalDate from, LocalDate to);
+        group by year(e.spentOn), month(e.spentOn), e.category""")
+    List<MonthTotal> totalsByMonth(Long userId, LocalDate from, LocalDate to);
 
     @Query("""
         select e.category, sum(e.amount), count(e)

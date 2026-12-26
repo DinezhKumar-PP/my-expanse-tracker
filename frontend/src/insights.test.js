@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { dateOfDay, dayOfYear, daysIn, weekday } from './format.js'
 import {
   brightness, categoryYear, climbOf, dayFlows, glassOf, investedPart, keptShare, keptSoFar, monthFlows,
-  nextRoundSum, sumOf, sunHeight, yearFlow,
+  nextRoundSum, pastYears, resultOf, sumOf, sunHeight, yearFlow,
 } from './insights.js'
 
 const income = (date, amount) => ({ type: 'income', category: 'INCOME', description: 'Salary', date, amount })
@@ -38,6 +38,18 @@ test('invested money is kept, not spent', () => {
   const [january, february] = monthFlows(entries)
   assert.deepEqual([january.invested, february.invested, february.kept], [150.5, -50.25, 0])
   assert.equal(glassOf(monthFlows(entries), 1).share, 0.6)
+})
+
+test('past years come latest first, and this year and later ones are not among them', () => {
+  const year = (number, income, total, invested) => ({ year: number, income, total, invested, months: [total] })
+  const years = pastYears([year(2024, 1000.1, 300.3, 0), year(2025, 0, 50, 20), year(2026, 9, 9, 9), year(2027, 9, 9, 9)], 2026)
+  assert.deepEqual(years, [
+    { year: 2025, months: [50], flow: { cameIn: 0, spent: 50, invested: 20, kept: -50 } },
+    { year: 2024, months: [300.3], flow: { cameIn: 1000.1, spent: 300.3, invested: 0, kept: 699.8 } },
+  ])
+  assert.deepEqual(years.map(({ flow }) => resultOf(flow)), [{ amount: 50, words: 'spent' }, { amount: 699.8, words: 'kept' }])
+  assert.deepEqual(resultOf({ cameIn: 10, spent: 15, kept: -5 }), { amount: 5, words: 'over' })
+  assert.deepEqual(pastYears([], 2026), [])
 })
 
 test('the ring turns green only as far as what was kept', () => {

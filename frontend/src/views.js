@@ -4,6 +4,7 @@ export const VIEWS = [
   { id: 'overview', name: 'Overview' },
   { id: 'spending', name: 'Spending' },
   { id: 'ledger', name: 'Ledger' },
+  { id: 'past', name: 'Past data' },
 ]
 
 function subscribe(onChange) {

@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { money, MONTHS, shortMoney, today } from '../format.js'
+import './spending.css'
 
 /** Round steps from zero to just above the highest month, such as 0, 20K, 40K, 60K. */
 function axisSteps(highest) {

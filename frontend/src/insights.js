@@ -57,6 +57,23 @@ export function investedPart({ kept, invested }) {
   return kept > 0 ? clamp(invested / kept) : 0
 }
 
+/** What a month or a year comes down to: an amount, if there is one to show, and the word after it. */
+export function resultOf({ count, cameIn, spent, kept }) {
+  if (count === 0) return { amount: null, words: 'Nothing yet' }
+  if (cameIn === 0) return { amount: spent, words: 'spent' }
+  return kept < 0 ? { amount: -kept, words: 'over' } : { amount: kept, words: 'kept' }
+}
+
+/** The years before the given one, latest first: what each of them comes down to, and what was spent in its months. */
+export function pastYears(years, thisYear) {
+  return years
+    .filter(({ year }) => year < thisYear)
+    .map(({ year, income, total, invested, months }) => ({
+      year, months, flow: { cameIn: income, spent: total, invested, kept: sumOf([income, -total]) },
+    }))
+    .reverse()
+}
+
 /** How far along kept money is towards a share that is hard to beat. 0 is nothing kept, 1 is 60% or more. */
 export function brightness(flow) {
   return clamp((keptShare(flow) ?? 0) / 0.6)
