@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
-import { areIn, monthAfter, nameOfMonth, paidMonths, paymentIn, paymentsIn, remindersFor, startOf, whenOf } from './monthly.js'
+import { areIn, dueSoon, monthAfter, nameOfMonth, paidMonths, paymentIn, paymentsIn, remindersFor, startOf, whenOf } from './monthly.js'
 
 /** Runs a check as if it was noon on that day. */
 function on(date, check) {
@@ -32,6 +32,19 @@ test('a month is paid, due, overdue, ahead, or has nothing to pay', () => {
   })
   on('2026-12-08', () => assert.equal(paymentIn(power, '2026-12').state, 'due'))
   on('2026-12-09', () => assert.equal(paymentIn(power, '2026-12').state, 'overdue'))
+})
+
+test('the bell counts what is overdue and due within three days, also in the next month', () => {
+  const soon = (date) => {
+    let found
+    on(date, () => { found = dueSoon([rent, power, club]).map(short) })
+    return found
+  }
+  const left = ['2 2026-10-08 1200 overdue', '2 2026-12-08 1200 overdue']
+  assert.deepEqual(soon('2026-12-27'), left)
+  assert.deepEqual(soon('2026-12-28'), [...left, '3 2026-12-31 500 due'])
+  assert.deepEqual(soon('2026-12-29'), [...left, '3 2026-12-31 500 due', '1 2027-01-01 18500 ahead'])
+  assert.deepEqual(dueSoon([]), [])
 })
 
 test('the reminders are about the month on screen, and today’s also about what was left before', () => {

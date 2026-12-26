@@ -4,15 +4,15 @@ import { fullDate, money, MONTHS, thisYear, today, weekday } from './format.js'
 import { daysOf, fullNameOf, timeOf } from './period.js'
 import { isAwaiting, isJoint, sharedWith, titleOf } from './profiles.js'
 import Icon from './ui/Icon.jsx'
-import { SOFT, SPRING } from './ui/motion.js'
+import { BOUNCY, SOFT, SPRING } from './ui/motion.js'
 import Pills, { Thumb } from './ui/Pills.jsx'
 import RollingNumber from './ui/RollingNumber.jsx'
 import { hasPeriod, VIEWS } from './views.js'
 
 /** The date, what the month or the year on screen comes down to, and the way to everything else. */
 export default function Header({
-  user, profiles, profile, period, years, view, headline, onYear, onMonth, onAdd, onProfile, onNewProfile, onPeople, onMonthly,
-  onOptions, onLogout,
+  user, profiles, profile, period, years, view, headline, dueCount, onYear, onMonth, onAdd, onNotifications, onProfile,
+  onNewProfile, onPeople, onMonthly, onOptions, onLogout,
 }) {
   return (
     <header className="top-bar">
@@ -45,6 +45,7 @@ export default function Header({
         />
         <Views view={view} onAdd={onAdd} />
         <button type="button" className="round-button add" aria-label="Add an entry" onClick={onAdd}><Icon name="plus" /></button>
+        <Bell count={dueCount} onClick={onNotifications} />
         <Account
           user={user}
           profiles={profiles}
@@ -161,6 +162,34 @@ function Views({ view, onAdd }) {
       ))}
       <button type="button" className="round-button add in-bar" aria-label="Add an entry" onClick={onAdd}><Icon name="plus" /></button>
     </nav>
+  )
+}
+
+/** The way to the notifications. The count is of the payments that have to be made about now. */
+function Bell({ count, onClick }) {
+  return (
+    <button
+      type="button"
+      className="round-button bell"
+      aria-label={count > 0 ? `Notifications, ${count} to pay` : 'Notifications'}
+      data-rings={count > 0 || undefined}
+      onClick={onClick}
+    >
+      <Icon name="bell" />
+      <AnimatePresence>
+        {count > 0 && (
+          <motion.span
+            className="bell-count"
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            exit={{ scale: 0 }}
+            transition={BOUNCY}
+          >
+            {count}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </button>
   )
 }
 

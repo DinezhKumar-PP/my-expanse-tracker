@@ -9,8 +9,9 @@ import Header from './Header.jsx'
 import { dataOf, monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
 import { NO_FILTERS, titleOf } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
-import { areIn, paidMonths, periodOf, remindersFor } from './monthly.js'
+import { areIn, dueSoon, paidMonths, periodOf, remindersFor } from './monthly.js'
 import MonthlyDialogs from './monthly/MonthlyDialogs.jsx'
+import Notifications from './monthly/Notifications.jsx'
 import Reminders from './monthly/Reminders.jsx'
 import { useNewDay } from './newDay.js'
 import { placeBefore, useNewVersion } from './newVersion.js'
@@ -30,7 +31,6 @@ import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
 import { now, portfolioOf, progressOf } from './targets.js'
 import { throwCoins } from './ui/coins.js'
-import Icon from './ui/Icon.jsx'
 import Modal from './ui/Modal.jsx'
 import Toast from './ui/Toast.jsx'
 import { hasPeriod, openView, useView } from './views.js'
@@ -51,7 +51,7 @@ const PROFILE_TITLES = {
 const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
 const UPDATED = { text: 'This is the new version of the app.', icon: 'refresh' }
 
-/** What MonthlyDialogs shows for a reminder: the payment it is about, or all of the month if it is about more than one. */
+/** What MonthlyDialogs shows for a notification: the payment it is about, or all of the month if it is about more than one. */
 const dialogFor = ({ month, payment }) => (payment ? { action: 'payment', id: payment, month, isFromList: true } : { action: 'list', month })
 
 export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
@@ -76,7 +76,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [monthly, setMonthly] = useState(reminder && dialogFor(reminder)) // what MonthlyDialogs shows
   const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater, profile }
   const [circle, setCircle] = useState(null) // { action: 'create' | 'people' | 'rename' | 'end', id } of a joint profile
-  const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments' | 'reminders'
+  const [bellIsOpen, setBellIsOpen] = useState(false) // whether the notifications are on screen
+  const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
   const [message, setMessage] = useState(place ? UPDATED : user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
 
   const brokers = useBrokers(reloads, onSessionEnded, user.lookOnly)
@@ -168,6 +169,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     if (pressed.profile !== opened) openProfile(pressed.profile)
     openYear(thisYear())
     openView('overview')
+    setBellIsOpen(false)
     setMonthly(dialogFor(pressed))
     reload() // the payment may be newer than this page
   }
@@ -317,12 +319,6 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     onLoggedOut()
   }
 
-  function showReminderSwitch() {
-    setMonthly(null)
-    if (user.lookOnly) setMessage({ text: 'This demo is only to look at. Create an account to get reminders.', icon: 'bell' })
-    else setOptions('reminders')
-  }
-
   function openLedger(wanted) {
     setFilters({ ...NO_FILTERS, ...wanted })
     openView('ledger')
@@ -344,16 +340,13 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const isUpToDate = data !== null && data.summary.year === year && (opened ? data.profile.id === opened : !isJoint(data.profile))
   const profileInDialog = circle && known.profiles.find(({ id }) => id === circle.id)
   const isAlone = !people || people.length === 1
-  const offer = notifications.isOffered && (
-    <button type="button" className="link" onClick={showReminderSwitch}><Icon name="bell" />Notify me</button>
-  )
+  const soon = data ? dueSoon(data.monthly) : []
   const reminders = shown && (
     <Reminders
       period={shown.summary}
       payments={remindersFor(data.monthly, shown.summary)}
       labels={labels}
       withNames={!isAlone}
-      offer={offer}
       onPay={pay}
       onAdjust={({ item, month: due }) => setMonthly({ action: 'payment', id: item.id, month: due })}
       onAllMonths={() => setMonthly({ action: 'list', month: nearestDay(period).slice(0, 7) })}
@@ -370,6 +363,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         years={years}
         view={view}
         headline={headline}
+        dueCount={soon.length}
         onYear={(chosen) => {
           setYear(chosen)
           setMonth(firstShown(chosen))
@@ -377,6 +371,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         }}
         onMonth={setMonth}
         onAdd={add}
+        onNotifications={() => setBellIsOpen(true)}
         onProfile={openProfile}
         onNewProfile={() => setCircle({ action: 'create' })}
         onPeople={() => setCircle({ action: 'people', id: profile.id })}
@@ -532,7 +527,6 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         items={data?.monthly ?? []}
         labels={labels}
         withNames={!isAlone}
-        offer={offer}
         onOpen={setMonthly}
         onChanged={handleMonthChanged}
         onAdd={(wanted) => {
@@ -590,12 +584,31 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       </AnimatePresence>
 
       <AnimatePresence>
+        {data && bellIsOpen && (
+          <Modal title="Notifications" onClose={() => setBellIsOpen(false)}>
+            <Notifications
+              payments={soon}
+              labels={labels}
+              withNames={!isAlone}
+              notifications={notifications}
+              lookOnly={user.lookOnly}
+              onOpen={({ item, month: due }) => {
+                setBellIsOpen(false)
+                setMonthly(dialogFor({ month: due, payment: item.id }))
+              }}
+              onClose={() => setBellIsOpen(false)}
+            />
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {data && options && (
           <Modal title="Options" onClose={() => setOptions(null)}>
             <Options
               user={user}
+              device={notifications.name}
               brokers={brokers.list ?? []}
-              notifications={notifications}
               startOn={options}
               onPasswordChanged={handlePasswordChanged}
               onBroker={brokers.keep}

@@ -5,26 +5,9 @@
 .options-panels { display: grid; overflow: clip; overflow-clip-margin: 1.6rem; }
 .options-panel { grid-area: 1 / 1; display: grid; min-width: 0; transition: opacity 0.25s, translate 0.45s cubic-bezier(0.2, 1.1, 0.4, 1), visibility 0.25s; }
 .options-panel[inert] { visibility: hidden; opacity: 0; translate: 3.5rem; }
-.options-panel[inert]:has(~ .options-panel:not([inert])) { translate: -3.5rem; } /* it is to the left of the open one */
+.options-panel[inert]:first-child { translate: -3.5rem; }
 .options-form { display: flex; flex-direction: column; gap: 1.05rem; }
 .options-form .modal-actions { margin-top: auto; padding-top: 0.4rem; }
-
-/* Reminders as notifications, with an example of each */
-
-.this-device { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 0.9rem; }
-.this-device strong { display: block; font-size: 1.05rem; font-weight: 580; }
-.bell-tile { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 0.9rem; background: linear-gradient(rgb(255 255 255 / 0.36), rgb(255 255 255 / 0) 40%), rgb(255 255 255 / 0.14); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.6); transition: background-color 0.4s, box-shadow 0.4s, color 0.4s; }
-.bell-tile .icon { width: 1.6rem; height: 1.6rem; transform-origin: 50% 12%; }
-[data-state='on'] .bell-tile { background-color: #ff8431; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.75), 0 0.4rem 1.4rem -0.2rem #ff8431; color: #2b1002; }
-[data-state='on'] .bell-tile .icon { animation: ring 1.1s 0.15s ease-out; }
-@keyframes ring { 15% { rotate: 24deg; } 32% { rotate: -20deg; } 50% { rotate: 14deg; } 68% { rotate: -9deg; } 84% { rotate: 4deg; } }
-
-.examples { display: grid; gap: 0.5rem; }
-.example { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 0.8rem; padding: 0.6rem 0.8rem; border-radius: 1.2rem; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.18); line-height: 1.3; }
-.example img { grid-row: 1 / 3; width: 2rem; border-radius: 0.5rem; transition: filter 0.5s; }
-.example small { font-size: 0.82rem; color: var(--ink-soft); }
-.example span { font-weight: 550; }
-.reminder-switch:not([data-state='on']) .example img { filter: saturate(0.2) brightness(0.8); }
 
 /* The brokers and their tokens */
 

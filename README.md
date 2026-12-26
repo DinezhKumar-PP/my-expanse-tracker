@@ -21,8 +21,10 @@ another month of the year, and **All** shows the complete year.
   year stands at the top of the page, and the next one as soon as there is something in it.
 - **Monthly payments**, in the same menu, are what comes back every month, such as your rent. Go through the months to see
   what is paid, what is not, and what to expect.
-- **Options**, in the same menu, is where you change your password, connect your brokers and turn on notifications.
-- **Joint profiles** are ledgers that several people keep together. The same menu switches between them and your own.
+- **Options**, in the same menu, is where you change your password and connect your brokers.
+- The **bell** beside it has a number as soon as something has to be paid within three days. Press it to see what, and to
+  have your phone tell you: see [Notifications](#notifications).
+- **Joint profiles** are ledgers that several people keep together. The menu switches between them and your own.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses, income and targets.
 
@@ -134,8 +136,8 @@ no end. An expense that you have in the ledger already can come back every month
 
 ## Notifications
 
-Your phone or computer can tell you about payments, also while the app is closed. Open **Options, Reminders** on it, press
-**Turn on**, and allow notifications when the browser asks. Each device is turned on by itself, and a first message shows
+Your phone or computer can tell you about payments, also while the app is closed. Press the **bell** at the top of the page on
+it, then **Turn on**, and allow notifications when the browser asks. Each device is turned on by itself, and a first message shows
 that it works.
 
 - One comes three days before a payment is due, one on the day, and one more on the day after if it is still not paid. Each

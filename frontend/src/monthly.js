@@ -5,6 +5,8 @@ import { addDays, addMonths } from './calendar.js'
 import { daysInMonth, shortDate, today, yearOf } from './format.js'
 import { fullNameOf, timeOf } from './period.js'
 
+const DAYS_BEFORE = 3 // when the first notification comes, see ReminderService in the backend
+
 const thisMonth = () => today().slice(0, 7)
 
 export const periodOf = (month) => ({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })
@@ -49,14 +51,8 @@ export const paymentsIn = (items, month) => items.map((item) => paymentIn(item, 
 export const areIn = (items, year) => items.some(({ firstMonth, lastMonth }) =>
   firstMonth <= `${year}-12` && (!lastMonth || lastMonth >= `${year}-01`))
 
-/**
- * What still has to be paid in a month or a year. While that is the current one, it goes up to this month and includes what
- * is left from any time before. What is ahead has its estimates.
- */
-export function remindersFor(items, period) {
-  const isNow = timeOf(period) === 'now'
-  const from = isNow ? '' : monthOf({ year: period.year, month: period.month ?? 1 })
-  const to = isNow ? thisMonth() : monthOf({ year: period.year, month: period.month ?? 12 })
+/** What is not paid yet in the months from one to another, the earliest first. */
+function openIn(items, from, to) {
   return items
     .flatMap((item) => {
       const payments = []
@@ -67,6 +63,21 @@ export function remindersFor(items, period) {
     })
     .filter((payment) => payment && payment.state !== 'paid' && payment.state !== 'nothing')
     .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * What still has to be paid in a month or a year. While that is the current one, it goes up to this month and includes what
+ * is left from any time before. What is ahead has its estimates.
+ */
+export function remindersFor(items, period) {
+  if (timeOf(period) === 'now') return openIn(items, '', thisMonth())
+  return openIn(items, monthOf({ year: period.year, month: period.month ?? 1 }), monthOf({ year: period.year, month: period.month ?? 12 }))
+}
+
+/** What has to be paid about now, whatever is on screen: all that is overdue, and what is due within the next days. */
+export function dueSoon(items) {
+  const last = addDays(today(), DAYS_BEFORE)
+  return openIn(items, '', last.slice(0, 7)).filter(({ date }) => date <= last)
 }
 
 /** Which month each expense was paid for, by the id of the expense: { item, month }. Those can't be changed in the ledger. */

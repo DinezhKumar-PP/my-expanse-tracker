@@ -178,8 +178,7 @@ export function useNotifications(user, onOpen, onSessionEnded) {
     state,
     name,
     device: deviceOf(navigator),
-    needsHomeScreen: state === 'unsupported' && isIPhone(navigator),
-    isOffered: state === 'off' || (state === 'unsupported' && isIPhone(navigator)),
+    needsHomeScreen: isIPhone(navigator),
     turnOn,
     turnOff,
   }
