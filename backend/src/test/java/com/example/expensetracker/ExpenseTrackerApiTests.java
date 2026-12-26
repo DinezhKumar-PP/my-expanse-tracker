@@ -16,12 +16,19 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
+
+import com.example.expensetracker.expense.ExpenseRepository;
+import com.example.expensetracker.income.IncomeRepository;
+import com.example.expensetracker.user.UserAccountRepository;
+import com.example.expensetracker.user.UserService;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,11 +40,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Runs the whole API over real HTTP, with cookies, the way the frontend uses it. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -55,6 +64,9 @@ class ExpenseTrackerApiTests {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    ApplicationContext context;
 
     /** "Today" is 10 March 2026 in every test. */
     @TestBean
@@ -610,6 +622,57 @@ class ExpenseTrackerApiTests {
         browser.addExpense("This year", "OTHER", "150", "2026-03-01");
 
         assertThat(browser.get("/api/years/2026").body().get("previousTotal").decimalValue()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void theDemoAccountGetsTheEntriesOfEachNewDay() {
+        String daily = newEmail();
+        String afterABreak = newEmail();
+        now = Instant.parse("2026-12-26T06:00:00Z");
+        for (String email : List.of(daily, afterABreak)) {
+            demoData(email).fill();
+            Browser visitor = new Browser();
+            visitor.login(email, PASSWORD);
+            visitor.addExpense("Flight, booked early", "TRAVEL", "5000", "2027-12-24"); // must not count as the latest day
+        }
+
+        DemoData demo = demoData(daily);
+        for (LocalDate day = LocalDate.parse("2026-12-26"); day.isBefore(LocalDate.parse("2027-04-01")); day = day.plusDays(1)) {
+            now = day.atTime(0, 0, 1).toInstant(ZoneOffset.UTC);
+            if (day.getDayOfMonth() % 10 == 0) {
+                demo = demoData(daily); // the app was started again
+            }
+            demo.fill();
+            demo.fill();
+        }
+        demoData(afterABreak).fill();
+
+        Browser browser = new Browser();
+        browser.login(daily, PASSWORD);
+        Browser other = new Browser();
+        other.login(afterABreak, PASSWORD);
+        assertThat(browser.get("/api/years").body().valueStream().map(y -> y.get("year").asInt())).containsExactly(2024, 2025, 2026, 2027);
+        assertThat(entries(browser, 2026)).doesNotHaveDuplicates().isEqualTo(entries(other, 2026))
+            .contains("2026-12-01 Salary 54000", "2026-12-31 Savings account interest 537");
+        assertThat(entries(browser, 2027)).doesNotHaveDuplicates().isEqualTo(entries(other, 2027))
+            .contains("2027-01-01 Salary 58000", "2027-01-01 House rent 19500", "2027-03-31 Savings account interest 412")
+            .noneMatch(entry -> entry.startsWith("2027-04"));
+    }
+
+    /** The class only runs in development. Every new one is like starting the app again. */
+    private DemoData demoData(String email) {
+        return new DemoData(context.getBean(UserService.class), context.getBean(UserAccountRepository.class),
+            context.getBean(ExpenseRepository.class), context.getBean(IncomeRepository.class),
+            context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
+    }
+
+    /** What a year's ledger says, such as "2027-01-01 House rent 19500". */
+    private static List<String> entries(Browser browser, int year) {
+        return Stream.of("expenses", "income")
+            .flatMap(kind -> browser.get("/api/" + kind + "?year=" + year).body().valueStream())
+            .map(entry -> entry.path("spentOn").asString("") + entry.path("receivedOn").asString("") + " "
+                + entry.get("description").asString() + " " + entry.get("amount").decimalValue().toBigInteger())
+            .toList();
     }
 
     private Browser loggedInBrowser() {

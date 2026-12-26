@@ -141,7 +141,7 @@ export default function AuthPage({ notice, onLogin }) {
 
         {DEMO_EMAIL && (
           <div className="auth-demo">
-            <p>Just looking? The demo account has three years of sample entries.</p>
+            <p>Just looking? The demo account has a few years of sample entries.</p>
             <button
               type="button"
               className="button wide"

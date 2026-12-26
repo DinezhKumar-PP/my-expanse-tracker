@@ -32,7 +32,8 @@ npm start
 
 Open http://localhost:5174 when the link appears, after about half a minute. Press Ctrl+C to stop everything.
 
-Create an account, or press **Open the demo account** on the login page to see three years of sample entries.
+Create an account, or press **Open the demo account** on the login page to see a few years of sample entries. It gets
+new ones by itself as the days pass.
 
 ## Open it from anywhere
 
