@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.example.expensetracker.ApiErrors;
 import com.example.expensetracker.user.LoggedInUser;
@@ -42,25 +43,30 @@ class BrokerController {
     }
 
     /**
-     * Says whether there is a token, but never what it is. The amounts are null until one has worked, and stay as they
-     * were when it stopped working.
+     * Says whether there is a token or an API key, but never what they are. The amounts are null until a token has worked,
+     * and stay as they were when it stopped working.
      */
-    record BrokerResponse(Broker code, String label, boolean connected, BigDecimal shares, BigDecimal cash, Instant readAt) {
+    record BrokerResponse(Broker code, String label, boolean connected, boolean hasKey, BigDecimal shares, BigDecimal cash,
+            Instant readAt) {
+    }
 
-        static BrokerResponse of(BrokerAccount account) {
-            return new BrokerResponse(account.getBroker(), account.getBroker().getLabel(), account.getLockedToken() != null,
-                account.getShares(), account.getCash(), account.getReadAt());
-        }
+    /** What is there, and the token that showed it. */
+    private record Reading(String lockedToken, Money money) {
     }
 
     private final BrokerAccountRepository accounts;
+    private final BrokerKeyRepository keys;
     private final Map<Broker, BrokerReader> readers = new EnumMap<>(Broker.class);
+    private final GrowwTokens growwTokens;
     private final TokenVault vault;
     private final Clock clock;
 
-    BrokerController(BrokerAccountRepository accounts, List<BrokerReader> readers, TokenVault vault, Clock clock) {
+    BrokerController(BrokerAccountRepository accounts, BrokerKeyRepository keys, List<BrokerReader> readers,
+            GrowwTokens growwTokens, TokenVault vault, Clock clock) {
         this.accounts = accounts;
+        this.keys = keys;
         readers.forEach(reader -> this.readers.put(reader.broker(), reader));
+        this.growwTokens = growwTokens;
         this.vault = vault;
         this.clock = clock;
     }
@@ -68,7 +74,7 @@ class BrokerController {
     /** Every broker, as it was when it was last read. */
     @GetMapping
     List<BrokerResponse> list(@AuthenticationPrincipal LoggedInUser user) {
-        return Arrays.stream(Broker.values()).map(broker -> BrokerResponse.of(accountAt(broker, user))).toList();
+        return Arrays.stream(Broker.values()).map(broker -> response(accountAt(broker, user), user)).toList();
     }
 
     /** Keeps a token, once it has shown that it works. */
@@ -93,46 +99,92 @@ class BrokerController {
                 broker.getLabel() + " isn’t answering. Try again in a moment");
         }
         account.setLockedToken(vault.lock(token));
-        return BrokerResponse.of(accounts.save(account));
+        return response(accounts.save(account), user);
     }
 
-    /** Reads what is there now. A token that has stopped working is forgotten. */
+    /**
+     * Reads what is there now. A token that has stopped working is forgotten. If there is an API key, today's token takes
+     * its place, as soon as the day's access has been approved at the broker.
+     */
     @PostMapping("/{broker}/read")
     BrokerResponse readAgain(@PathVariable Broker broker, @AuthenticationPrincipal LoggedInUser user) {
-        BrokerAccount account = accountAt(broker, user);
-        String lockedToken = account.getLockedToken();
-        if (lockedToken == null) {
-            return BrokerResponse.of(account);
-        }
-        Money money = null; // stays null if the token is refused
+        String lockedToken = accountAt(broker, user).getLockedToken();
+        Reading reading;
         try {
-            money = readers.get(broker).read(vault.unlock(lockedToken));
-        }
-        catch (TokenRefusedException e) {
-            log.info("{} no longer accepts a token", broker.getLabel());
+            reading = read(broker, lockedToken);
+            if (reading == null) {
+                reading = read(broker, todaysToken(broker, user));
+            }
         }
         catch (BrokerSilentException e) {
             log.warn("{} could not be read: {}", broker.getLabel(), e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
-        account = accountAt(broker, user); // again, because that took a while and there may be a new token by now
-        if (!lockedToken.equals(account.getLockedToken())) {
-            return BrokerResponse.of(account);
+        BrokerAccount account = accountAt(broker, user); // again, because that took a while and there may be a new token by now
+        if (!Objects.equals(account.getLockedToken(), lockedToken)) {
+            return response(account, user);
         }
-        if (money == null) {
+        if (reading != null) {
+            account.setLockedToken(reading.lockedToken());
+            account.setMoney(reading.money(), clock.instant());
+            account = accounts.save(account);
+        }
+        else if (lockedToken != null) {
             account.setLockedToken(null);
+            account = accounts.save(account);
         }
-        else {
-            account.setMoney(money, clock.instant());
-        }
-        return BrokerResponse.of(accounts.save(account));
+        return response(account, user, reading != null);
     }
 
-    /** Forgets the token and the amounts. */
+    /** Null without a token, or if the broker refuses it. */
+    private Reading read(Broker broker, String lockedToken) throws BrokerSilentException {
+        if (lockedToken == null) {
+            return null;
+        }
+        try {
+            return new Reading(lockedToken, readers.get(broker).read(vault.unlock(lockedToken)));
+        }
+        catch (TokenRefusedException e) {
+            log.info("{} no longer accepts a token", broker.getLabel());
+            return null;
+        }
+    }
+
+    /** Null without an API key, or as long as the day's access is not approved. Only Groww has such keys. */
+    private String todaysToken(Broker broker, LoggedInUser user) throws BrokerSilentException {
+        BrokerKey key = keys.findByUserIdAndBroker(user.getId(), broker).orElse(null);
+        if (key == null) {
+            return null;
+        }
+        try {
+            return vault.lock(growwTokens.today(vault.unlock(key.getLockedKey()), vault.unlock(key.getLockedSecret())));
+        }
+        catch (TokenRefusedException e) {
+            return null;
+        }
+    }
+
+    /** Forgets the token, the API key and the amounts. */
     @DeleteMapping("/{broker}")
     BrokerResponse remove(@PathVariable Broker broker, @AuthenticationPrincipal LoggedInUser user) {
         accounts.findByUserIdAndBroker(user.getId(), broker).ifPresent(accounts::delete);
-        return BrokerResponse.of(accountAt(broker, user));
+        keys.findByUserIdAndBroker(user.getId(), broker).ifPresent(keys::delete);
+        return response(accountAt(broker, user), user);
+    }
+
+    /** With an API key it counts as connected until reading has shown otherwise. */
+    private BrokerResponse response(BrokerAccount account, LoggedInUser user) {
+        return response(account, user, account.getLockedToken() != null || hasKey(account.getBroker(), user));
+    }
+
+    private BrokerResponse response(BrokerAccount account, LoggedInUser user, boolean connected) {
+        Broker broker = account.getBroker();
+        return new BrokerResponse(broker, broker.getLabel(), connected, hasKey(broker, user), account.getShares(),
+            account.getCash(), account.getReadAt());
+    }
+
+    private boolean hasKey(Broker broker, LoggedInUser user) {
+        return keys.existsByUserIdAndBroker(user.getId(), broker);
     }
 
     /** An empty one if there is none yet. */

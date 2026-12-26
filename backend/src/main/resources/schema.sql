@@ -79,6 +79,18 @@ CREATE TABLE IF NOT EXISTS broker_accounts (
     CONSTRAINT uk_broker_accounts_broker UNIQUE (user_id, broker)
 );
 
+-- API keys and their secrets, which some brokers swap for a new token every day. Both are encrypted like the tokens.
+CREATE TABLE IF NOT EXISTS broker_keys (
+    id            BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id       BIGINT        NOT NULL,
+    broker        VARCHAR(30)   NOT NULL,
+    locked_key    VARCHAR(8100) NOT NULL,
+    locked_secret VARCHAR(2100) NOT NULL,
+    created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_broker_keys_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_broker_keys_broker UNIQUE (user_id, broker)
+);
+
 -- What the investments should be worth at the end of a year. The app keeps one for the current year and one for a later year.
 CREATE TABLE IF NOT EXISTS portfolio_targets (
     id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,

@@ -500,6 +500,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               startOn={options}
               onPasswordChanged={handlePasswordChanged}
               onBroker={brokers.keep}
+              onApprove={brokers.askOnReturn}
               onCancel={() => setOptions(null)}
               onSessionEnded={onSessionEnded}
             />

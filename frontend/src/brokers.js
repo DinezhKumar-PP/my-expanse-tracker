@@ -12,6 +12,7 @@ const LOOKS = {
     color: '#1bb690',
     page: 'https://groww.in/user/profile/trading-apis',
     path: 'On groww.in: Trading APIs, Generate API keys',
+    approval: 'https://groww.in/trade-api/api-keys', // where an API key is given access for the day
   },
   INDMONEY: {
     letters: 'IN',
@@ -39,6 +40,9 @@ export const lookOf = ({ code, label }) => LOOKS[code] ?? { letters: label[0], c
 
 export const totalOf = ({ shares, cash }) => sumOf([shares, cash])
 
+/** With a token, or with an API key, for which there may be one by now. */
+export const canBeRead = ({ connected, hasKey }) => connected || hasKey
+
 /**
  * The brokers as they were last read and, a moment later, as they are now. loads goes up whenever the page loads
  * its data again, which is another chance if this did not work the first time.
@@ -47,6 +51,7 @@ export function useBrokers(loads, onSessionEnded, lookOnly) {
   const [list, setList] = useState(lookOnly ? SAMPLES : null) // null until they are known
   const [asking, setAsking] = useState(false)
   const [silent, setSilent] = useState([]) // the codes of those that did not answer the last time
+  const [approving, setApproving] = useState(false) // whether the user has gone to a broker's page to approve access
 
   /** Takes over what the backend says about one of them. */
   function keep(broker) {
@@ -54,10 +59,10 @@ export function useBrokers(loads, onSessionEnded, lookOnly) {
     setSilent((codes) => codes.filter((code) => code !== broker.code))
   }
 
-  /** Reads all that have a token, at the same time. */
+  /** Reads all that can be read, at the same time. */
   async function ask(all = list) {
     setAsking(true)
-    await Promise.all(all.filter(({ connected }) => connected).map(async ({ code }) => {
+    await Promise.all(all.filter(canBeRead).map(async ({ code }) => {
       try {
         keep(await api.readBroker(code))
       } catch (error) {
@@ -85,5 +90,16 @@ export function useBrokers(loads, onSessionEnded, lookOnly) {
     return () => { outdated = true }
   }, [loads, missing])
 
-  return { list, asking, silent, areSamples: lookOnly, ask, keep }
+  useEffect(() => {
+    if (!approving) return
+    const comeBack = () => {
+      if (document.visibilityState !== 'visible') return
+      setApproving(false)
+      askAll()
+    }
+    document.addEventListener('visibilitychange', comeBack)
+    return () => document.removeEventListener('visibilitychange', comeBack)
+  }, [approving])
+
+  return { list, asking, silent, areSamples: lookOnly, ask, askOnReturn: () => setApproving(true), keep }
 }

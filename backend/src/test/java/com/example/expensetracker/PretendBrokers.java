@@ -5,24 +5,39 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Plays the brokers' servers, on this PC, so that no test talks to the real ones. Everyone has the same shares there. */
 class PretendBrokers {
 
-    /** Every kind of request it has seen. */
-    final Set<String> methods = ConcurrentHashMap.newKeySet();
+    /** An API key at Groww, and its secret. */
+    static final String KEY = "an.api.key";
+    static final String SECRET = "the secret of the key";
+
+    /** Everything that was asked of it, except for reading. */
+    final Set<String> notReading = ConcurrentHashMap.newKeySet();
+    /** How often it was asked for the token of the day, which it only hands out after access was approved. */
+    final AtomicInteger tokenRequests = new AtomicInteger();
+    volatile boolean accessApproved;
+    volatile String tokenOfTheDay;
     volatile boolean down;
     volatile boolean noSharesAtDhan;
+    volatile boolean noLivePricesAtGroww;
     volatile String priceOfReliance;
 
     private final Set<String> tokens = ConcurrentHashMap.newKeySet();
@@ -59,13 +74,29 @@ class PretendBrokers {
     }
 
     private void answer(HttpExchange exchange) throws IOException {
-        methods.add(exchange.getRequestMethod());
         String path = exchange.getRequestURI().getPath();
+        if (!exchange.getRequestMethod().equals("GET")) {
+            notReading.add(exchange.getRequestMethod() + " " + path);
+        }
         int status = 200;
         String body;
         if (down) {
             status = 503;
             body = "<html>Down for maintenance</html>";
+        }
+        else if (path.equals("/groww/v1/token/api/access")) {
+            tokenRequests.incrementAndGet();
+            if (accessApproved && isSigned(exchange)) {
+                tokenOfTheDay = newToken();
+                body = """
+                    {"token": "%s", "tokenRefId": "1", "sessionName": "one", "expiry": "2026-03-11T06:00:00", "isActive": true}"""
+                    .formatted(tokenOfTheDay);
+            }
+            else {
+                status = 401;
+                body = """
+                    {"status": "FAILURE", "error": {"code": "GA005", "message": "User not authorised."}}""";
+            }
         }
         else if (!tokens.contains(tokenIn(exchange, path))) {
             status = 401;
@@ -82,6 +113,11 @@ class PretendBrokers {
                 case "/groww/v1/margins/detail/user" -> """
                     {"status": "SUCCESS", "payload": {"clear_cash": 1500.25, "collateral_available": 5000}}""";
                 case "/groww/v1/live-data/ltp" -> {
+                    if (noLivePricesAtGroww) {
+                        status = 403;
+                        yield """
+                            {"status": "FAILURE", "error": {"code": "GA005", "message": "Not part of your plan."}}""";
+                    }
                     if (!prices().keySet().containsAll(codes)) { // one it does not know spoils the whole answer
                         status = 400;
                         yield """
@@ -121,6 +157,24 @@ class PretendBrokers {
         exchange.sendResponseHeaders(status, bytes.length);
         try (exchange) {
             exchange.getResponseBody().write(bytes);
+        }
+    }
+
+    /** With the key, and with a checksum that only someone who has the secret can make. */
+    private static boolean isSigned(HttpExchange exchange) throws IOException {
+        JsonNode question = new JsonMapper().readTree(exchange.getRequestBody().readAllBytes());
+        String timestamp = question.get("timestamp").asString();
+        return ("Bearer " + KEY).equals(exchange.getRequestHeaders().getFirst("Authorization"))
+            && question.get("key_type").asString().equals("approval") && timestamp.matches("[0-9]{10}")
+            && question.get("checksum").asString().equals(sha256(SECRET + timestamp));
+    }
+
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        }
+        catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 

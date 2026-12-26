@@ -13,6 +13,9 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +25,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +36,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.IncomeRepository;
@@ -115,6 +123,7 @@ class ExpenseTrackerApiTests {
     void openTheMarket() {
         now = Instant.parse("2026-03-10T06:00:00Z");
         BROKERS.priceOfReliance = "1400.50";
+        BROKERS.accessApproved = false;
     }
 
     @AfterAll
@@ -385,7 +394,7 @@ class ExpenseTrackerApiTests {
         // It is neither income nor spending, and nothing but reading was asked of the brokers.
         assertThat(browser.get("/api/years").body()).isEmpty();
         assertThat(openingBalance(browser, 2027)).isEqualByComparingTo("0");
-        assertThat(BROKERS.methods).containsOnly("GET");
+        assertThat(BROKERS.notReading).isSubsetOf("POST /groww/v1/token/api/access");
     }
 
     @Test
@@ -439,6 +448,97 @@ class ExpenseTrackerApiTests {
         assertThat(browser.get("/api/brokers").body().get(2)).isEqualTo(expired);
         assertThat(browser.send("POST", "/api/brokers/DHAN/read", null).body()).isEqualTo(expired);
         assertThat(browser.connect("DHAN", BROKERS.newToken()).body().get("connected").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aPlanWithoutLivePricesCountsSharesAtWhatWasPaid() {
+        BROKERS.noLivePricesAtGroww = true;
+        JsonNode groww = loggedInBrowser().connect("GROWW", BROKERS.newToken()).body();
+        BROKERS.noLivePricesAtGroww = false;
+        assertMoney(groww, "12550.00", "1500.25"); // 10 x 1200 + 5 x 90 + 2 x 50
+    }
+
+    @Test
+    void anApiKeyGetsTheTokenOfTheDay() throws Exception {
+        Browser owner = loggedInBrowser();
+        Browser other = loggedInBrowser();
+        keepKeyOf(owner);
+        JsonNode atFirst = owner.get("/api/brokers").body();
+        assertGroww(atFirst.get(0), true, true); // connected, until reading shows otherwise
+        assertThat(atFirst.get(1).get("hasKey").asBoolean()).isFalse();
+        assertGroww(other.get("/api/brokers").body().get(0), false, false);
+
+        JsonNode notApproved = readGroww(owner);
+        assertGroww(notApproved, false, true);
+        assertThat(notApproved.get("shares").isNull()).isTrue();
+
+        BROKERS.accessApproved = true;
+        JsonNode read = readGroww(owner);
+        assertGroww(read, true, true);
+        assertMoney(read, "14605.00", "1500.25");
+        int requests = BROKERS.tokenRequests.get();
+        assertThat(readGroww(owner)).isEqualTo(read);
+        assertThat(BROKERS.tokenRequests).hasValue(requests); // one token is enough for a day
+        assertGroww(readGroww(other), false, false);
+
+        // The next morning, before access is approved again
+        BROKERS.accessApproved = false;
+        BROKERS.revoke(BROKERS.tokenOfTheDay);
+        BROKERS.priceOfReliance = "1500";
+        JsonNode expired = readGroww(owner);
+        assertGroww(expired, false, true);
+        assertMoney(expired, "14605.00", "1500.25");
+        BROKERS.accessApproved = true;
+        assertMoney(readGroww(owner), "15600.00", "1500.25");
+        assertThat(BROKERS.notReading).containsExactly("POST /groww/v1/token/api/access");
+
+        JsonNode removed = owner.send("DELETE", "/api/brokers/GROWW", null).body();
+        assertGroww(removed, false, false);
+        assertThat(removed.get("shares").isNull()).isTrue();
+        assertGroww(readGroww(owner), false, false);
+    }
+
+    @Test
+    void anApiKeyLeavesTokensForOtherPrograms() throws Exception {
+        now = now.plus(Duration.ofDays(1));
+        Browser owner = loggedInBrowser();
+        keepKeyOf(owner);
+        int before = BROKERS.tokenRequests.get();
+        for (int i = 0; i < 40; i++) {
+            assertGroww(readGroww(owner), false, true);
+        }
+        assertThat(owner.send("POST", "/api/brokers/GROWW/read", null).status()).isEqualTo(502);
+        assertThat(BROKERS.tokenRequests).hasValue(before + 40);
+
+        now = now.plus(Duration.ofDays(1));
+        assertGroww(readGroww(owner), false, true);
+        assertThat(BROKERS.tokenRequests).hasValue(before + 41);
+    }
+
+    private static JsonNode readGroww(Browser browser) {
+        return browser.send("POST", "/api/brokers/GROWW/read", null).body();
+    }
+
+    private static void assertGroww(JsonNode groww, boolean connected, boolean hasKey) {
+        assertThat(groww.get("connected").asBoolean()).as("connected").isEqualTo(connected);
+        assertThat(groww.get("hasKey").asBoolean()).as("hasKey").isEqualTo(hasKey);
+    }
+
+    private void keepKeyOf(Browser owner) throws Exception {
+        jdbc.update("""
+            INSERT INTO broker_keys (user_id, broker, locked_key, locked_secret)
+            SELECT id, 'GROWW', ?, ? FROM users WHERE email = ?""",
+            lock(PretendBrokers.KEY), lock(PretendBrokers.SECRET), owner.email);
+    }
+
+    /** Whatever puts an API key into the database has to encrypt it like this: 16 random bytes, then AES-GCM, all in hex. */
+    private static String lock(String text) throws Exception {
+        byte[] start = new byte[16];
+        new SecureRandom().nextBytes(start);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(Files.readAllBytes(Path.of("target/token.key")), "AES"),
+            new GCMParameterSpec(128, start));
+        return HexFormat.of().formatHex(start) + HexFormat.of().formatHex(cipher.doFinal(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

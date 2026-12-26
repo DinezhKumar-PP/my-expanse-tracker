@@ -150,10 +150,15 @@ it on the overview, each time you open the page or press **Refresh**.
   you paid for it.
 - These are investments, not income or spending: the ledger and what you kept stay as they are.
 - When a token has expired, the last amounts stay, with their date, until you paste a new one.
-- The app can only read. It sends nothing but `GET` requests, and only to these three brokers. The tokens themselves
-  could also place orders, so treat them like passwords. They are encrypted in the database and never sent back to the
-  browser. The key is a file outside this folder, `.expense-tracker/token.key` in your user folder. Without that file,
-  paste new tokens.
+- Groww also gives out API keys, which last. If there is one with its secret in the table `broker_keys`, the app gets each
+  day's token itself, once you have approved the day's access at
+  [groww.in/trade-api/api-keys](https://groww.in/trade-api/api-keys). It asks for no more than 40 tokens a day, because
+  Groww hands out 150 and other programs may share the key. There is no form for keys: a script has to put them there,
+  encrypted as the server tests show.
+- The app can only read. It sends nothing but `GET` requests, and only to these three brokers. The one exception is the
+  request that swaps an API key for a token. Tokens and API keys could also place orders, so treat them like passwords.
+  They are encrypted in the database and never sent back to the browser. What unlocks them is a file outside this folder,
+  `.expense-tracker/token.key` in your user folder. Without that file, paste new tokens and put the API keys there again.
 
 ## Portfolio targets
 

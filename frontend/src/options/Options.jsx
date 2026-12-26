@@ -7,7 +7,9 @@ import './options.css'
 const TABS = [{ id: 'password', name: 'Password' }, { id: 'investments', name: 'Investments' }]
 
 /** The tabs in the options. All of them stay on the page, so what was typed in one is still there after a look at another. */
-export default function Options({ user, brokers, startOn, onPasswordChanged, onBroker, onCancel, onSessionEnded }) {
+export default function Options({
+  user, brokers, startOn, onPasswordChanged, onBroker, onApprove, onCancel, onSessionEnded,
+}) {
   const [open, setOpen] = useState(startOn)
   const ids = useId()
 
@@ -54,7 +56,13 @@ export default function Options({ user, brokers, startOn, onPasswordChanged, onB
           <Password user={user} onChanged={onPasswordChanged} onCancel={onCancel} onSessionEnded={onSessionEnded} />
         </div>
         <div {...panel('investments')}>
-          <Investments brokers={brokers} onBroker={onBroker} onCancel={onCancel} onSessionEnded={onSessionEnded} />
+          <Investments
+            brokers={brokers}
+            onBroker={onBroker}
+            onApprove={onApprove}
+            onCancel={onCancel}
+            onSessionEnded={onSessionEnded}
+          />
         </div>
       </div>
     </div>

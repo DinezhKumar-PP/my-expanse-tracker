@@ -9,7 +9,7 @@ import Icon from '../ui/Icon.jsx'
 import { BOUNCY, SOFT } from '../ui/motion.js'
 
 /** Where the tokens go. What they give access to is on the overview, and not here. */
-export default function Investments({ brokers, onBroker, onCancel, onSessionEnded }) {
+export default function Investments({ brokers, onBroker, onApprove, onCancel, onSessionEnded }) {
   return (
     <div className="options-form">
       <p className="hint">
@@ -18,7 +18,14 @@ export default function Investments({ brokers, onBroker, onCancel, onSessionEnde
       </p>
       <ul className="brokers">
         {brokers.map((broker, index) => (
-          <Broker key={broker.code} broker={broker} index={index} onBroker={onBroker} onSessionEnded={onSessionEnded} />
+          <Broker
+            key={broker.code}
+            broker={broker}
+            index={index}
+            onBroker={onBroker}
+            onApprove={onApprove}
+            onSessionEnded={onSessionEnded}
+          />
         ))}
       </ul>
       {brokers.length === 0 && <p className="error" role="alert">Couldn’t load your brokers. Reload the page to try again.</p>}
@@ -29,12 +36,13 @@ export default function Investments({ brokers, onBroker, onCancel, onSessionEnde
   )
 }
 
-function Broker({ broker, index, onBroker, onSessionEnded }) {
-  const { code, label, connected, readAt } = broker
-  const { letters, color, page, path } = lookOf(broker)
+function Broker({ broker, index, onBroker, onApprove, onSessionEnded }) {
+  const { code, label, connected, hasKey, readAt } = broker
+  const { letters, color, page, path, approval } = lookOf(broker)
   const [token, setToken] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [sure, setSure] = useState(!hasKey) // a token lasts a day anyway, but an API key would be missed
   const tile = useRef(null)
   const name = useRef(null)
 
@@ -89,23 +97,30 @@ function Broker({ broker, index, onBroker, onSessionEnded }) {
       </span>
       <div className="broker-head">
         <p ref={name} className="broker-name" tabIndex={-1}>{label}</p>
-        {!connected && page && <a className="link" href={page} target="_blank" rel="noreferrer">Get a token<Icon name="away" /></a>}
-        {readAt && (
+        {!connected && hasKey && (
+          <a className="link away" href={approval} target="_blank" rel="noreferrer" onClick={onApprove}>
+            Approve<Icon name="away" />
+          </a>
+        )}
+        {!connected && !hasKey && page && (
+          <a className="link away" href={page} target="_blank" rel="noreferrer">Get a token<Icon name="away" /></a>
+        )}
+        {(readAt || hasKey) && (
           <button
             type="button"
             className="link"
             disabled={busy}
-            aria-label={`Remove ${label}`}
-            onClick={() => change(() => api.removeBroker(code), `Couldn’t remove ${label}. Try again in a moment.`)}
+            aria-label={hasKey && sure ? undefined : `Remove ${label}`}
+            onClick={() => sure ? change(() => api.removeBroker(code), `Couldn’t remove ${label}. Try again in a moment.`) : setSure(true)}
           >
-            Remove
+            {hasKey && sure ? 'Remove the key?' : 'Remove'}
           </button>
         )}
       </div>
       <AnimatePresence initial={false}>
-        {connected ? (
+        {connected || hasKey ? (
           <Fold key="connected">
-            <p className={error ? 'error' : 'hint'} role="status">{error ?? `Connected. Last read: ${timeOrDay(readAt)}`}</p>
+            <p className={error ? 'error' : 'hint'} role="status">{error ?? stateOf(broker)}</p>
           </Fold>
         ) : (
           <Fold key="token" as="form" onSubmit={connect} noValidate>
@@ -131,6 +146,13 @@ function Broker({ broker, index, onBroker, onSessionEnded }) {
       </AnimatePresence>
     </motion.li>
   )
+}
+
+/** How things stand with a broker that needs no token from here. */
+function stateOf({ label, connected, hasKey, readAt }) {
+  if (!connected) return `${label} wants your approval once a day`
+  const lastRead = readAt && `Last read: ${timeOrDay(readAt)}`.replaceAll(' ', '\u00a0') // on one line
+  return `Connected${hasKey ? ' with an API key' : ''}. ${lastRead ?? ''}`
 }
 
 /** Opens and closes smoothly, and the window around it follows. */

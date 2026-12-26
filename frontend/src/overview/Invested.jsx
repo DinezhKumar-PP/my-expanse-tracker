@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { lookOf, totalOf } from '../brokers.js'
+import { canBeRead, lookOf, totalOf } from '../brokers.js'
 import { shortMoney, timeOrDay } from '../format.js'
 import { sumOf } from '../insights.js'
 import { fullNameOf, shortNameOf } from '../period.js'
@@ -16,14 +16,14 @@ const LEAST = 0.05 // so that a small amount does not look like none
 const GREEN = '#0f9d63' // the same as --green
 
 /** The money at the brokers today, with a test tube for each. */
-export default function AtBrokers({ brokers, areSamples, asking, silent, onRefresh, onConnect }) {
+export default function AtBrokers({ brokers, areSamples, asking, silent, onRefresh, onApprove, onConnect }) {
   const read = brokers.filter(({ readAt }) => readAt)
   const largest = Math.max(0, ...read.map(totalOf))
   return (
     <Card className="invested" aria-labelledby="invested-heading" aria-busy={asking}>
       <div className="card-heading">
         <h2 id="invested-heading">Investments</h2>
-        {!areSamples && read.some(({ connected }) => connected) && (
+        {!areSamples && brokers.some(canBeRead) && (
           <button type="button" className="link refresh" disabled={asking} onClick={onRefresh}>
             <Icon name="refresh" />{asking ? 'Reading…' : 'Refresh'}
           </button>
@@ -35,11 +35,13 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
           <p className="note">
             {areSamples
               ? 'Sample amounts. To see yours, create an account.'
-              : <Details read={read} silent={silent} onConnect={onConnect} />}
+              : <Details read={read} silent={silent} onApprove={onApprove} onConnect={onConnect} />}
           </p>
         </>
       ) : (
-        <p className="note">Paste a token from your broker, and the money you have there shows up here.</p>
+        <p className="note">
+          <Nothing keyed={brokers.find(({ hasKey }) => hasKey)} silent={silent} onApprove={onApprove} />
+        </p>
       )}
       <ul className="vials">
         {brokers.map((broker) => (
@@ -47,7 +49,7 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
             key={broker.code}
             broker={broker}
             share={largest > 0 ? Math.max(0, totalOf(broker)) / largest : 0}
-            asking={asking && broker.connected}
+            asking={asking && canBeRead(broker)}
             onConnect={read.length > 0 ? onConnect : undefined}
           />
         ))}
@@ -57,8 +59,15 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
   )
 }
 
+/** What is needed before there is anything to show. */
+function Nothing({ keyed, silent, onApprove }) {
+  if (!keyed) return 'Paste a token from your broker, and the money you have there shows up here.'
+  if (silent.includes(keyed.code)) return `${keyed.label} isn’t answering`
+  return <>{keyed.label} shows up here after you <Approval broker={keyed} onApprove={onApprove} /></>
+}
+
 /** What the total is made of or, when part of it is old, how old that is and why. */
-export function Details({ read, silent, onConnect }) {
+export function Details({ read, silent, onApprove, onConnect }) {
   const expired = read.filter(({ connected }) => !connected)
   const old = expired.length > 0 ? expired : read.filter(({ code }) => silent.includes(code))
   if (old.length === 0) {
@@ -68,6 +77,9 @@ export function Details({ read, silent, onConnect }) {
   const [since] = old.map(({ readAt }) => readAt).sort()
   const many = old.length > 1
   const who = many ? `${old.length} brokers` : old[0].label
+  if (expired.length === 1 && expired[0].hasKey) {
+    return <>As of {timeOrDay(since)}. For today, <Approval broker={expired[0]} onApprove={onApprove} /></>
+  }
   return (
     <>
       As of {timeOrDay(since)}.{' '}
@@ -75,6 +87,15 @@ export function Details({ read, silent, onConnect }) {
         ? <button type="button" className="link" onClick={onConnect}>{who} {many ? 'need new tokens' : 'needs a new token'}</button>
         : `${who} ${many ? 'aren’t' : 'isn’t'} answering`}
     </>
+  )
+}
+
+/** Leads to where an API key is given access for the day. */
+function Approval({ broker, onApprove }) {
+  return (
+    <a className="link away" href={lookOf(broker).approval} target="_blank" rel="noreferrer" onClick={onApprove}>
+      approve access<Icon name="away" />
+    </a>
   )
 }
 

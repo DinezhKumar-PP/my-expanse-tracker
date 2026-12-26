@@ -59,6 +59,7 @@ export default function Overview({
           asking={brokers.asking}
           silent={brokers.silent}
           onRefresh={() => brokers.ask()}
+          onApprove={brokers.askOnReturn}
           onConnect={onConnect}
         />
       )}

@@ -55,6 +55,9 @@ class GrowwReader implements BrokerReader {
             .queryParam("segment", "CASH").queryParam("exchange_symbols", "{codes}")
             .encode().buildAndExpand(String.join(",", codes)).toUri();
         ReadOnlyHttp.Answer answer = http.get(prices, headers);
+        if (answer.status() == 403) { // live prices are not part of every plan there, but the token itself works
+            return Map.of();
+        }
         Map<String, BigDecimal> known = new HashMap<>();
         if (answer.status() == 400 || answer.status() == 404) { // it does not know one of them: look for it in halves
             int half = codes.size() / 2;
