@@ -12,7 +12,7 @@ import { hasPeriod, VIEWS } from './views.js'
 export default function Header({ user, period, years, view, headline, onYear, onMonth, onAdd, onOptions, onLogout }) {
   return (
     <header className="top-bar">
-      <Dateline period={period} />
+      {view === 'past' ? <p className="dateline">Past data</p> : <Dateline period={period} />}
       <div className="controls">
         <Pills
           label="Year"
@@ -23,7 +23,7 @@ export default function Header({ user, period, years, view, headline, onYear, on
         />
         <Views view={view} onAdd={onAdd} />
         <button type="button" className="round-button add" aria-label="Add an entry" onClick={onAdd}><Icon name="plus" /></button>
-        <Account user={user} onOptions={onOptions} onLogout={onLogout} />
+        <Account user={user} view={view} onOptions={onOptions} onLogout={onLogout} />
       </div>
       <Headline {...headline} />
       <AnimatePresence initial={false}>
@@ -132,9 +132,11 @@ function Views({ view, onAdd }) {
   )
 }
 
-function Account({ user, onOptions, onLogout }) {
+/** Who is logged in, with a menu for what is not needed every day. */
+function Account({ user, view, onOptions, onLogout }) {
   const id = useId()
   const menu = useRef(null)
+  const inPast = view === 'past'
 
   function openOptions() {
     menu.current.hidePopover() // first, so that the focus goes back to the button once the options are closed
@@ -143,11 +145,21 @@ function Account({ user, onOptions, onLogout }) {
 
   return (
     <div className="account">
-      <button type="button" className="round-button" popoverTarget={id} aria-label="Your account">
+      <button type="button" className="round-button" popoverTarget={id} aria-label="Your account" data-current={inPast || undefined}>
         {user.name.trim().charAt(0).toUpperCase()}
       </button>
       <div ref={menu} id={id} popover="auto" className="account-menu glass">
         <p><strong>{user.name}</strong><span>{user.email}</span></p>
+        <motion.a
+          href="#past"
+          className="button wide"
+          aria-current={inPast ? 'page' : undefined}
+          whileTap={{ scale: 0.97 }}
+          transition={SPRING}
+          onClick={() => menu.current.hidePopover()}
+        >
+          <Icon name="past" />Past data
+        </motion.a>
         {!user.lookOnly && (
           <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={openOptions}>
             <Icon name="options" />Options

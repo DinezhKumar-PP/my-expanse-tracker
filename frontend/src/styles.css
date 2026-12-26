@@ -298,6 +298,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .wheel-digits > span { height: 1em; line-height: 1; }
 
 .account { position: relative; }
+.account > [data-current], .account-menu [aria-current] { background: linear-gradient(#fff, #e3e8fb); color: #11183a; }
 .account-menu {
   position: fixed;
   inset: auto;
@@ -376,9 +377,8 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .years { margin-right: auto; }
 }
 
-/* from here on there is no room for all of the views' names and icons */
 @media (max-width: 60rem) {
-  .views .icon, .view-name { display: none; }
+  .view-name { display: none; }
   .view-short-name { display: inline; }
 }
 
@@ -402,7 +402,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .views { position: fixed; inset: auto 0.75rem calc(0.75rem + env(safe-area-inset-bottom)); z-index: 4; padding: 0.35rem; background: rgb(14 20 48 / 0.55); backdrop-filter: blur(1.4rem) saturate(1.6) brightness(0.7); }
   .views .pill { flex: 1; min-height: 3.3rem; padding: 0 0.25rem; }
   .views .pill > span:last-child { flex-direction: column; gap: 0.1rem; font-size: 0.72rem; }
-  .views .icon { display: block; width: 1.35rem; height: 1.35rem; }
+  .views .icon { width: 1.35rem; height: 1.35rem; }
   .in-bar { display: grid; flex: none; order: 0; margin: 0.15rem 0.3rem; }
 
   /* cards rise into place while the page scrolls */
@@ -417,11 +417,6 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 @media (max-width: 24.5rem) {
   .views .pill { padding-inline: 0.1rem; }
   .views .pill > span:last-child { font-size: 0.68rem; }
-}
-
-@media (max-width: 22rem) {
-  .views .pill > span:last-child { font-size: 0.62rem; }
-  .in-bar { width: 2.8rem; height: 2.8rem; margin-inline: 0.1rem 0; align-self: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

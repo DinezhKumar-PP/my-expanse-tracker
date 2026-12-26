@@ -14,11 +14,12 @@ another month of the year, and **All** shows the complete year.
   month by month. Dotted lines compare it with the month or the year before. What you invested stands beside the wheel,
   because it was not spent.
 - **Ledger** lists every entry with its debit, credit and the running balance.
-- **Past data** has a card for each earlier year, with the share you kept and what was spent in its months. Open a year
-  to see it in the other views, or press one of its months. Only the current year stands at the top of the page.
 - **Portfolio target** shows how far your investments have come towards two targets: one for the end of this year and
   one for a future year that you pick.
-- **Options**, under the round button at the top right, is where you change your password and connect your brokers.
+- **Past data**, under the round button at the top right, has a card for each earlier year, with the share you kept and
+  what was spent in its months. Open a year to see it in the other views, or press one of its months. Only the current
+  year stands at the top of the page.
+- **Options**, in the same menu, is where you change your password and connect your brokers.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses, income and targets.
 
