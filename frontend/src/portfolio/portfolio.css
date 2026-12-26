@@ -66,7 +66,12 @@
 
 /* Setting one */
 
-.target-hint { margin-top: -0.4rem; text-align: center; }
+.target-worth { grid-template-columns: minmax(0, 1fr) 9.8rem; column-gap: 0.7rem; }
+.target-worth > :is(label, p) { grid-column: 1 / -1; }
+.target-worth :is(input, .drop-down) { min-height: 3.4rem; font-size: 1.2rem; font-weight: 620; letter-spacing: -0.03em; }
+@media (max-width: 47.5rem) { .target-worth option { min-height: 2.9rem; } } /* for a thumb */
+.target-hint { margin-top: -0.4rem; text-wrap: balance; }
+.target-hint strong { font-weight: 640; color: var(--ink); }
 .year-choice { display: grid; gap: 0.5rem; }
 .year-choice-head { display: flex; align-items: center; gap: 0.5rem; }
 .year-choice-head p { margin-right: auto; font-size: 0.86rem; font-weight: 550; color: var(--ink-soft); }

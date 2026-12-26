@@ -9,6 +9,7 @@ import com.example.expensetracker.ApiErrors;
 import com.example.expensetracker.Years;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -34,7 +35,8 @@ class PortfolioTargetController {
     record TargetRequest(
         @NotNull(message = "Enter an amount")
         @DecimalMin(value = "0.01", message = "Enter an amount above zero")
-        @Digits(integer = 10, fraction = 2, message = "Use at most 10 digits and 2 decimal places")
+        @DecimalMax(value = "9999999999.99", message = "Enter less than 1,000 crores")
+        @Digits(integer = 99, fraction = 2, message = "Use at most 2 decimal places")
         BigDecimal amount) {
     }
 

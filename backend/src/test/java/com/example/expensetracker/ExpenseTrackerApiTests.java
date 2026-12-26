@@ -651,11 +651,16 @@ class ExpenseTrackerApiTests {
             assertThat(refused.status()).isEqualTo(400);
             assertThat(refused.fieldError("year")).isEqualTo("Choose a year from 2026 to 2100");
         }
-        for (String amount : List.of("0", "-5", "10000000000", "1.005")) {
+        Map.of(
+            "0", "Enter an amount above zero",
+            "-5", "Enter an amount above zero",
+            "10000000000", "Enter less than 1,000 crores",
+            "1.005", "Use at most 2 decimal places"
+        ).forEach((amount, message) -> {
             Response refused = browser.setTarget(2026, amount);
             assertThat(refused.status()).as(amount).isEqualTo(400);
-            assertThat(refused.fieldError("amount")).as(amount).isNotBlank();
-        }
+            assertThat(refused.fieldError("amount")).as(amount).isEqualTo(message);
+        });
         assertThat(browser.send("PUT", "/api/targets/2026", Map.of()).fieldError("amount")).isEqualTo("Enter an amount");
         assertThat(targets(browser.get("/api/targets"))).isEmpty();
     }

@@ -20,7 +20,7 @@ export default function Modal({ title, onClose, children }) {
   const dialog = useRef(null)
   const titleId = useId()
   const [opener] = useState(() => document.activeElement)
-  const closesCalendar = useRef(false) // a click beside an open calendar closes that, and not the dialog too
+  const closesList = useRef(false) // a click beside an open list or calendar closes that, and not the dialog too
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal()
@@ -45,8 +45,8 @@ export default function Modal({ title, onClose, children }) {
       <motion.div
         className="modal-shade"
         variants={SHADE}
-        onPointerDown={() => { closesCalendar.current = dialog.current.querySelector(':popover-open') !== null }}
-        onClick={() => closesCalendar.current || onClose()}
+        onPointerDown={() => { closesList.current = dialog.current.querySelector(':is(:popover-open, select:open)') !== null }}
+        onClick={() => closesList.current || onClose()}
       />
       <motion.div className="modal-sheet glass" variants={SHEET} style={{ transformPerspective: 1100 }}>
         <h2 id={titleId}>{title}</h2>

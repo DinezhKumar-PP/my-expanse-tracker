@@ -6,6 +6,7 @@ import { sumOf } from '../insights.js'
 import { ledgerFor, NO_FILTERS } from '../ledger.js'
 import { fullNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
+import DropDown from '../ui/DropDown.jsx'
 import Icon from '../ui/Icon.jsx'
 import { DECK } from '../ui/motion.js'
 import './ledger.css'
@@ -56,16 +57,16 @@ export default function Ledger({ categories, shown, labels, filters, onFilter, o
 
         {entries.length > 0 && (
           <div className="filters">
-            <select
-              aria-label="Category"
+            <DropDown
+              label="Category"
+              options={[
+                { value: '', label: 'All categories' },
+                ...[INCOME, ...categories.map(({ code }) => code), SAVINGS]
+                  .map((code) => ({ value: code, label: labels[code], icon: lookOf(code).icon })),
+              ]}
               value={filters.category ?? ''}
-              onChange={(event) => onFilter({ ...filters, category: event.target.value || null })}
-            >
-              <option value="">All categories</option>
-              {[INCOME, ...categories.map(({ code }) => code), SAVINGS].map((code) => (
-                <option key={code} value={code} style={{ '--icon': `url(${lookOf(code).icon})` }}>{labels[code]}</option>
-              ))}
-            </select>
+              onChoose={(code) => onFilter({ ...filters, category: code || null })}
+            />
             <label className="search">
               <Icon name="search" />
               <input

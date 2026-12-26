@@ -31,6 +31,32 @@ export function amountFrom(text) {
   return /^\d+(\.\d+)?$/.test(digits) ? digits : null
 }
 
+/** Large amounts are typed as a number and one of these: 5 and lakhs for ₹5,00,000. */
+export const UNITS = [
+  { value: 'thousands', label: 'Thousands', size: 1e3 },
+  { value: 'lakhs', label: 'Lakhs', size: 1e5 },
+  { value: 'crores', label: 'Crores', size: 1e7 },
+]
+
+/** What a box for numbers keeps of what is typed into it: the digits, up to a dozen of them, and one point. */
+export function numberIn(text) {
+  const [whole, ...decimals] = text.replace(/[^\d.]/g, '').split('.')
+  return (decimals.length > 0 ? `${whole}.${decimals.join('')}` : whole).slice(0, 12)
+}
+
+/** 350000 for { number: '3.5', unit: 'lakhs' }, or null as long as there is no number. */
+export function amountIn({ number, unit }) {
+  const { size } = UNITS.find(({ value }) => value === unit)
+  const typed = Number.parseFloat(number)
+  return Number.isNaN(typed) ? null : Math.round(typed * size * 100) / 100
+}
+
+/** { number: '3.5', unit: 'lakhs' } for 350000 */
+export function inUnits(amount) {
+  const { value, size } = UNITS.findLast((unit) => amount >= unit.size) ?? UNITS[0]
+  return { number: String(Number((amount / size).toFixed(9))), unit: value }
+}
+
 // Dates travel as "2026-12-25". They are split by hand because new Date('2026-12-25') means
 // midnight in London, which is the wrong day in some time zones.
 

@@ -1,8 +1,9 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import * as api from '../api.js'
-import { amountFrom, money, thisYear } from '../format.js'
+import { amountIn, inUnits, money, numberIn, thisYear, UNITS } from '../format.js'
 import { now, progressOf } from '../targets.js'
+import DropDown from '../ui/DropDown.jsx'
 import Field, { Note } from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
 import Pills from '../ui/Pills.jsx'
@@ -15,10 +16,10 @@ const USUALLY_AHEAD = 4 // years
 /** Sets the target for this year or, with isLater, for a year of one's choice after it. The backend decides what is valid. */
 export default function TargetForm({ target, isLater, portfolio, onSaved, onCancel, onSessionEnded }) {
   const [year, setYear] = useState(target?.year ?? thisYear() + (isLater ? USUALLY_AHEAD : 0))
-  const [text, setText] = useState(target ? String(target.amount) : '')
+  const [typed, setTyped] = useState(target ? inUnits(target.amount) : { number: '', unit: 'lakhs' })
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
-  const amount = amountFrom(text)
+  const amount = amountIn(typed)
 
   /** Both answer with all the targets as they are afterwards. */
   async function send(call, message) {
@@ -36,7 +37,7 @@ export default function TargetForm({ target, isLater, portfolio, onSaved, onCanc
 
   function submit(event) {
     event.preventDefault()
-    send(() => api.saveTarget(year, amount), { text: `Target for ${year}: ${money(Number(amount))}` })
+    send(() => api.saveTarget(year, amount), { text: `Target for ${year}: ${money(amount)}` })
   }
 
   const remove = () => send(() => api.removeTarget(target.year), { text: `Removed the target for ${target.year}`, icon: 'trash' })
@@ -46,18 +47,27 @@ export default function TargetForm({ target, isLater, portfolio, onSaved, onCanc
       {isLater && <YearChoice year={year} onChoose={setYear} error={errors.year} />}
       <Field
         label={`Worth at the end of ${year}`}
-        className="amount-field"
-        before="₹"
+        className="target-worth"
         name="amount"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
+        value={typed.number}
+        onChange={(event) => setTyped({ ...typed, number: numberIn(event.target.value) })}
         placeholder="0"
         inputMode="decimal"
         autoComplete="off"
         data-autofocus
         error={errors.amount}
-      />
-      <p className="hint target-hint">{hintFor({ year, amount: Number(amount) }, portfolio)}</p>
+      >
+        <DropDown
+          label="Thousands, lakhs or crores"
+          options={UNITS}
+          value={typed.unit}
+          onChoose={(unit) => setTyped({ ...typed, unit })}
+        />
+      </Field>
+      <p className="hint target-hint">
+        {amount > 0 && <>That is <strong>{money(amount)}</strong>. </>}
+        {hintFor({ year, amount }, portfolio)}
+      </p>
 
       {(errors.form || (!isLater && errors.year)) && <p className="error" role="alert">{errors.form ?? errors.year}</p>}
       <div className="modal-actions">
@@ -71,12 +81,12 @@ export default function TargetForm({ target, isLater, portfolio, onSaved, onCanc
   )
 }
 
-/** What a target means, while it is being typed. */
+/** What it takes to reach a target, while it is being typed. */
 function hintFor(target, { worth, pace }) {
   if (!target.amount) return `You have ${money(Math.round(worth))} now.`
   const { toGo, perMonth, months } = progressOf(target, worth, pace, now())
   if (toGo === 0) return `You have ${money(Math.round(worth))} now, so you are there already.`
-  return `That is ${money(Math.ceil(perMonth))} ${months === 1 ? 'more this month' : 'a month from now on'}.`
+  return `It takes ${money(Math.ceil(perMonth))} ${months === 1 ? 'more this month' : 'a month from now on'}.`
 }
 
 function YearChoice({ year, onChoose, error }) {

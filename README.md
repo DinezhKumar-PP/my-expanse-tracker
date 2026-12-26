@@ -131,6 +131,8 @@ it on the overview, each time you open the page or press **Refresh**.
 
 - Your portfolio is the money at the brokers you connected. As long as there are none, it is what you put into savings
   and investments according to the ledger.
+- A target is a number and a unit from the list next to it, which has thousands, lakhs and crores: 5 and lakhs make
+  ₹5,00,000.
 - **Needed a month** is what is still missing, spread over the months that are left, with the current one.
 - **Your pace** is the average you put in per month, over the last 12 full months or since you began. The dots on the
   ring show where it leads. When that is far enough, the target is on track.
