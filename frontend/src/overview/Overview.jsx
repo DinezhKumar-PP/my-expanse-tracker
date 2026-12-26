@@ -27,8 +27,8 @@ export default function Overview({ data, shown, flow, labels, onMonth, onAdd, on
 
   return (
     <motion.div className="overview" variants={DECK} initial="hidden" animate="shown" exit="gone">
-      <KeptRing flow={flow} onAdd={() => onAdd('income')} />
-      <SpentGlass period={summary} flow={flow} usual={year.usual} onAdd={() => onAdd('expense')} />
+      <KeptRing flow={flow} onAdd={onAdd} />
+      <SpentGlass period={summary} flow={flow} usual={year.usual} onAdd={onAdd} />
       <MonthDial period={summary} flow={flow} hasIncome={year.hasIncome} onMonth={onMonth} />
       <Climb
         climb={climb}
@@ -55,7 +55,7 @@ export default function Overview({ data, shown, flow, labels, onMonth, onAdd, on
         onCategory={onSpending}
         onShowSpending={() => onSpending(null)}
         onEdit={onEdit}
-        onAdd={() => onAdd('expense')}
+        onAdd={onAdd}
       />
       <DayStrip period={summary} entries={entries} onMonth={onMonth} />
     </motion.div>

@@ -87,7 +87,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
   const reload = () => setReloads((count) => count + 1)
   const closeDialog = () => setDialog(null)
-  const add = (type) => setDialog({ action: 'add', type })
+  const add = () => setDialog({ action: 'add', type: 'expense' }) // from wherever it is, since most entries are
   const edit = (entry) => setDialog({ action: 'edit', type: entry.type, entry })
   const remove = (entry) => setDialog({ action: 'delete', type: entry.type, entry })
 
@@ -183,7 +183,6 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
   if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
   else if (data) headline = view === 'past' ? headlineOf(past) : headlineTo(data.targets, portfolio)
-  const addUsual = () => add(view === 'targets' ? 'investment' : 'expense')
 
   return (
     <motion.div className="page" exit={{ opacity: 0, transition: { duration: 0.25 } }}>
@@ -199,7 +198,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
           if (!hasPeriod(view)) openView('overview')
         }}
         onMonth={setMonth}
-        onAdd={addUsual}
+        onAdd={add}
         onOptions={() => setOptions('password')}
         onLogout={handleLogout}
       />
@@ -241,7 +240,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onCategory={setCategory}
               onMonth={setMonth}
               onLedger={openLedger}
-              onAdd={() => add('expense')}
+              onAdd={add}
             />
           )}
           {data && view === 'ledger' && (
@@ -256,7 +255,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onOpenMonths={setOpenMonths}
               onEdit={edit}
               onDelete={remove}
-              onAdd={() => add('expense')}
+              onAdd={add}
             />
           )}
           {data && view === 'past' && (
@@ -272,7 +271,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
                 setMonth(wantedMonth)
                 openView('ledger')
               }}
-              onAdd={() => add('expense')}
+              onAdd={add}
             />
           )}
           {data && view === 'targets' && (

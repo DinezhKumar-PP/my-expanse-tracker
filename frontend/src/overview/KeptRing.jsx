@@ -18,7 +18,7 @@ export default function KeptRing({ flow, onAdd }) {
       <Ring flow={flow} />
       <p className="kept-words">{wordsFor(keptShare(flow), flow)}</p>
       <Stats flow={flow} />
-      <button type="button" className="button wide" onClick={onAdd}><Icon name="plus" />Add income</button>
+      <button type="button" className="button wide" onClick={onAdd}><Icon name="plus" />Add an entry</button>
     </Card>
   )
 }
