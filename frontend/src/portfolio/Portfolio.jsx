@@ -56,7 +56,7 @@ function Worth({ portfolio: { worth, read }, brokers, joint, onConnect }) {
           {!joint && read.length === 0 && 'What you put into savings and investments, from your ledger. Connect a broker to count what it is worth.'}
           {read.length > 0 && brokers.areSamples && 'Sample amounts. To see yours, create an account.'}
           {read.length > 0 && !brokers.areSamples && (
-            <Details read={read} silent={brokers.silent} onApprove={brokers.askOnReturn} onConnect={onConnect} />
+            <Details read={read} onApprove={brokers.askOnReturn} onConnect={onConnect} />
           )}
         </p>
       </div>

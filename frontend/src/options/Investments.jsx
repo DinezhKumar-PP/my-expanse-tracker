@@ -194,10 +194,11 @@ function Pasted({ onValue, ...props }) {
 }
 
 /** How things stand with a broker that has a token or an API key. */
-function stateOf({ label, connected, hasKey, readAt }) {
+function stateOf({ label, connected, hasKey, silent, readAt }) {
+  const lastRead = readAt && `Last read: ${timeOrDay(readAt)}`.replaceAll(' ', '\u00a0') // on one line
+  if (silent) return `${label} isn’t answering. ${lastRead ?? 'Your key is saved, and the app keeps trying'}`
   if (!connected && readAt) return `${label} wants your approval once a day`
   if (!connected) return `Approve access at ${label}. If you have, the key or the secret is wrong`
-  const lastRead = readAt && `Last read: ${timeOrDay(readAt)}`.replaceAll(' ', '\u00a0') // on one line
   return `Connected${hasKey ? ' with an API key' : ''}. ${lastRead ?? ''}`
 }
 

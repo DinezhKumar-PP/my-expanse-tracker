@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { canBeRead, lookOf, totalOf } from '../brokers.js'
+import { canBeRead, lagOf, lookOf, totalOf } from '../brokers.js'
 import { shortMoney, timeOrDay } from '../format.js'
 import { sumOf } from '../insights.js'
 import { fullNameOf, shortNameOf } from '../period.js'
@@ -16,7 +16,7 @@ const LEAST = 0.05 // so that a small amount does not look like none
 const GREEN = '#0f9d63' // the same as --green
 
 /** The money at the brokers today, with a test tube for each. */
-export default function AtBrokers({ brokers, areSamples, asking, silent, onRefresh, onApprove, onConnect }) {
+export default function AtBrokers({ brokers, areSamples, asking, onRefresh, onApprove, onConnect }) {
   const read = brokers.filter(({ readAt }) => readAt)
   const largest = Math.max(0, ...read.map(totalOf))
   return (
@@ -35,13 +35,11 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
           <p className="note">
             {areSamples
               ? 'Sample amounts. To see yours, create an account.'
-              : <Details read={read} silent={silent} onApprove={onApprove} onConnect={onConnect} />}
+              : <Details read={read} onApprove={onApprove} onConnect={onConnect} />}
           </p>
         </>
       ) : (
-        <p className="note">
-          <Nothing keyed={brokers.find(({ hasKey }) => hasKey)} silent={silent} onApprove={onApprove} />
-        </p>
+        <p className="note"><Nothing keyed={brokers.find(({ hasKey }) => hasKey)} onApprove={onApprove} /></p>
       )}
       <ul className="vials">
         {brokers.map((broker) => (
@@ -60,32 +58,33 @@ export default function AtBrokers({ brokers, areSamples, asking, silent, onRefre
 }
 
 /** What is needed before there is anything to show. */
-function Nothing({ keyed, silent, onApprove }) {
+function Nothing({ keyed, onApprove }) {
   if (!keyed) return 'Connect your brokers, and the money you have there shows up here.'
-  if (silent.includes(keyed.code)) return `${keyed.label} isn’t answering`
+  const lag = lagOf(keyed)
+  if (lag === 'silent') return `${keyed.label} isn’t answering. No amount is known yet`
+  if (lag === 'missed') return 'Couldn’t refresh just now. No amount is known yet'
   return <>{keyed.label} shows up here after you <Approval broker={keyed} onApprove={onApprove} /></>
 }
 
-/** What the total is made of or, when part of it is old, how old that is and why. */
-export function Details({ read, silent, onApprove, onConnect }) {
-  const expired = read.filter(({ connected }) => !connected)
-  const old = expired.length > 0 ? expired : read.filter(({ code }) => silent.includes(code))
-  if (old.length === 0) {
+/** What the total is made of or, when part of it is only the last known amount, from when that is and why. */
+export function Details({ read, onApprove, onConnect }) {
+  const lag = ['expired', 'silent', 'missed'].find((reason) => read.some((broker) => lagOf(broker) === reason)) // what matters most
+  if (!lag) {
     const [shares, cash] = ['shares', 'cash'].map((kind) => shortMoney(sumOf(read.map((broker) => broker[kind]))))
     return `${shares} in shares, ${cash} in cash`
   }
+  const old = read.filter((broker) => lagOf(broker) === lag)
   const [since] = old.map(({ readAt }) => readAt).sort()
   const many = old.length > 1
   const who = many ? `${old.length} brokers` : old[0].label
-  if (expired.length === 1 && expired[0].hasKey) {
-    return <>As of {timeOrDay(since)}. For today, <Approval broker={expired[0]} onApprove={onApprove} /></>
-  }
   return (
     <>
-      As of {timeOrDay(since)}.{' '}
-      {expired.length > 0
-        ? <button type="button" className="link" onClick={onConnect}>{who} {many ? 'need new tokens' : 'needs a new token'}</button>
-        : `${who} ${many ? 'aren’t' : 'isn’t'} answering`}
+      Last known amount{many && 's'}, {timeOrDay(since).replace(' ', '\u00a0')}.{' '}
+      {lag === 'missed' && 'Couldn’t refresh just now'}
+      {lag === 'silent' && `${who} ${many ? 'aren’t' : 'isn’t'} answering`}
+      {lag === 'expired' && (!many && old[0].hasKey
+        ? <>For today’s, <Approval broker={old[0]} onApprove={onApprove} /></>
+        : <button type="button" className="link" onClick={onConnect}>{who} {many ? 'need new tokens' : 'needs a new token'}</button>)}
     </>
   )
 }
@@ -126,9 +125,9 @@ export function PutAway({ lately }) {
 }
 
 function Vial({ broker, share, asking, onConnect }) {
-  const { label, connected, readAt } = broker
+  const { label, readAt } = broker
   return (
-    <li className={readAt && !connected ? 'old' : undefined}>
+    <li className={readAt && lagOf(broker) ? 'old' : undefined}>
       <span className="vial-amount">
         {readAt
           ? <Amount amount={totalOf(broker)} />

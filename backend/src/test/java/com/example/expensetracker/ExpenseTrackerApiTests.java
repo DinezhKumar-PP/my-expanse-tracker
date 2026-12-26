@@ -123,6 +123,8 @@ class ExpenseTrackerApiTests {
         now = Instant.parse("2026-03-10T06:00:00Z");
         BROKERS.priceOfReliance = "1400.50";
         BROKERS.accessApproved = false;
+        BROKERS.broken = null;
+        BROKERS.down = false;
     }
 
     @AfterAll
@@ -440,8 +442,10 @@ class ExpenseTrackerApiTests {
 
         BROKERS.priceOfReliance = "1600";
         BROKERS.down = true;
-        assertThat(browser.send("POST", "/api/brokers/DHAN/read", null).status()).isEqualTo(502);
+        JsonNode silent = browser.send("POST", "/api/brokers/DHAN/read", null).body();
         BROKERS.down = false;
+        assertThat(silent.get("silent").asBoolean()).isTrue();
+        assertMoney(silent, "3100.50", "24287.03");
         assertThat(browser.get("/api/brokers").body().get(2).get("connected").asBoolean()).isTrue(); // it may work again
 
         BROKERS.noSharesAtDhan = true;
@@ -535,9 +539,54 @@ class ExpenseTrackerApiTests {
         BROKERS.accessApproved = true;
         Browser browser = loggedInBrowser();
         BROKERS.down = true;
-        assertThat(browser.connectWithKey(PretendBrokers.KEY, PretendBrokers.SECRET).status()).isEqualTo(502);
+        JsonNode silent = browser.connectWithKey(PretendBrokers.KEY, PretendBrokers.SECRET).body();
         BROKERS.down = false;
+        assertGroww(silent, false, true); // nobody knows yet whether the key works
+        assertThat(silent.get("silent").asBoolean()).isTrue();
+        assertThat(silent.get("shares").isNull()).isTrue();
         assertMoney(readGroww(browser), "14605.00", "1500.25");
+    }
+
+    @Test
+    void theLastKnownAmountStaysWhileGrowwIsSilent() {
+        BROKERS.accessApproved = true;
+        Browser browser = loggedInBrowser();
+        JsonNode known = browser.connectWithKey(PretendBrokers.KEY, PretendBrokers.SECRET).body();
+        assertMoney(known, "14605.00", "1500.25");
+        assertThat(known.get("silent").asBoolean()).isFalse();
+
+        now = now.plus(Duration.ofHours(3));
+        BROKERS.priceOfReliance = "1500";
+        for (String address : List.of("holdings/user", "margins/detail/user", "live-data/ltp")) { // one of them is enough
+            BROKERS.broken = "/groww/v1/" + address;
+            assertLastKnown(browser, known, true);
+        }
+        BROKERS.revoke(BROKERS.tokenOfTheDay);
+        BROKERS.broken = "/groww/v1/token/api/access";
+        assertLastKnown(browser, known, true);
+        BROKERS.accessApproved = false;
+        BROKERS.broken = null;
+        assertGroww(readGroww(browser), false, true);
+        BROKERS.down = true;
+        assertLastKnown(browser, known, false);
+
+        BROKERS.down = false;
+        BROKERS.accessApproved = true;
+        JsonNode fresh = readGroww(browser);
+        assertMoney(fresh, "15600.00", "1500.25");
+        assertThat(fresh.get("silent").asBoolean()).isFalse();
+        assertThat(fresh.get("readAt").asString()).isEqualTo("2026-03-10T09:00:00Z");
+    }
+
+    /** The same amounts from the same time, also for whoever opens the page while Groww is silent. */
+    private static void assertLastKnown(Browser browser, JsonNode known, boolean connected) {
+        JsonNode silent = readGroww(browser);
+        assertThat(silent.get("silent").asBoolean()).isTrue();
+        assertGroww(silent, connected, true);
+        for (JsonNode shown : List.of(silent, browser.get("/api/brokers").body().get(0))) {
+            assertMoney(shown, known.get("shares").asString(), known.get("cash").asString());
+            assertThat(shown.get("readAt")).isEqualTo(known.get("readAt"));
+        }
     }
 
     @Test
@@ -548,7 +597,7 @@ class ExpenseTrackerApiTests {
         for (int i = 1; i < 40; i++) {
             assertGroww(readGroww(owner), false, true);
         }
-        assertThat(owner.send("POST", "/api/brokers/GROWW/read", null).status()).isEqualTo(502);
+        assertThat(readGroww(owner).get("silent").asBoolean()).isTrue();
         assertThat(BROKERS.tokenRequests).hasValue(before + 40);
 
         assertGroww(loggedInBrowser().connectWithKey(PretendBrokers.KEY, "wrong").body(), false, true); // others can go on

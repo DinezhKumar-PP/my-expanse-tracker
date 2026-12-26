@@ -36,6 +36,8 @@ class PretendBrokers {
     volatile boolean accessApproved;
     volatile String tokenOfTheDay;
     volatile boolean down;
+    /** The one address that fails while the others work, such as "/groww/v1/holdings/user". */
+    volatile String broken;
     volatile boolean noSharesAtDhan;
     volatile boolean noLivePricesAtGroww;
     volatile String priceOfReliance;
@@ -80,7 +82,7 @@ class PretendBrokers {
         }
         int status = 200;
         String body;
-        if (down) {
+        if (down || path.equals(broken)) {
             status = 503;
             body = "<html>Down for maintenance</html>";
         }

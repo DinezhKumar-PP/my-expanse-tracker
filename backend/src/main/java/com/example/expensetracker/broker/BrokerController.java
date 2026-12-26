@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /** The money someone has at their brokers. It is neither income nor spending, so no year counts it. */
 @RestController
@@ -53,11 +52,11 @@ class BrokerController {
     }
 
     /**
-     * Says whether there is a token or an API key, but never what they are. The amounts are null until a token has worked,
-     * and stay as they were when it stopped working.
+     * Says whether there is a token or an API key, but never what they are. The amounts are the last known ones: null until a
+     * token has worked, and as they were at readAt while the broker is silent or no longer accepts the token.
      */
-    record BrokerResponse(Broker code, String label, boolean connected, boolean hasKey, BigDecimal shares, BigDecimal cash,
-            Instant readAt) {
+    record BrokerResponse(Broker code, String label, boolean connected, boolean hasKey, boolean silent, BigDecimal shares,
+            BigDecimal cash, Instant readAt) {
     }
 
     /** What is there, and the token that showed it. */
@@ -135,8 +134,9 @@ class BrokerController {
     }
 
     /**
-     * Reads what is there now. A token that has stopped working is forgotten. If there is an API key, today's token takes
-     * its place, as soon as the day's access has been approved at the broker.
+     * Reads what is there now, or answers with the last known amounts if the broker is silent. A token that has stopped
+     * working is forgotten. If there is an API key, today's token takes its place, as soon as the day's access has been
+     * approved at the broker.
      */
     @PostMapping("/{broker}/read")
     BrokerResponse readAgain(@PathVariable Broker broker, @AuthenticationPrincipal LoggedInUser user) {
@@ -150,7 +150,8 @@ class BrokerController {
         }
         catch (BrokerSilentException e) {
             log.warn("{} could not be read: {}", broker.getLabel(), e.getMessage());
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            BrokerAccount known = accountAt(broker, user);
+            return response(known, user, known.getLockedToken() != null, true);
         }
         BrokerAccount account = accountAt(broker, user); // again, because that took a while and there may be a new token by now
         if (!Objects.equals(account.getLockedToken(), lockedToken)) {
@@ -165,7 +166,7 @@ class BrokerController {
             account.setLockedToken(null);
             account = accounts.save(account);
         }
-        return response(account, user, reading != null);
+        return response(account, user, reading != null, false);
     }
 
     /** Null without a token, or if the broker refuses it. */
@@ -207,12 +208,12 @@ class BrokerController {
 
     /** With an API key it counts as connected until reading has shown otherwise. */
     private BrokerResponse response(BrokerAccount account, LoggedInUser user) {
-        return response(account, user, account.getLockedToken() != null || hasKey(account.getBroker(), user));
+        return response(account, user, account.getLockedToken() != null || hasKey(account.getBroker(), user), false);
     }
 
-    private BrokerResponse response(BrokerAccount account, LoggedInUser user, boolean connected) {
+    private BrokerResponse response(BrokerAccount account, LoggedInUser user, boolean connected, boolean silent) {
         Broker broker = account.getBroker();
-        return new BrokerResponse(broker, broker.getLabel(), connected, hasKey(broker, user), account.getShares(),
+        return new BrokerResponse(broker, broker.getLabel(), connected, hasKey(broker, user), silent, account.getShares(),
             account.getCash(), account.getReadAt());
     }
 

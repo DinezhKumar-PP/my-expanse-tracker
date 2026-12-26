@@ -189,7 +189,8 @@ the overview, each time you open the page or press **Refresh**.
   not. Shares you buy today are listed by the brokers from the next day, and a share without a price counts at what
   you paid for it.
 - These are investments, not income or spending: the ledger and what you kept stay as they are.
-- When a token has expired, the last amounts stay, with their date, until you paste a new one.
+- When a broker does not answer, or its token has expired, the last known amount stays and counts as before, with the time
+  it is from. The page tries again by itself, first after 20 seconds and then with longer and longer pauses.
 - Groww wants you to approve its API key every day, on the page where you made it. The overview has a link to it. When you
   come back from there, the app gets the day's token itself. It asks for no more than 40 a day, because Groww hands out
   150 and other programs may share the key.

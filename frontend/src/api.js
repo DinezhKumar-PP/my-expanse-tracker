@@ -65,9 +65,10 @@ export const categories = () => request('GET', '/categories')
 export const years = (profile) => request('GET', within(profile, '/years'))
 export const yearSummary = (profile, year) => request('GET', within(profile, `/years/${year}`))
 
-// The money at each broker: { code, label, connected, hasKey, shares, cash, readAt }. The last three are null until a token
-// has worked, and stay as they were when it stops working. With an API key the backend gets each day's token itself, once
-// the day's access has been approved at the broker. Every call answers with the broker as it is afterwards.
+// The money at each broker: { code, label, connected, hasKey, silent, shares, cash, readAt }. The last three are null until a
+// token has worked. When it stops working, or while the broker is silent because it does not answer, they are the last known
+// ones. With an API key the backend gets each day's token itself, once the day's access has been approved at the broker.
+// Every call answers with the broker as it is afterwards.
 export const brokers = () => request('GET', '/brokers')
 export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/token`, { token })
 export const connectWithKey = (code, key, secret) => request('PUT', `/brokers/${code}/key`, { key, secret })
