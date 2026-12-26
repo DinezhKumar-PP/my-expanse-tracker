@@ -45,6 +45,9 @@ Open http://localhost:5174 when the link appears, after about half a minute. Pre
 Create an account, or press **Open the demo account** on the login page to see a few years of sample entries. It gets
 new ones by itself as the days pass.
 
+Every account has a username of its own. You can log in with it or with your email. The menu under the round button at
+the top right shows it.
+
 ## Open it from anywhere
 
 While the app runs, a second terminal can give it a public address, through a free Cloudflare tunnel:
@@ -153,6 +156,13 @@ next to your other databases.
 and only from this PC. The backend creates the tables when it starts: see
 [schema.sql](backend/src/main/resources/schema.sql).
 
+**A database from before 26 December 2026** has no usernames yet. Stop the app and run this once. It gives every account
+what comes before the @ in its email:
+
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source db/add-username.sql"
+```
+
 **Start again from scratch:** stop the app, run `DROP DATABASE expense_tracker;` in Workbench, then `db/setup.sql`
 again, and `npm start`.
 
@@ -174,7 +184,7 @@ not need to be running.
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
-| `db` | Creates the database and the app's MySQL user. |
+| `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` brings an older database up to date. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |
 
 ## Animation

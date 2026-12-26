@@ -40,8 +40,8 @@ export const register = (account) => request('POST', '/auth/register', account)
 export const logout = () => request('POST', '/auth/logout')
 export const changePassword = (passwords) => request('PUT', '/auth/password', passwords)
 
-export async function login(email, password) {
-  await request('POST', '/auth/login', new URLSearchParams({ email, password }))
+export async function login(emailOrUsername, password) {
+  await request('POST', '/auth/login', new URLSearchParams({ login: emailOrUsername, password }))
   return me()
 }
 

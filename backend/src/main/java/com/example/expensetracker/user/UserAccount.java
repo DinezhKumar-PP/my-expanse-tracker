@@ -14,6 +14,7 @@ public class UserAccount {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
+    private String username;
     private String email;
     private String passwordHash;
 
@@ -21,8 +22,9 @@ public class UserAccount {
         // for JPA
     }
 
-    UserAccount(String name, String email, String passwordHash) {
+    UserAccount(String name, String username, String email, String passwordHash) {
         this.name = name;
+        this.username = username;
         this.email = email;
         this.passwordHash = passwordHash;
     }
@@ -33,6 +35,10 @@ public class UserAccount {
 
     public String getName() {
         return name;
+    }
+
+    public String getUsername() {
+        return username;
     }
 
     public String getEmail() {

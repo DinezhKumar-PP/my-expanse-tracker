@@ -149,7 +149,7 @@ function Account({ user, view, onOptions, onLogout }) {
         {user.name.trim().charAt(0).toUpperCase()}
       </button>
       <div ref={menu} id={id} popover="auto" className="account-menu glass">
-        <p><strong>{user.name}</strong><span>{user.email}</span></p>
+        <p><strong>{user.name}</strong><span>Username: {user.username}</span><span>{user.email}</span></p>
         <motion.a
           href="#past"
           className="button wide"

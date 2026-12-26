@@ -83,7 +83,7 @@ class DemoData {
         }
         transaction.executeWithoutResult(status -> {
             Long userId = accounts.findByEmail(email).map(UserAccount::getId)
-                .orElseGet(() -> users.register("Demo User", email, password).getId());
+                .orElseGet(() -> users.register("Demo User", email.split("@")[0], email, password).getId());
             addSample(userId, firstEmptyDay(userId, today), today);
             addTargets(userId, today);
         });

@@ -20,10 +20,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -146,12 +151,57 @@ class ExpenseTrackerApiTests {
         Response me = browser.get("/api/auth/me");
         assertThat(me.status()).isEqualTo(200);
         assertThat(me.body().get("name").asString()).isEqualTo("Asha");
+        assertThat(me.body().get("email").asString()).isEqualTo(email);
         assertThat(me.body().has("passwordHash")).isFalse();
 
         assertThat(browser.send("POST", "/api/auth/logout", null).status()).isEqualTo(204);
         assertThat(browser.get("/api/auth/me").body().isNull()).isTrue();
         assertThat(browser.get("/api/years").status()).isEqualTo(401);
         assertThat(browser.login(email, PASSWORD).status()).isEqualTo(204); // and back in again
+    }
+
+    @Test
+    void aUsernameIsUniqueAndLogsInToo() {
+        Browser browser = new Browser();
+        String email = newEmail();
+        Response profile = browser.register("Asha", " Asha.V_7 ", email, PASSWORD);
+        assertThat(profile.status()).isEqualTo(201);
+        assertThat(profile.body().get("username").asString()).isEqualTo("asha.v_7");
+
+        assertThat(browser.login("asha.v_7", "wrong-password").status()).isEqualTo(401);
+        assertThat(browser.login("asha.v", PASSWORD).status()).isEqualTo(401);
+        assertThat(browser.login(" ASHA.v_7", PASSWORD).status()).isEqualTo(204);
+        assertThat(browser.get("/api/auth/me").body()).isEqualTo(profile.body());
+        assertThat(browser.login(email, PASSWORD).status()).isEqualTo(204);
+
+        Response taken = browser.register("Someone else", "ASHA.V_7", newEmail(), PASSWORD);
+        assertThat(taken.status()).isEqualTo(409);
+        assertThat(taken.fieldError("username")).isEqualTo("This username is taken");
+
+        Map.of(
+            "", "Use at least 3 characters",
+            "ab", "Use at least 3 characters",
+            "a".repeat(31), "Use 30 characters or fewer",
+            "asha verma", "Use only letters, numbers, dots, dashes and underscores",
+            "somebody@example.com", "Use only letters, numbers, dots, dashes and underscores"
+        ).forEach((username, message) -> {
+            Response refused = browser.register("Someone else", username, newEmail(), PASSWORD);
+            assertThat(refused.status()).as(username).isEqualTo(400);
+            assertThat(refused.fieldError("username")).isEqualTo(message);
+        });
+        Response none = browser.send("POST", "/api/auth/register", Map.of("name", "Asha", "email", newEmail(), "password", PASSWORD));
+        assertThat(none.fieldError("username")).isEqualTo("Choose a username");
+    }
+
+    @Test
+    void onlyOneGetsAUsernameThatManyWantAtTheSameMoment() throws InterruptedException {
+        try (ExecutorService people = Executors.newFixedThreadPool(6)) {
+            Callable<Response> signUp = () -> new Browser().register("Asha", "wanted-by-many", newEmail(), PASSWORD);
+            List<Response> answers = people.invokeAll(Collections.nCopies(6, signUp)).stream().map(Future::resultNow).toList();
+            assertThat(answers).extracting(Response::status).containsOnlyOnce(201).containsOnly(201, 409);
+            assertThat(answers).filteredOn(answer -> answer.status() == 409)
+                .allMatch(answer -> answer.fieldError("username").equals("This username is taken"));
+        }
     }
 
     @Test
@@ -169,11 +219,12 @@ class ExpenseTrackerApiTests {
     void guessingAPasswordClosesTheLoginForAWhile() {
         String email = newEmail();
         Browser stranger = new Browser();
-        stranger.register("Asha", email, PASSWORD);
+        stranger.register("Asha", "often.guessed", email, PASSWORD);
         stranger.fromOutside = true;
-        for (int guess = 1; guess <= 10; guess++) {
-            assertThat(stranger.login(email, "guess-number-" + guess).status()).isEqualTo(401);
+        for (int guess = 1; guess <= 10; guess++) { // it does not help to take turns
+            assertThat(stranger.login(guess % 2 == 0 ? email : "often.guessed", "guess-number-" + guess).status()).isEqualTo(401);
         }
+        assertThat(stranger.login("often.guessed", PASSWORD).status()).isEqualTo(403);
         Response closed = stranger.login(" " + email.toUpperCase(Locale.ROOT), PASSWORD); // now even the right one is refused
         assertThat(closed.status()).isEqualTo(403);
         assertThat(closed.fieldError("form")).isEqualTo("Too many wrong passwords. Wait 15 minutes, then try again");
@@ -188,7 +239,7 @@ class ExpenseTrackerApiTests {
     @Test
     void visitorsOnlyLookAtTheDemoAccount() {
         Browser demo = new Browser();
-        demo.register("Demo User", "demo@example.com", PASSWORD);
+        demo.register("Demo User", "demo", "demo@example.com", PASSWORD);
         demo.login("demo@example.com", PASSWORD);
         String rent = "/api/expenses/" + demo.addExpense("Rent", "HOUSING", "18500", "2026-12-01").body().get("id").asLong();
         JsonNode year = demo.get("/api/years/2026").body();
@@ -196,8 +247,10 @@ class ExpenseTrackerApiTests {
         assertThat(demo.get("/api/brokers").status()).isEqualTo(200);
 
         demo.fromOutside = true;
-        assertThat(demo.login(" Demo@Example.com", PASSWORD).status()).isEqualTo(204);
-        assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
+        for (String login : List.of(" Demo@Example.com", "Demo")) {
+            assertThat(demo.login(login, PASSWORD).status()).isEqualTo(204);
+            assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
+        }
         for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026", "/api/targets")) {
             assertThat(demo.get(open).status()).as(open).isEqualTo(200);
         }
@@ -812,7 +865,11 @@ class ExpenseTrackerApiTests {
     }
 
     private static String newEmail() {
-        return "user-" + UUID.randomUUID() + "@example.com";
+        return newUsername() + "@example.com";
+    }
+
+    private static String newUsername() {
+        return "user-" + UUID.randomUUID().toString().substring(0, 18);
     }
 
     private static void assertMoney(JsonNode broker, String shares, String cash) {
@@ -863,11 +920,15 @@ class ExpenseTrackerApiTests {
         }
 
         Response register(String name, String email, String password) {
-            return send("POST", "/api/auth/register", Map.of("name", name, "email", email, "password", password));
+            return register(name, newUsername(), email, password);
         }
 
-        Response login(String email, String password) {
-            String form = "email=" + URLEncoder.encode(email, StandardCharsets.UTF_8)
+        Response register(String name, String username, String email, String password) {
+            return send("POST", "/api/auth/register", Map.of("name", name, "username", username, "email", email, "password", password));
+        }
+
+        Response login(String emailOrUsername, String password) {
+            String form = "login=" + URLEncoder.encode(emailOrUsername, StandardCharsets.UTF_8)
                 + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8);
             return exchange(request("/api/auth/login")
                 .header("Content-Type", "application/x-www-form-urlencoded")

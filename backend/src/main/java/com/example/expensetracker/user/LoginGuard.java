@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Checks the password at every login, and slows down guessing, for an app that has a public address (npm run share).
- * It goes by the account that was found, not by how its email was typed.
+ * It goes by the account that was found, not by what was typed, which can be its email or its username.
  */
 @Component
 class LoginGuard extends DaoAuthenticationProvider {

@@ -46,7 +46,7 @@ class SecurityConfig {
             .csrf(CsrfConfigurer::spa)
             .formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
-                .usernameParameter("email")
+                .usernameParameter("login") // an email or a username
                 .successHandler((request, response, user) ->
                     response.setStatus(HttpStatus.NO_CONTENT.value()))
                 .failureHandler((request, response, failure) -> {

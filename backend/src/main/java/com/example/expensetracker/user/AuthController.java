@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,11 @@ class AuthController {
         @Size(max = 80, message = "Use 80 characters or fewer")
         String name,
 
+        @NotNull(message = "Choose a username")
+        @Size(min = 3, message = "Use at least 3 characters")
+        @Size(max = 30, message = "Use 30 characters or fewer")
+        @Pattern(regexp = "[A-Za-z0-9._-]*", message = "Use only letters, numbers, dots, dashes and underscores")
+        String username,
         @NotBlank(message = "Enter your email")
         @Email(message = "Enter a valid email address")
         @Size(max = 254, message = "Use 254 characters or fewer")
@@ -37,6 +43,10 @@ class AuthController {
         @NotNull(message = "Enter a password")
         @Size(min = 8, message = "Use at least 8 characters")
         String password) {
+
+        RegisterRequest {
+            username = username == null ? null : username.strip(); // the keyboards of phones like to add a space
+        }
     }
 
     record PasswordRequest(
@@ -48,7 +58,11 @@ class AuthController {
         String newPassword) {
     }
 
-    record Profile(String name, String email, boolean lookOnly) {
+    record Profile(String name, String username, String email, boolean lookOnly) {
+
+        Profile(UserAccount account, boolean lookOnly) {
+            this(account.getName(), account.getUsername(), account.getEmail(), lookOnly);
+        }
     }
 
     private final UserService users;
@@ -64,14 +78,16 @@ class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     Profile register(@Valid @RequestBody RegisterRequest request) {
-        UserAccount account = users.register(request.name(), request.email(), request.password());
-        return new Profile(account.getName(), account.getEmail(), false);
+        return new Profile(users.register(request.name(), request.username(), request.email(), request.password()), false);
     }
 
     /** Who is logged in. Visitors get an empty answer. */
     @GetMapping("/me")
     Profile me(@AuthenticationPrincipal LoggedInUser user, HttpServletRequest request) {
-        return user == null ? null : new Profile(user.getName(), user.getEmail(), visitors.mayOnlyLook(request));
+        if (user == null) {
+            return null;
+        }
+        return users.find(user.getId()).map(account -> new Profile(account, visitors.mayOnlyLook(request))).orElse(null);
     }
 
     /** Changes the password and logs out every other browser, in case someone else was using the account. */

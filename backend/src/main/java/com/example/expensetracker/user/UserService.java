@@ -2,6 +2,7 @@ package com.example.expensetracker.user;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
 
 import com.example.expensetracker.ApiErrors;
 
@@ -11,7 +12,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.ErrorResponseException;
 
 @Service
 public class UserService {
@@ -27,18 +27,21 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public UserAccount register(String name, String email, String password) {
+    public UserAccount register(String name, String username, String email, String password) {
         checkLength("password", password);
-        String normalizedEmail = normalize(email);
-        if (accounts.existsByEmail(normalizedEmail)) {
-            throw emailTaken();
-        }
+        UserAccount account = new UserAccount(name.strip(), normalize(username), normalize(email), passwordEncoder.encode(password));
+        checkIsFree(account);
         try {
-            return accounts.save(new UserAccount(name.strip(), normalizedEmail, passwordEncoder.encode(password)));
+            return accounts.save(account);
         }
         catch (DataIntegrityViolationException e) {
-            throw emailTaken(); // someone registered the same email a moment earlier
+            checkIsFree(account); // someone took the username or the email a moment earlier
+            throw e;
         }
+    }
+
+    Optional<UserAccount> find(Long userId) {
+        return accounts.findById(userId);
     }
 
     /** Asks for the current password, because a browser that was left open is not proof of who is using it. */
@@ -55,11 +58,24 @@ public class UserService {
         accounts.save(account);
     }
 
-    /** The account someone is trying to log in to. LoginGuard checks the password. */
-    UserDetails findForLogin(String email) {
-        return accounts.findByEmail(normalize(email))
+    /**
+     * The account someone is trying to log in to, with its email or its username. Only an email has an @. LoginGuard checks
+     * the password.
+     */
+    UserDetails findForLogin(String emailOrUsername) {
+        String wanted = normalize(emailOrUsername);
+        return (wanted.contains("@") ? accounts.findByEmail(wanted) : accounts.findByUsername(wanted))
             .map(LoggedInUser::new)
-            .orElseThrow(() -> new UsernameNotFoundException("No account with this email"));
+            .orElseThrow(() -> new UsernameNotFoundException("No account with this email or username"));
+    }
+
+    private void checkIsFree(UserAccount account) {
+        if (accounts.existsByUsername(account.getUsername())) {
+            throw ApiErrors.forField(HttpStatus.CONFLICT, "username", "This username is taken");
+        }
+        if (accounts.existsByEmail(account.getEmail())) {
+            throw ApiErrors.forField(HttpStatus.CONFLICT, "email", "This email already has an account");
+        }
     }
 
     private static void checkLength(String field, String password) {
@@ -68,11 +84,7 @@ public class UserService {
         }
     }
 
-    private static String normalize(String email) {
-        return email.strip().toLowerCase(Locale.ROOT);
-    }
-
-    private static ErrorResponseException emailTaken() {
-        return ApiErrors.forField(HttpStatus.CONFLICT, "email", "This email already has an account");
+    private static String normalize(String emailOrUsername) {
+        return emailOrUsername.strip().toLowerCase(Locale.ROOT);
     }
 }

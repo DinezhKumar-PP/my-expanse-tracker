@@ -4,9 +4,11 @@
 CREATE TABLE IF NOT EXISTS users (
     id            BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
     name          VARCHAR(80)  NOT NULL,
+    username      VARCHAR(30)  NOT NULL, -- without an @, so that nobody can take somebody else's email for it
     email         VARCHAR(254) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_users_username UNIQUE (username),
     CONSTRAINT uk_users_email UNIQUE (email)
 );
 

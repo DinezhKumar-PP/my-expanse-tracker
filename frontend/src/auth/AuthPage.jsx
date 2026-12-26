@@ -29,7 +29,7 @@ export default function AuthPage({ notice, onLogin }) {
 
   useEffect(() => moveSun(0), [])
 
-  async function attempt(action, refused = 'That email and password don’t match. Check both and try again.') {
+  async function attempt(action, refused = 'That login and password don’t match. Check both and try again.') {
     setErrors({})
     setBusy(true)
     try {
@@ -48,16 +48,16 @@ export default function AuthPage({ notice, onLogin }) {
 
   function submit(event) {
     event.preventDefault()
-    const { name, email, password } = Object.fromEntries(new FormData(event.currentTarget))
+    const { login, password, ...account } = Object.fromEntries(new FormData(event.currentTarget))
     attempt(async () => {
-      if (signingUp) await api.register({ name, email, password })
-      return api.login(email, password)
+      if (signingUp) await api.register({ ...account, password })
+      return api.login(signingUp ? account.email : login, password)
     })
   }
 
   /** The demo account is like any other: once its password has been changed, only the new one opens it. */
   async function openDemo() {
-    form.current.elements.email.value = DEMO_EMAIL
+    form.current.elements[signingUp ? 'email' : 'login'].value = DEMO_EMAIL
     await attempt(() => api.login(DEMO_EMAIL, DEMO_PASSWORD), 'The demo account’s password was changed. Log in with the new one.')
   }
 
@@ -95,25 +95,47 @@ export default function AuthPage({ notice, onLogin }) {
       </motion.div>
 
       <Card as="main" className="auth-card">
-        <form ref={form} onSubmit={submit} onInput={brighten}>
+        {/* a new account is checked by the server, which knows what is wrong with each field */}
+        <form ref={form} onSubmit={submit} onInput={brighten} noValidate={signingUp}>
           <h1>{signingUp ? 'Create your account' : 'Log in'}</h1>
           {notice && !signingUp && <p className="notice" role="status">{notice}</p>}
 
           <AnimatePresence initial={false}>
             {signingUp && (
               <motion.div
-                key="name"
-                className="folding"
+                key="new"
+                className="folding auth-new"
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={SOFT}
               >
                 <Field label="Name" name="name" autoComplete="name" required maxLength={80} error={errors.name} />
+                <Field
+                  label="Username"
+                  name="username"
+                  autoComplete="nickname"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  maxLength={30}
+                  hint="At least 3 letters or numbers, no spaces"
+                  error={errors.username}
+                />
               </motion.div>
             )}
           </AnimatePresence>
-          <Field label="Email" name="email" type="email" autoComplete="username" required error={errors.email} />
+          <Field
+            label={signingUp ? 'Email' : 'Email or username'}
+            name={signingUp ? 'email' : 'login'}
+            type={signingUp ? 'email' : 'text'}
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            error={errors.email}
+          />
           <Field
             key={signingUp ? 'new' : 'current'}
             label="Password"
