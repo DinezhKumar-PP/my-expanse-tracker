@@ -90,8 +90,8 @@ As in most expense trackers, there are three kinds of entries:
 - An expense is a **debit** and income is a **credit**. Money you invest is a debit as well, and money you take out of
   savings is a credit. The balance after each line is marked **Cr** when money is left over, and **Dr** when more has
   gone out than came in.
-- Each year opens with the balance the year before it closed with. To start from money you already have, add it
-  as income.
+- A new year gets its tab by itself on 1 January. Each year opens with the balance the year before it closed with. To
+  start from money you already have, add it as income.
 - Pick a month to see only that month, with the balance brought forward from the months before it.
 - Pick a category, or search, to add up only the entries that match, starting from zero.
 

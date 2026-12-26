@@ -282,7 +282,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .dateline { font-size: 1rem; font-weight: 520; text-shadow: 0 1px 0.75rem rgb(6 10 30 / 0.55); }
 .controls { display: flex; align-items: center; gap: 0.6rem; }
 .in-bar { display: none; }
-.years { max-width: 19rem; overflow-x: auto; scrollbar-width: none; }
+.years { max-width: 19rem; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
 
 .headline { grid-column: 1 / -1; font-size: clamp(2.3rem, 4.25rem, 9vw); font-weight: 640; letter-spacing: -0.052em; line-height: 1.08; text-shadow: 0 0.2rem 2.2rem rgb(6 10 30 / 0.45); }
 .headline-words { display: inline-block; }
@@ -399,8 +399,12 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .toasts { bottom: calc(5.7rem + env(safe-area-inset-bottom)); }
 }
 
+@media (max-width: 24.5rem) {
+  .years .pill { padding-inline: 0.8rem; } /* so that four years fit */
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .slide-label { color: #fff; background: none; }
 }
 

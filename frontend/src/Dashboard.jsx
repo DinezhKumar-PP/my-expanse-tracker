@@ -9,6 +9,7 @@ import Header from './Header.jsx'
 import { sunHeight, yearFlow } from './insights.js'
 import { ledgerFor, NO_FILTERS } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
+import { useNewDay } from './newDay.js'
 import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import { moveSun, touchWater } from './scene/sky.js'
@@ -68,6 +69,15 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const add = (type) => setDialog({ action: 'add', type })
   const edit = (entry) => setDialog({ action: 'edit', type: entry.type, entry })
   const remove = (entry) => setDialog({ action: 'delete', type: entry.type, entry })
+
+  // A page that stays open overnight moves on to the new day and, in January, to the new year
+  useNewDay((before) => {
+    if (year === yearOf({ date: before })) {
+      setYear(thisYear())
+      setPickedMonth(null)
+    }
+    reload()
+  })
 
   /** Brings an entry that was just written down into view. */
   function show(saved) {
