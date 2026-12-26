@@ -133,9 +133,7 @@ class DemoData {
         int thisYear = today.getYear();
         BigDecimal less = BigDecimal.valueOf(50_000);
         targets.set(userId, thisYear, sampleTarget(thisYear).subtract(less), at(today.minusDays(340), 20, 12));
-        targets.set(userId, thisYear + 3, sampleTarget(thisYear + 2), at(today.minusDays(340), 20, 14));
         targets.set(userId, thisYear, sampleTarget(thisYear), at(today.minusDays(170), 9, 47));
-        targets.remove(userId, thisYear + 3, at(today.minusDays(116), 18, 5));
         targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4).subtract(less), at(today.minusDays(43), 13, 31));
         targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4), at(today.minusDays(19), 21, 26));
     }

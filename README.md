@@ -135,11 +135,14 @@ it on the overview, each time you open the page or press **Refresh**.
   ₹5,00,000.
 - **Needed a month** is what is still missing, spread over the months that are left, with the current one.
 - **Your pace** is the average you put in per month, over the last 12 full months or since you began. The dots on the
-  ring show where it leads. When that is far enough, the target is on track.
+  ring show where it leads. That gives the verdict: **behind** if it is not enough to get there in time, **on track** if it
+  is, and **ahead** if it leads to a tenth more than the target or the target is reached already.
 - Gains and losses to come are not counted.
 - There is one target for a future year at a time. On 1 January of that year it becomes the target for this year.
-- The **audit history** below has a line for every target that was added, changed or removed, with the time, the old and
-  the new target. The app has no way to edit it. In the database it is the table `portfolio_target_audit`.
+- The **audit history** below has a line for every time a target was set, changed or removed: first those of the target for
+  this year, then those for the future year. Each line says how much of that amount is reached today, and the verdict on it.
+  So the line of the initial target shows how you stand against what you wanted at first. The app has no way to edit the
+  history. In the database it is the table `portfolio_target_audit`.
 
 ## The database
 

@@ -6,19 +6,20 @@ import { monthFlows, sumOf } from './insights.js'
 
 const MONTHS_BACK = 12 // a whole year, so that a bonus or a yearly deposit counts, too
 const A_BIT = 1e-6 // more than what gets lost in a division
+const WELL_ABOVE = 1.1 // a tenth more than the target
 
 export const now = () => ({ year: thisYear(), month: thisMonth(), day: dayOf({ date: today() }) })
 
 /**
  * What the targets are measured by. worth: the money at the brokers or, as long as none was read, what was put in according
- * to the ledger. read: the brokers that were read. pace: none until the entries of this year are there.
+ * to the ledger. read: the brokers that were read. pace: not known until the entries of this year are there.
  */
 export function portfolioOf(data, brokers, { year, month }) {
   const read = brokers.filter(({ readAt }) => readAt)
   return {
     read,
     worth: read.length > 0 ? sumOf(read.flatMap(({ shares, cash }) => [shares, cash])) : putIn(data.years, year),
-    pace: data.summary.year === year ? paceOf(data, month) : { usual: 0, soFar: 0 },
+    pace: data.summary.year === year ? paceOf(data, month) : { usual: 0, soFar: 0, isUnknown: true },
   }
 }
 
@@ -43,21 +44,26 @@ export function putIn(years, thisYear) {
 /**
  * How far investments with this worth are on the way to a target at the end of a year.
  * share: 0.84 for 84%, months: those that are left, with the current one, perMonth: what each of them needs,
- * ahead: the worth at the end of that year if the pace stays as it is, arrival: the month in which that is enough
+ * expected: the worth at the end of that year if the pace stays as it is, arrival: the month in which that is enough,
+ * verdict: 'Behind' if it will not be enough, 'On track' if it will, and 'Ahead' if it will be well above or is there already
  */
-export function progressOf({ year, amount }, worth, { usual, soFar }, now) {
+export function progressOf({ year, amount }, worth, { usual, soFar, isUnknown }, now) {
   const have = Math.max(0, worth)
   const toGo = Math.max(0, sumOf([amount, -have]))
   const months = (year - now.year) * 12 + 13 - now.month
   const thisMonth = Math.max(0, usual - soFar) // what usually still comes
-  const ahead = usual > 0 ? sumOf([have, thisMonth, usual * (months - 1)]) : have
+  const expected = usual > 0 ? sumOf([have, thisMonth, usual * (months - 1)]) : have
+  let verdict = expected < amount ? 'Behind' : 'On track'
+  if (toGo === 0 || expected / amount > WELL_ABOVE - A_BIT) verdict = 'Ahead'
+  else if (isUnknown) verdict = null
   return {
     share: have / amount,
     toGo,
     months,
     perMonth: toGo / months,
-    ahead,
-    arrival: toGo > 0 && ahead >= amount ? monthAfter(now, Math.max(0, Math.ceil((toGo - thisMonth) / usual - A_BIT))) : null,
+    expected,
+    arrival: toGo > 0 && expected >= amount ? monthAfter(now, Math.max(0, Math.ceil((toGo - thisMonth) / usual - A_BIT))) : null,
+    verdict,
   }
 }
 
@@ -68,6 +74,24 @@ function monthAfter({ year, month }, count) {
 
 /** Whole percent, but 100 only once a target is reached. */
 export const percentOf = (share) => Math.floor(share * 100 + A_BIT)
+export const percentInWords = (percent) => (percent > 999 ? '>999%' : `${percent}%`)
+
+/**
+ * The audit history, told target by target: this year's, then the later one, then those that were removed or whose year is
+ * over. lines: the latest change first and what the target was at the beginning last, year: the one it is for since then
+ */
+export function storiesOf(history, now) {
+  const stories = []
+  for (const line of history.toReversed()) {
+    let story = stories.find(({ year, isRemoved }) => year === line.oldYear && !isRemoved)
+    if (!story) stories.push(story = { id: line.id, lines: [] })
+    story.lines.unshift(line)
+    story.year = line.newYear ?? line.oldYear
+    story.isRemoved = line.status === 'REMOVED'
+    story.counts = !story.isRemoved && story.year >= now.year
+  }
+  return stories.sort((a, b) => b.counts - a.counts || (a.counts ? a.year - b.year : b.lines[0].id - a.lines[0].id))
+}
 
 /** "5 days", "8 months" or "4 years 2 months": what is left of the time until a year is over. */
 export function timeLeft(year, now, daysLeft) {

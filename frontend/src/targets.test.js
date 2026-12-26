@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrivalInWords, paceOf, percentOf, progressOf, putIn, timeLeft } from './targets.js'
+import { arrivalInWords, paceOf, percentOf, progressOf, putIn, storiesOf, timeLeft } from './targets.js'
 
 const put = (date, amount) => ({ type: 'investment', date, amount })
 const took = (date, amount) => ({ type: 'withdrawal', date, amount })
@@ -25,10 +25,10 @@ test('what was put in counts up to this year', () => {
 
 test('a target is as far away as the months that are left', () => {
   const thisYear = progressOf({ year: 2026, amount: 400000 }, 336200, { usual: 4000, soFar: 4000 }, december)
-  assert.deepEqual(thisYear, { share: 0.8405, toGo: 63800, months: 1, perMonth: 63800, ahead: 336200, arrival: null })
+  assert.deepEqual(thisYear, { share: 0.8405, toGo: 63800, months: 1, perMonth: 63800, expected: 336200, arrival: null, verdict: 'Behind' })
 
   const later = progressOf({ year: 2030, amount: 1000000 }, 336200, { usual: 4000, soFar: 4000 }, december)
-  assert.deepEqual([later.toGo, later.months, later.ahead, later.arrival], [663800, 49, 528200, null])
+  assert.deepEqual([later.toGo, later.months, later.expected, later.arrival], [663800, 49, 528200, null])
   assert.equal(Math.ceil(later.perMonth), 13547)
 })
 
@@ -46,8 +46,8 @@ test('the pace says when a target is reached, with what still comes this month',
 
 test('without a pace, and with more taken out than put in, nothing is expected', () => {
   for (const usual of [0, -50]) {
-    const { ahead, arrival, toGo } = progressOf({ year: 2030, amount: 1000 }, 200, { usual, soFar: 0 }, march)
-    assert.deepEqual([ahead, arrival, toGo], [200, null, 800])
+    const { expected, arrival, toGo, verdict } = progressOf({ year: 2030, amount: 1000 }, 200, { usual, soFar: 0 }, march)
+    assert.deepEqual([expected, arrival, toGo, verdict], [200, null, 800, 'Behind'])
   }
   assert.deepEqual(progressOf({ year: 2026, amount: 1000 }, -300, { usual: 0, soFar: 0 }, december).toGo, 1000)
 })
@@ -73,4 +73,35 @@ test('the month of arrival names its year only when that is a later one', () => 
     [{ year: 2026, month: 3 }, { year: 2026, month: 8 }, { year: 2029, month: 8 }].map((when) => arrivalInWords(when, march)),
     ['this month', 'in August', 'in August 2029'],
   )
+})
+
+test('the verdict says where the pace leads until the end of the year', () => {
+  const verdict = (amount, { worth = 1000, year = 2026, pace = { usual: 100, soFar: 100 } } = {}) =>
+    progressOf({ year, amount }, worth, pace, march).verdict // 9 more months: the pace leads to 1900
+  assert.deepEqual([2500, 1900.01, 1900, 1800, 1728].map((amount) => verdict(amount)), ['Behind', 'Behind', 'On track', 'On track', 'On track'])
+  assert.deepEqual([1900 / 1.1, 1500, 1000, 10].map((amount) => verdict(amount)), ['Ahead', 'Ahead', 'Ahead', 'Ahead'])
+  assert.equal(verdict(2500, { year: 2027 }), 'Ahead') // with a year more
+  assert.equal(verdict(1500, { year: 2025 }), 'Behind') // that year is over
+  const isUnknown = { usual: 0, soFar: 0, isUnknown: true }
+  assert.deepEqual([verdict(1001, { pace: isUnknown }), verdict(1000, { pace: isUnknown })], [null, 'Ahead'])
+})
+
+test('the history is told target by target', () => {
+  let id = 0
+  const added = (newYear, newAmount) => ({ id: ++id, status: 'ADDED', oldYear: null, oldAmount: null, newYear, newAmount })
+  const changed = (oldYear, oldAmount, newYear, newAmount) => ({ id: ++id, status: 'CHANGED', oldYear, oldAmount, newYear, newAmount })
+  const removed = (oldYear, oldAmount) => ({ id: ++id, status: 'REMOVED', oldYear, oldAmount, newYear: null, newAmount: null })
+  const history = [
+    added(2025, 10), added(2029, 20), // 1, 2
+    added(2026, 30), changed(2026, 30, 2026, 40), removed(2026, 40), // 3, 4, 5
+    changed(2029, 20, 2030, 25), added(2026, 50), changed(2030, 25, 2030, 60), // 6, 7, 8
+  ].reverse()
+  const told = storiesOf(history, march).map(({ id, year, counts, isRemoved, lines }) => [id, year, counts, isRemoved, lines.map((line) => line.id)])
+  assert.deepEqual(told, [
+    [7, 2026, true, false, [7]],
+    [2, 2030, true, false, [8, 6, 2]], // the one that moved
+    [3, 2026, false, true, [5, 4, 3]],
+    [1, 2025, false, false, [1]],
+  ])
+  assert.deepEqual(storiesOf([], march), [])
 })

@@ -36,10 +36,11 @@
 .target-parts > .button { grid-area: change; align-self: end; }
 .target-title { grid-area: title; align-self: center; justify-self: start; }
 .target-title h2 { font-size: 2.6rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
-.target-state { margin-top: 0.4rem; }
-.target-state::before, .audit-status::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.45rem; border-radius: 50%; background: var(--dot, var(--warm)); }
-.target-state[data-good='true'], .audit-status[data-status='ADDED'] { --dot: #2fd08a; }
-.audit-status[data-status='REMOVED'] { --dot: #ff8f8f; }
+.verdict { white-space: nowrap; }
+.verdict::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.45rem; border-radius: 50%; background: var(--dot, var(--warm)); }
+.verdict[data-verdict='On track'] { --dot: #2fd08a; }
+.verdict[data-verdict='Ahead'] { --dot: #62c1ff; }
+.target-title .verdict { margin-top: 0.4rem; }
 .target-amount { grid-area: amount; margin-top: 0.7rem; font-size: 1.75rem; font-weight: 640; letter-spacing: -0.04em; line-height: 1.2; }
 .target-amount span:last-child { white-space: nowrap; }
 .target-amount > span:last-child { font-size: 0.72em; font-weight: 520; letter-spacing: -0.02em; color: var(--ink-soft); }
@@ -68,28 +69,32 @@
 /* What happened to them */
 
 .history { grid-column: 1 / -1; }
+.history .note { text-wrap: balance; }
 .audit { width: 100%; margin-top: 0.4rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .audit :is(th, td) { padding: 0.7rem 1rem 0.7rem 0; border-bottom: 1px solid rgb(255 255 255 / 0.12); text-align: left; }
 .audit :is(th, td):last-child { padding-right: 0; }
 .audit tbody tr:last-child td { border-bottom: 0; }
-.audit th { padding-block: 0.5rem; border-bottom-color: rgb(255 255 255 / 0.32); font-size: 0.86rem; font-weight: 560; color: var(--ink-soft); }
+.audit thead th { padding-block: 0.5rem; border-bottom-color: rgb(255 255 255 / 0.32); font-size: 0.86em; font-weight: 560; color: var(--ink-soft); }
+.audit .audit-target { padding-top: 1.3rem; border-bottom-color: rgb(255 255 255 / 0.32); font-size: 1.1em; font-weight: 500; }
+.audit-target strong { font-weight: 680; }
 .audit .amount { text-align: right; }
-.audit td.amount:last-child { font-weight: 640; }
-.audit-time, .was, .audit .old { color: var(--ink-soft); }
-.audit-time, .audit .amount { white-space: nowrap; }
-.was { display: block; font-size: 0.86em; font-weight: 440; }
-.old-below { display: none; }
-.history > .button { margin-top: 0.6rem; }
+.audit td strong { font-weight: 640; }
+.audit td.change, .audit-time, .change-below { color: var(--ink-soft); }
+.audit-time, .audit strong { white-space: nowrap; }
+.change-below { display: none; }
+.audit .audit-more { padding-block: 0; }
+.audit-more .link { width: 100%; min-height: 2.75rem; }
 @media (max-width: 47.5rem) {
   .audit-scroll { overflow: auto hidden; } /* hundreds of crores are too wide for the smallest phones */
   .audit { font-size: clamp(0.8rem, 3.5vw, 0.95rem); line-height: 1.35; letter-spacing: -0.015em; }
   .audit :is(th, td) { padding-right: clamp(0.3rem, 1.7vw, 1rem); vertical-align: top; }
-  .audit th { font-size: 0.9em; }
-  .audit .old { display: none; }
-  .audit-time { display: block; font-size: 0.86em; }
-  .audit-status { padding: 0; background: none; box-shadow: none; font-size: 1em; white-space: nowrap; }
-  .audit-status::before { width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; }
-  .old-below { display: block; }
+  .audit .change { display: none; }
+  .audit-time, .change-below { display: block; font-size: 0.86em; }
+  .audit .verdict { padding: 0; background: none; box-shadow: none; font-size: 1em; }
+  .audit .verdict::before { width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; }
+}
+@media (min-width: 47.501rem) {
+  .audit :is(th, td).amount { padding-right: 2.6rem; }
 }
 
 /* Setting one */

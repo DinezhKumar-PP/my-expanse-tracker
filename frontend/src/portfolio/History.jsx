@@ -1,67 +1,90 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { dayAndTime, money } from '../format.js'
+import { percentInWords, percentOf, progressOf, storiesOf } from '../targets.js'
 import Card from '../ui/Card.jsx'
 import { LINE, LINES } from '../ui/motion.js'
+import Verdict from './Verdict.jsx'
 
-const STATUSES = { ADDED: 'Added', CHANGED: 'Changed', REMOVED: 'Removed' }
-const AT_FIRST = 6 // lines, until someone asks for all of them
+const LATEST = 4 // changes of a target that are always shown, next to what it was at first
 
-/** What happened to the targets, the latest first. Nobody can edit it. */
-export default function History({ lines }) {
-  const [all, setAll] = useState(false)
+/** Every amount the targets were ever set to, and how the portfolio stands against it today. Nobody can edit it. */
+export default function History({ history, portfolio, today }) {
+  const stories = storiesOf(history, today)
   return (
     <Card flat className="history" aria-labelledby="history-heading">
-      <div className="card-heading">
-        <h2 id="history-heading">Audit history</h2>
-        {lines.length > 0 && <p className="note">{lines.length} {lines.length === 1 ? 'change' : 'changes'}</p>}
-      </div>
-      {lines.length === 0 && <p className="nothing">Nothing yet. When you set, change or remove a target, it is written down here.</p>}
-      {lines.length > 0 && (
-        <div className="audit-scroll">
-          <table className="audit" aria-labelledby="history-heading">
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Year</th>
-                <th scope="col">Status</th>
-                <th scope="col" className="amount old">Old target</th>
-                <th scope="col" className="amount">New target</th>
-              </tr>
-            </thead>
-            <motion.tbody variants={LINES}>
-              {(all ? lines : lines.slice(0, AT_FIRST)).map((line) => <Line key={line.id} line={line} />)}
-            </motion.tbody>
-          </table>
-        </div>
-      )}
-      {lines.length > AT_FIRST && (
-        <button type="button" className="button wide" onClick={() => setAll(!all)}>
-          {all ? 'Show only the latest' : `Show all ${lines.length} changes`}
-        </button>
+      <h2 id="history-heading">Audit history</h2>
+      {stories.length === 0 && <p className="nothing">Nothing yet. When you set, change or remove a target, it is written down here.</p>}
+      {stories.length > 0 && (
+        <>
+          <p className="note">How you stand today against every target you set.</p>
+          <div className="audit-scroll">
+            <table className="audit" aria-labelledby="history-heading">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col" className="change">Change</th>
+                  <th scope="col" className="amount">Target</th>
+                  <th scope="col" className="amount">Reached</th>
+                  <th scope="col">Verdict</th>
+                </tr>
+              </thead>
+              {stories.map((story) => <Story key={story.id} story={story} portfolio={portfolio} today={today} />)}
+            </table>
+          </div>
+        </>
       )}
     </Card>
   )
 }
 
-/** On a phone, the old amount has no column of its own and stands below the new one (see portfolio.css). */
-function Line({ line: { changedAt, status, oldYear, oldAmount, newYear, newAmount } }) {
-  const { day, time } = dayAndTime(changedAt)
+/** One target, with what it is now at the top and what it was at first at the bottom. */
+function Story({ story: { year, lines, counts, isRemoved }, portfolio, today }) {
+  const [all, setAll] = useState(false)
+  const between = all ? 0 : lines.length - LATEST - 1
+  const row = (line) => <Row key={line.id} line={line} year={year} counts={counts} portfolio={portfolio} today={today} />
+  return (
+    <motion.tbody variants={LINES}>
+      <motion.tr variants={LINE}>
+        <th colSpan={5} scope="rowgroup" className="audit-target">
+          {year === today.year ? 'This year' : year > today.year ? 'Future year' : 'Past year'} <strong>{year}</strong>{isRemoved && ', removed'}
+        </th>
+      </motion.tr>
+      {between > 0 ? lines.slice(0, LATEST).map(row) : lines.map(row)}
+      {between > 0 && (
+        <tr>
+          <td colSpan={5} className="audit-more">
+            <button type="button" className="link" onClick={() => setAll(true)}>Show {between} more</button>
+          </td>
+        </tr>
+      )}
+      {between > 0 && row(lines.at(-1))}
+    </motion.tbody>
+  )
+}
+
+/** On a phone, what changed has no column of its own and stands below the amount (see portfolio.css). */
+function Row({ line, year, counts, portfolio: { worth, pace }, today }) {
+  const { day, time } = dayAndTime(line.changedAt)
+  const { newYear, newAmount } = line
+  const { share, verdict } = counts ? progressOf({ year: newYear, amount: newAmount }, worth, pace, today) : {}
   return (
     <motion.tr variants={LINE}>
-      <td><time dateTime={changedAt}>{day} <span className="audit-time">{time}</span></time></td>
-      <td>
-        {newYear ?? oldYear}
-        {status === 'CHANGED' && oldYear !== newYear && <span className="was">was {oldYear}</span>}
-      </td>
-      <td><span className="tag audit-status" data-status={status}>{STATUSES[status]}</span></td>
-      <td className="amount old">{moneyOrNone(oldAmount)}</td>
+      <td><time dateTime={line.changedAt}>{day} <span className="audit-time">{time}</span></time></td>
+      <td className="change">{changeOf(line, year)}</td>
       <td className="amount">
-        {moneyOrNone(newAmount)}
-        {oldAmount !== null && <span className="was old-below">was {money(oldAmount)}</span>}
+        <strong>{newAmount === null ? '–' : money(newAmount)}</strong>
+        <span className="change-below">{changeOf(line, year)}</span>
       </td>
+      <td className="amount">{counts && percentInWords(percentOf(share))}</td>
+      <td><Verdict>{verdict}</Verdict></td>
     </motion.tr>
   )
 }
 
-const moneyOrNone = (amount) => (amount === null ? '–' : money(amount))
+/** The year is only said where it is not the one that the target is for now. */
+function changeOf({ status, oldYear, newYear }, year) {
+  if (status === 'REMOVED') return 'Removed'
+  if (status === 'ADDED') return newYear === year ? 'Initial target' : `Initial target for ${newYear}`
+  return oldYear === newYear ? 'Changed' : `Moved to ${newYear}`
+}

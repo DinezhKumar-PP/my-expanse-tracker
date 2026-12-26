@@ -734,9 +734,7 @@ class ExpenseTrackerApiTests {
             assertThat(history(visitor.get("/api/targets"))).containsExactly(
                 "2026-12-07T21:26:00Z CHANGED 2030 450000.00 2030 500000.00",
                 "2026-11-13T13:31:00Z ADDED - - 2030 450000.00",
-                "2026-09-01T18:05:00Z REMOVED 2029 425000.00 - -",
                 "2026-07-09T09:47:00Z CHANGED 2026 300000.00 2026 350000.00",
-                "2026-01-20T20:14:00Z ADDED - - 2029 425000.00",
                 "2026-01-20T20:12:00Z ADDED - - 2026 300000.00");
         }
 
@@ -763,7 +761,7 @@ class ExpenseTrackerApiTests {
             .noneMatch(entry -> entry.startsWith("2027-04"));
         for (Browser visitor : List.of(browser, other)) {
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2027: 387500.00", "2030: 500000.00");
-            assertThat(history(visitor.get("/api/targets"))).hasSize(7).first().asString().endsWith("ADDED - - 2027 387500.00");
+            assertThat(history(visitor.get("/api/targets"))).hasSize(5).first().asString().endsWith("ADDED - - 2027 387500.00");
         }
     }
 
