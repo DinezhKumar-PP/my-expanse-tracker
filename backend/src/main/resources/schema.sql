@@ -59,3 +59,17 @@ CREATE TABLE IF NOT EXISTS portfolio_targets (
     CONSTRAINT uk_portfolio_targets_year UNIQUE (user_id, target_year),
     CONSTRAINT ck_portfolio_targets_amount CHECK (amount > 0)
 );
+
+-- The audit history of the targets: one line for every change, which stays as it is. The status is ADDED, CHANGED or
+-- REMOVED. A target that was added has no old values, and one that was removed no new ones.
+CREATE TABLE IF NOT EXISTS portfolio_target_audit (
+    id         BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id    BIGINT      NOT NULL,
+    changed_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status     VARCHAR(10) NOT NULL,
+    old_year   INT,
+    old_amount DECIMAL(12, 2),
+    new_year   INT,
+    new_amount DECIMAL(12, 2),
+    CONSTRAINT fk_portfolio_target_audit_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

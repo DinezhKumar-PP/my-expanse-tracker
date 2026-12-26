@@ -21,7 +21,7 @@ export default function TargetForm({ target, isLater, portfolio, onSaved, onCanc
   const [busy, setBusy] = useState(false)
   const amount = amountIn(typed)
 
-  /** Both answer with all the targets as they are afterwards. */
+  /** Both answer with all the targets and their history as they are afterwards. */
   async function send(call, message) {
     setErrors({})
     setBusy(true)

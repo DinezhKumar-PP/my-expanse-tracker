@@ -138,6 +138,8 @@ it on the overview, each time you open the page or press **Refresh**.
   ring show where it leads. When that is far enough, the target is on track.
 - Gains and losses to come are not counted.
 - There is one target for a future year at a time. On 1 January of that year it becomes the target for this year.
+- The **audit history** below has a line for every target that was added, changed or removed, with the time, the old and
+  the new target. The app has no way to edit it. In the database it is the table `portfolio_target_audit`.
 
 ## The database
 
@@ -167,7 +169,7 @@ not need to be running.
 | `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `targets.js` how far the targets are, and `brokers.js` reads the brokers. |
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | Creates the database and the app's MySQL user. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |

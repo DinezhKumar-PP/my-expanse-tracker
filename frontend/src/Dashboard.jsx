@@ -61,9 +61,9 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       api.categories(), api.years(), api.yearSummary(year), api.yearSummary(year - 1), api.entries(year), api.entries(year - 1),
       api.targets(),
     ])
-      .then(([categories, years, summary, previous, entries, entriesBefore, targets]) => {
+      .then(([categories, years, summary, previous, entries, entriesBefore, { targets, targetHistory }]) => {
         if (outdated) return
-        setData({ categories, years, summary, previous, entries, entriesBefore, targets })
+        setData({ categories, years, summary, previous, entries, entriesBefore, targets, targetHistory })
         setFailed(false)
       })
       .catch((error) => {
@@ -143,8 +143,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     touchWater()
   }
 
-  function handleTargetSaved(targets, message) {
-    setData((loaded) => ({ ...loaded, targets }))
+  function handleTargetSaved({ targets, targetHistory }, message) {
+    setData((loaded) => ({ ...loaded, targets, targetHistory }))
     setMessage(message)
     setAim(null)
     touchWater()
@@ -279,6 +279,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
             <Portfolio
               key="targets"
               targets={data.targets}
+              history={data.targetHistory}
               portfolio={portfolio}
               brokers={brokers}
               onSet={setAim}

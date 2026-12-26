@@ -56,8 +56,10 @@ export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/t
 export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
-// What the investments should be worth at the end of this year and of a later one: [{ year, amount }], the nearest first.
-// Every call answers with both as they are afterwards. There is only one for a later year, so saving another replaces it.
+// What the investments should be worth at the end of this year and of a later one. Every call answers with
+// { targets, targetHistory } as they are afterwards. targets: [{ year, amount }], the nearest first. There is only one for a
+// later year, so saving another replaces it. targetHistory: every change so far, the latest first, as
+// [{ id, changedAt, status, oldYear, oldAmount, newYear, newAmount }]. The status is 'ADDED', 'CHANGED' or 'REMOVED'.
 export const targets = () => request('GET', '/targets')
 export const saveTarget = (year, amount) => request('PUT', `/targets/${year}`, { amount })
 export const removeTarget = (year) => request('DELETE', `/targets/${year}`)

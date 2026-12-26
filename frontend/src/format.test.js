@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { amountIn, inUnits, numberIn, shortMoney, timeOrDay } from './format.js'
+import { amountIn, dayAndTime, inUnits, numberIn, shortMoney, timeOrDay } from './format.js'
 
 test('short amounts keep their sign', () => {
   assert.equal(shortMoney(274000), '₹2.74L')
@@ -37,4 +37,10 @@ test('something of today has a time, anything older a day', () => {
   const justBefore = new Date(justAfterMidnight.getTime() - 10 * 60 * 1000)
   assert.match(timeOrDay(justAfterMidnight.toISOString()), /^12:05\sam$/)
   assert.match(timeOrDay(justBefore.toISOString()), /^\d{1,2} \p{L}+$/u)
+})
+
+test('a change is given with its day and time', () => {
+  const { day, time } = dayAndTime(new Date(2026, 0, 5, 17, 2).toISOString())
+  assert.equal(day, '5\u00a0Jan 2026')
+  assert.match(time, /^5:02\spm$/)
 })

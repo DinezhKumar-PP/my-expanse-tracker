@@ -2,6 +2,7 @@ package com.example.expensetracker;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
@@ -18,7 +19,7 @@ import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.Income;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.portfolio.PortfolioTarget;
-import com.example.expensetracker.portfolio.PortfolioTargetRepository;
+import com.example.expensetracker.portfolio.PortfolioTargetService;
 import com.example.expensetracker.user.UserAccount;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
@@ -51,7 +52,7 @@ class DemoData {
     private final UserAccountRepository accounts;
     private final ExpenseRepository expenses;
     private final IncomeRepository income;
-    private final PortfolioTargetRepository targets;
+    private final PortfolioTargetService targets;
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final String email;
@@ -59,7 +60,7 @@ class DemoData {
     private LocalDate filledUntil; // null until the first look
 
     DemoData(UserService users, UserAccountRepository accounts, ExpenseRepository expenses, IncomeRepository income,
-            PortfolioTargetRepository targets, TransactionTemplate transaction, Clock clock,
+            PortfolioTargetService targets, TransactionTemplate transaction, Clock clock,
             @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
         this.users = users;
         this.accounts = accounts;
@@ -84,7 +85,7 @@ class DemoData {
             Long userId = accounts.findByEmail(email).map(UserAccount::getId)
                 .orElseGet(() -> users.register("Demo User", email, password).getId());
             addSample(userId, firstEmptyDay(userId, today), today);
-            addTargets(userId, today.getYear());
+            addTargets(userId, today);
         });
         filledUntil = today;
     }
@@ -113,20 +114,38 @@ class DemoData {
     }
 
     /** Fills in what is missing, which after New Year is the target of the new year. */
-    private void addTargets(Long userId, int thisYear) {
-        List<Integer> years = targets.findByUserIdAndTargetYearGreaterThanEqualOrderByTargetYear(userId, thisYear).stream()
-            .map(PortfolioTarget::getTargetYear)
-            .toList();
+    private void addTargets(Long userId, LocalDate today) {
+        int thisYear = today.getYear();
+        if (targets.targetsOf(userId).isEmpty() && !targets.hasHistory(userId)) {
+            addTargetHistory(userId, today);
+        }
+        List<Integer> years = targets.targetsOf(userId).stream().map(PortfolioTarget::getTargetYear).toList();
         if (!years.contains(thisYear)) {
-            targets.save(sampleTarget(userId, thisYear));
+            targets.set(userId, thisYear, sampleTarget(thisYear), clock.instant());
         }
         if (years.stream().allMatch(year -> year == thisYear)) {
-            targets.save(sampleTarget(userId, thisYear + 4));
+            targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4), clock.instant());
         }
     }
 
-    private static PortfolioTarget sampleTarget(Long userId, int year) {
-        return new PortfolioTarget(userId, year, BigDecimal.valueOf(350_000 + 37_500L * (year - 2026)));
+    /** What the owner of a new demo account did with the targets in the months before. */
+    private void addTargetHistory(Long userId, LocalDate today) {
+        int thisYear = today.getYear();
+        BigDecimal less = BigDecimal.valueOf(50_000);
+        targets.set(userId, thisYear, sampleTarget(thisYear).subtract(less), at(today.minusDays(340), 20, 12));
+        targets.set(userId, thisYear + 3, sampleTarget(thisYear + 2), at(today.minusDays(340), 20, 14));
+        targets.set(userId, thisYear, sampleTarget(thisYear), at(today.minusDays(170), 9, 47));
+        targets.remove(userId, thisYear + 3, at(today.minusDays(116), 18, 5));
+        targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4).subtract(less), at(today.minusDays(43), 13, 31));
+        targets.set(userId, thisYear + 4, sampleTarget(thisYear + 4), at(today.minusDays(19), 21, 26));
+    }
+
+    private Instant at(LocalDate day, int hour, int minute) {
+        return day.atTime(hour, minute).atZone(clock.getZone()).toInstant();
+    }
+
+    private static BigDecimal sampleTarget(int year) {
+        return BigDecimal.valueOf(350_000 + 37_500L * (year - 2026));
     }
 
     /** What happens in a month. That never changes, so it can be added all at once or day by day. */

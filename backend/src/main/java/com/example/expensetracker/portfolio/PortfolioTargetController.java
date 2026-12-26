@@ -24,10 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Everyone can have two targets: one for the current year and one for a later year. The later one becomes the current
- * one by itself when its year begins. Every call answers with the targets as they are afterwards.
- */
+/** Every call answers with the targets as they are afterwards, and with the history of their changes. */
 @RestController
 @RequestMapping("/api/targets")
 class PortfolioTargetController {
@@ -43,50 +40,40 @@ class PortfolioTargetController {
     record TargetResponse(int year, BigDecimal amount) {
     }
 
-    private final PortfolioTargetRepository targets;
+    /** The nearest target first, and the latest change. */
+    record TargetsResponse(List<TargetResponse> targets, List<TargetChangeRepository.Line> targetHistory) {
+    }
+
+    private final PortfolioTargetService targets;
     private final Clock clock;
 
-    PortfolioTargetController(PortfolioTargetRepository targets, Clock clock) {
+    PortfolioTargetController(PortfolioTargetService targets, Clock clock) {
         this.targets = targets;
         this.clock = clock;
     }
 
-    /** The nearest first. Those of years that are over do not count any more. */
     @GetMapping
-    List<TargetResponse> list(@AuthenticationPrincipal LoggedInUser user) {
-        return find(user).stream()
+    TargetsResponse list(@AuthenticationPrincipal LoggedInUser user) {
+        List<TargetResponse> current = targets.targetsOf(user.getId()).stream()
             .map(target -> new TargetResponse(target.getTargetYear(), target.getAmount()))
             .toList();
+        return new TargetsResponse(current, targets.historyOf(user.getId()));
     }
 
-    /** Sets the target for the current year or, for any other year, the later one. That may move it to another year. */
     @PutMapping("/{year}")
-    List<TargetResponse> set(@PathVariable int year, @Valid @RequestBody TargetRequest request,
+    TargetsResponse set(@PathVariable int year, @Valid @RequestBody TargetRequest request,
             @AuthenticationPrincipal LoggedInUser user) {
-        int thisYear = thisYear();
+        int thisYear = LocalDate.now(clock).getYear();
         if (year < thisYear || year > Years.LAST) {
             throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "year", "Choose a year from " + thisYear + " to " + Years.LAST);
         }
-        PortfolioTarget target = find(user).stream()
-            .filter(old -> (old.getTargetYear() == thisYear) == (year == thisYear))
-            .findFirst()
-            .orElseGet(() -> new PortfolioTarget(user.getId(), year, request.amount()));
-        target.update(year, request.amount());
-        targets.save(target);
+        targets.set(user.getId(), year, request.amount(), clock.instant());
         return list(user);
     }
 
     @DeleteMapping("/{year}")
-    List<TargetResponse> remove(@PathVariable int year, @AuthenticationPrincipal LoggedInUser user) {
-        find(user).stream().filter(target -> target.getTargetYear() == year).forEach(targets::delete);
+    TargetsResponse remove(@PathVariable int year, @AuthenticationPrincipal LoggedInUser user) {
+        targets.remove(user.getId(), year, clock.instant());
         return list(user);
-    }
-
-    private List<PortfolioTarget> find(LoggedInUser user) {
-        return targets.findByUserIdAndTargetYearGreaterThanEqualOrderByTargetYear(user.getId(), thisYear());
-    }
-
-    private int thisYear() {
-        return LocalDate.now(clock).getYear();
     }
 }

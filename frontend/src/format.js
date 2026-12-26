@@ -73,10 +73,17 @@ export function today() {
 export function timeOrDay(happenedAt) {
   const moment = new Date(happenedAt)
   const date = dateAt(moment)
-  return date === today()
-    ? moment.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
-    : shortDate({ date })
+  return date === today() ? timeAt(moment) : shortDate({ date })
 }
+
+/** { day: '25 Dec 2026', time: '5:12 pm' } from "2026-12-25T11:42:08Z". Only the year may go to another line. */
+export function dayAndTime(happenedAt) {
+  const moment = new Date(happenedAt)
+  const date = dateAt(moment)
+  return { day: `${shortDate({ date }).replace(' ', '\u00a0')} ${yearOf({ date })}`, time: timeAt(moment) }
+}
+
+const timeAt = (moment) => moment.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
 
 export function thisYear() {
   return new Date().getFullYear()

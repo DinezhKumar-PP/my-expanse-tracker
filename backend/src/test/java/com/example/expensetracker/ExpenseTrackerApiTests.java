@@ -17,17 +17,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.income.IncomeRepository;
-import com.example.expensetracker.portfolio.PortfolioTargetRepository;
+import com.example.expensetracker.portfolio.PortfolioTargetService;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
 
@@ -644,6 +646,37 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void everyChangeOfATargetLeavesALineInTheHistory() {
+        Browser browser = loggedInBrowser();
+        assertThat(history(browser.get("/api/targets"))).isEmpty();
+
+        now = Instant.parse("2026-03-10T10:15:00Z");
+        assertThat(history(browser.setTarget(2026, "400000"))).containsExactly("2026-03-10T10:15:00Z ADDED - - 2026 400000.00");
+        assertThat(jdbc.queryForObject("SELECT MAX(changed_at) FROM portfolio_target_audit WHERE new_amount = 400000", LocalDateTime.class))
+            .isEqualTo(LocalDateTime.ofInstant(now, ZoneId.systemDefault())); // the database shows local time
+        now = Instant.parse("2026-04-01T08:00:00Z");
+        browser.setTarget(2026, "400000.00"); // saved without a change
+        browser.setTarget(2026, "0"); // refused
+        browser.setTarget(2025, "500000"); // refused
+        browser.setTarget(2026, "450000.50");
+        browser.setTarget(2030, "1000000");
+        browser.setTarget(2027, "1000000"); // the later one moves
+        browser.send("DELETE", "/api/targets/2027", null);
+        browser.send("DELETE", "/api/targets/2027", null); // is not there any more
+        assertThat(history(browser.get("/api/targets"))).containsExactly(
+            "2026-04-01T08:00:00Z REMOVED 2027 1000000.00 - -",
+            "2026-04-01T08:00:00Z CHANGED 2030 1000000.00 2027 1000000.00",
+            "2026-04-01T08:00:00Z ADDED - - 2030 1000000.00",
+            "2026-04-01T08:00:00Z CHANGED 2026 400000.00 2026 450000.50",
+            "2026-03-10T10:15:00Z ADDED - - 2026 400000.00");
+
+        now = Instant.parse("2027-01-01T00:00:01Z"); // the history stays when the year is over
+        assertThat(targets(browser.get("/api/targets"))).isEmpty();
+        assertThat(history(browser.get("/api/targets"))).hasSize(5);
+        assertThat(history(loggedInBrowser().get("/api/targets"))).isEmpty(); // nobody else can see it
+    }
+
+    @Test
     void rejectsInvalidTargets() {
         Browser browser = loggedInBrowser();
         for (int year : List.of(2025, 2101)) {
@@ -698,6 +731,13 @@ class ExpenseTrackerApiTests {
             visitor.login(email, PASSWORD);
             visitor.addExpense("Flight, booked early", "TRAVEL", "5000", "2027-12-24"); // must not count as the latest day
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2026: 350000.00", "2030: 500000.00");
+            assertThat(history(visitor.get("/api/targets"))).containsExactly(
+                "2026-12-07T21:26:00Z CHANGED 2030 450000.00 2030 500000.00",
+                "2026-11-13T13:31:00Z ADDED - - 2030 450000.00",
+                "2026-09-01T18:05:00Z REMOVED 2029 425000.00 - -",
+                "2026-07-09T09:47:00Z CHANGED 2026 300000.00 2026 350000.00",
+                "2026-01-20T20:14:00Z ADDED - - 2029 425000.00",
+                "2026-01-20T20:12:00Z ADDED - - 2026 300000.00");
         }
 
         DemoData demo = demoData(daily);
@@ -723,6 +763,7 @@ class ExpenseTrackerApiTests {
             .noneMatch(entry -> entry.startsWith("2027-04"));
         for (Browser visitor : List.of(browser, other)) {
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2027: 387500.00", "2030: 500000.00");
+            assertThat(history(visitor.get("/api/targets"))).hasSize(7).first().asString().endsWith("ADDED - - 2027 387500.00");
         }
     }
 
@@ -730,7 +771,7 @@ class ExpenseTrackerApiTests {
     private DemoData demoData(String email) {
         return new DemoData(context.getBean(UserService.class), context.getBean(UserAccountRepository.class),
             context.getBean(ExpenseRepository.class), context.getBean(IncomeRepository.class),
-            context.getBean(PortfolioTargetRepository.class), context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
+            context.getBean(PortfolioTargetService.class), context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
     }
 
     /** What a year's ledger says, such as "2027-01-01 House rent 19500". */
@@ -745,9 +786,23 @@ class ExpenseTrackerApiTests {
     /** The targets in an answer, such as "2026: 400000.00". */
     private static List<String> targets(Response response) {
         assertThat(response.status()).isEqualTo(200);
-        return response.body().valueStream()
+        return response.body().get("targets").valueStream()
             .map(target -> target.get("year").asInt() + ": " + target.get("amount").decimalValue().setScale(2))
             .toList();
+    }
+
+    /** The history in an answer, the latest first: when, what, the old year and amount, the new year and amount. */
+    private static List<String> history(Response response) {
+        return response.body().get("targetHistory").valueStream()
+            .map(line -> Stream.of(line.get("changedAt").asString(), line.get("status").asString(),
+                    line.get("oldYear").asString("-"), inRupees(line.get("oldAmount")),
+                    line.get("newYear").asString("-"), inRupees(line.get("newAmount")))
+                .collect(Collectors.joining(" ")))
+            .toList();
+    }
+
+    private static String inRupees(JsonNode amount) {
+        return amount.isNull() ? "-" : amount.decimalValue().setScale(2).toPlainString();
     }
 
     private Browser loggedInBrowser() {

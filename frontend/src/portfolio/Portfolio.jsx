@@ -9,10 +9,11 @@ import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, DECK } from '../ui/motion.js'
+import History from './History.jsx'
 import './portfolio.css'
 
 /** What the investments should be worth at the end of this year and of a later one, and how far they have come. */
-export default function Portfolio({ targets, portfolio, brokers, onSet, onConnect }) {
+export default function Portfolio({ targets, history, portfolio, brokers, onSet, onConnect }) {
   const today = now()
   const current = targets.find(({ year }) => year === today.year)
   const later = targets.find(({ year }) => year > today.year)
@@ -34,6 +35,7 @@ export default function Portfolio({ targets, portfolio, brokers, onSet, onConnec
           </NoTarget>
         )}
       <p className="note portfolio-note">Gains and losses to come are not counted, because nobody knows them.</p>
+      <History lines={history} />
     </motion.div>
   )
 }
