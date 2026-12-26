@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lookOf } from '../categories.js'
+import EntryButton from '../entry/EntryButton.jsx'
 import { money, shortDate } from '../format.js'
 import { titleOf } from '../ledger.js'
 import { fullNameOf } from '../period.js'
 import Card from '../ui/Card.jsx'
+import EditMenu from '../ui/EditMenu.jsx'
 import Icon from '../ui/Icon.jsx'
 import { LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
 
@@ -15,7 +17,11 @@ const GAP = 2
 const keyOf = (entry) => `${entry.type}-${entry.id}`
 
 /** The largest categories and the newest entries of a month or a year, with whose they are where several people add some. */
-export default function Recent({ summary, entries, labels, withNames, onCategory, onShowSpending, onEdit, onAdd }) {
+export default function Recent({
+  summary, entries, labels, withNames, isPayment, onCategory, onShowSpending, onEdit, onDelete, onAdd,
+}) {
+  const menuId = useId()
+  const chosen = useRef(null) // the entry that the menu is for
   const box = useRef(null)
   const rows = useRef(new Map())
   const [room, setRoom] = useState(4)
@@ -93,6 +99,14 @@ export default function Recent({ summary, entries, labels, withNames, onCategory
                       {(entry.type === 'income' || entry.type === 'withdrawal') && '+'}{money(entry.amount)}
                     </span>
                   </button>
+                  <EntryButton
+                    entry={entry}
+                    title={titleOf(entry, labels)}
+                    isPayment={isPayment(entry)}
+                    menuId={menuId}
+                    onChoose={(entry) => { chosen.current = entry }}
+                    onEdit={onEdit}
+                  />
                 </motion.li>
               ))}
             </AnimatePresence>
@@ -104,6 +118,7 @@ export default function Recent({ summary, entries, labels, withNames, onCategory
           </>
         )}
       </div>
+      <EditMenu id={menuId} chosen={chosen} onEdit={onEdit} onDelete={onDelete} />
     </Card>
   )
 }

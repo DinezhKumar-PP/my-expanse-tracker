@@ -418,9 +418,11 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               shown={shown}
               flow={flow}
               labels={labels}
+              isPayment={isPayment}
               onMonth={setMonth}
               onAdd={add}
               onEdit={edit}
+              onDelete={remove}
               onSpending={openSpending}
               onLedger={openLedger}
               brokers={brokers}

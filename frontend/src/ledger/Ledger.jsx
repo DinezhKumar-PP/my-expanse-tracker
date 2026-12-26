@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { INCOME, SAVINGS } from '../api.js'
 import { lookOf } from '../categories.js'
+import EntryButton from '../entry/EntryButton.jsx'
 import { dayName, figure, money, MONTHS, monthOf, shortDate, today, weekday } from '../format.js'
 import { sumOf } from '../insights.js'
 import { ledgerFor, NO_FILTERS, titleOf } from '../ledger.js'
@@ -9,6 +10,7 @@ import { fullNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import DropDown from '../ui/DropDown.jsx'
+import EditMenu from '../ui/EditMenu.jsx'
 import Icon from '../ui/Icon.jsx'
 import { DECK } from '../ui/motion.js'
 import './ledger.css'
@@ -25,6 +27,8 @@ export default function Ledger({
   onDelete, onAdd, children,
 }) {
   const { summary, entries } = shown
+  const menuId = useId()
+  const chosen = useRef(null) // the entry that the menu is for
   const [searches, setSearches] = useState(false) // whether a phone shows the filters, for which it has no room otherwise
   const ledger = ledgerFor(entries, summary.openingBalance, filters, labels)
   const wholeYear = !ledger.isFiltered && !summary.month
@@ -72,6 +76,8 @@ export default function Ledger({
           labels={labels}
           isPayment={isPayment(line.entry)}
           delay={delay()}
+          menuId={menuId}
+          onChoose={(entry) => { chosen.current = entry }}
           onEdit={onEdit}
           onDelete={onDelete}
         />
@@ -198,6 +204,7 @@ export default function Ledger({
             </table>
           </div>
         )}
+        <EditMenu id={menuId} chosen={chosen} onEdit={onEdit} onDelete={onDelete} />
       </Card>
       {children}
     </motion.div>
@@ -263,7 +270,7 @@ function Sums({ ledger: { isFiltered, opening, cameIn, spent, invested, balance 
 }
 
 /* A phone has no room for all the columns. There, each day has a heading with the balance at its end, an entry has one amount
-   with its sign, and its category and person stand below what it is called (see ledger.css). */
+   with its sign, its category and person stand below what it is called, and three dots open a menu (see ledger.css). */
 
 /** How high and how visible a row is follows --row, from 0 (folded away) to 1. */
 function FoldingRow({ delay, ...row }) {
@@ -291,7 +298,9 @@ function DayRow({ day: { key: date, balance }, columns, delay }) {
   )
 }
 
-function EntryRow({ line: { entry, change, balance }, isFirst, columns, labels, isPayment, delay, onEdit, onDelete }) {
+function EntryRow({
+  line: { entry, change, balance }, isFirst, columns, labels, isPayment, delay, menuId, onChoose, onEdit, onDelete,
+}) {
   const title = titleOf(entry, labels)
   const comesIn = change > 0
   const amount = columns.amount(change)
@@ -329,6 +338,7 @@ function EntryRow({ line: { entry, change, balance }, isFirst, columns, labels, 
             <Icon name="trash" />
           </button>
         )}
+        <EntryButton entry={entry} title={title} isPayment={isPayment} menuId={menuId} onChoose={onChoose} onEdit={onEdit} />
       </td>
     </FoldingRow>
   )

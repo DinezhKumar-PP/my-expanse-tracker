@@ -115,6 +115,8 @@ As in most expense trackers, there are three kinds of entries:
 - At the top is how the balance came about: the **opening balance**, plus what came in, less what was spent and invested.
 - **What you had before your first entry** is the opening balance of the whole ledger. Press it in the month of your first
   entry to change it. It is not income, because it came in earlier.
+- **To edit or delete an entry**, press the three dots at its end, here or under **Latest** on the overview. On a wide screen
+  the ledger has a pencil and a bin there.
 - **Correct balance** is for when the ledger and your real money are not the same. Enter what you really have, and say where
   the difference belongs: to the opening balance, or into an entry of today, which you can change later.
 - An expense always has a category. Its description can be left out, and then it goes by the name of its category. Only

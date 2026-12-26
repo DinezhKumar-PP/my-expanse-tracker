@@ -9,6 +9,7 @@ const PATHS = {
   away: 'M7.5 16.5l9-9 M9 7.5h7.5V15',
   pencil: 'm5 19 1-4L16.2 4.8a1.7 1.7 0 0 1 2.4 0l.6.6a1.7 1.7 0 0 1 0 2.4L9 18Z M14.5 6.5l3 3',
   trash: 'M5 7h14 M9.5 7V4.5h5V7 M7 7l.8 12h8.4L17 7 M10.3 10.5v5 M13.7 10.5v5',
+  more: 'M12 5.6h.01 M12 12h.01 M12 18.4h.01',
   search: 'M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Z M15.5 15.5 20 20',
   overview: 'M4.5 4.5h6v8h-6Z M13.5 4.5h6v5h-6Z M13.5 12.5h6v7h-6Z M4.5 15.5h6v4h-6Z',
   spending: 'M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12Z M15.5 3.9a8.5 8.5 0 0 1 4.6 4.6h-4.6Z',
@@ -24,5 +25,5 @@ const PATHS = {
 }
 
 export default function Icon({ name }) {
-  return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
+  return <svg className={`icon icon-${name}`} viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
 }

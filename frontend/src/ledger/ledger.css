@@ -78,7 +78,7 @@
 .ledger .row-actions { padding-block: 0; }
 .row-actions .icon-button { height: calc(var(--row, 1) * 2.3rem); overflow: clip; }
 @media (hover: hover) {
-  .row-actions .icon-button { opacity: 0.45; }
+  .row-actions .icon-button { opacity: 0.75; }
   .entry-row:hover .icon-button, .icon-button:focus-visible { opacity: 1; }
 }
 
@@ -87,7 +87,7 @@
 @keyframes float { 0%, 100% { translate: 0 -0.15rem; rotate: -2deg; } 50% { translate: 0 -0.8rem; rotate: 3deg; } }
 
 /* These repeat what is in columns that only wide screens show */
-.below, .day-row, .ledger .change { display: none; }
+.below, .day-row, .ledger .change, .row-actions .more { display: none; }
 
 @media (max-width: 68rem) {
   .ledger :is(.category-name, .by) { display: none; }
@@ -137,18 +137,19 @@
   .to-come { font-weight: 440; color: var(--ink-soft); }
   /* what these say on the right must not make that column wider for all the entries */
   .ledger :is(.month-row, tfoot tr) .change { max-width: 0; }
-  :is(.month-row, tfoot tr) .day-balance { display: flex; justify-content: flex-end; gap: 0.25rem; }
+  :is(.month-row, tfoot tr) .day-balance { display: flex; justify-content: flex-end; gap: 0.25rem; margin-right: -1.45rem; } /* ends where those of the days do */
   .ledger .month-row > * { padding-block: 1rem 0.35rem; border-top: 1px solid rgb(255 255 255 / 0.24); }
   .ledger tbody:first-of-type .month-row > * { border-top-color: transparent; }
   .month-toggle { font-size: 1.05rem; }
   .ledger tfoot tr > * { padding-block: 0.9rem 0.4rem; }
 
-  /* the whole row is the button to edit it, and that dialog can delete it */
+  /* the whole row is a button to edit it, except for the three dots at its end */
   .entry-row { position: relative; }
-  .ledger tr > :last-child:not(:only-child) { width: 0; padding-inline: 0; }
-  .row-actions .icon-button { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0.5rem; opacity: 0; }
-  .row-actions .icon-button:focus-visible { opacity: 1; }
-  .row-actions .icon-button:focus-visible .icon, .row-actions .icon-button + .icon-button { display: none; }
+  .ledger tr > :last-child:not(:only-child) { width: 1.6rem; padding-inline: 0; }
+  .row-actions .icon-button:not(.more) { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0.5rem; opacity: 0; }
+  .row-actions .icon-button:not(.more):focus-visible { opacity: 1; }
+  .row-actions .icon-button:not(.more):focus-visible .icon, .row-actions .icon-button:not(.more) + .icon-button:not(.more) { display: none; }
+  .row-actions .more { position: relative; z-index: 1; display: grid; width: 2.4rem; height: calc(var(--row, 1) * 2.9rem); margin: calc(var(--row, 1) * -0.4rem) -0.4rem; opacity: 1; }
 }
 @media (max-width: 21.5rem) {
   .particulars-line { gap: 0.4rem; }

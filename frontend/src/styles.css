@@ -212,6 +212,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .icon-button { display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; color: var(--ink-soft); transition: background 0.2s, color 0.2s; }
 .icon-button:hover { background: rgb(255 255 255 / 0.18); color: #fff; }
 .icon-button .icon { width: 1.15rem; height: 1.15rem; stroke-width: 1.7; }
+.icon-button .icon-more { stroke-width: 3; }
 
 /* Pills, one of which is always chosen */
 
@@ -430,8 +431,15 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .card { animation: arrive linear both; animation-timeline: view(block 0 5rem); animation-range: entry 0% entry min(100%, 14rem); }
   @keyframes arrive { from { translate: 0 4.5rem; scale: 0.9; opacity: 0; } }
 
-  .modal { padding: 0; }
+  .modal { padding: 0; scroll-padding-bottom: 6rem; }
   .modal-sheet { width: 100%; margin: auto 0 0; padding: 1.25rem 1.1rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 1.7rem 1.7rem 0 0; }
+  /* the buttons stay in sight, however long a form is, and get a background while it goes on below them */
+  .modal-actions { position: sticky; bottom: 0; z-index: 1; container-type: scroll-state; margin: 0 -1.1rem calc(1px - 1.25rem - env(safe-area-inset-bottom)); padding: 0.75rem 1.1rem calc(1.25rem + env(safe-area-inset-bottom)); }
+  .modal-actions::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(21 27 62 / 0.97); box-shadow: 0 -1px 0 rgb(255 255 255 / 0.18); transition: opacity 0.2s; }
+  @supports (container-type: scroll-state) {
+    .modal-actions::before { opacity: 0; }
+    @container scroll-state(stuck: bottom) { .modal-actions::before { opacity: 1; } }
+  }
   .toasts { bottom: calc(5.7rem + env(safe-area-inset-bottom)); }
 }
 

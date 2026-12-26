@@ -37,6 +37,7 @@
 .delete-entry strong { display: block; font-size: 1.15rem; overflow-wrap: anywhere; }
 
 @media (max-width: 47.5rem) {
+  .entry-form { display: flex; flex-direction: column; } /* the buttons at its end can't stay in sight in a grid */
   .category-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .category-choices label { font-size: min(0.74rem, 3vw); } /* so that Entertainment fits on the narrowest */
   .category-choices img { width: 2.6rem; }
@@ -44,6 +45,9 @@
   .field-row.shared:not(.long) { grid-template-columns: minmax(0, 1fr) 12.2rem; column-gap: 0.6rem; }
   .entry-types .pill { padding-inline: 0.45rem; }
   .modal-actions .button { flex: 1; padding-inline: 0.7rem; }
-  .modal-actions .delete { flex: none; width: 2.75rem; }
+  .modal-actions .delete { flex: none; }
+}
+@media (max-width: 22.4rem) {
+  .modal-actions .delete { width: 2.75rem; }
   .modal-actions .delete span { position: absolute; clip-path: inset(50%); }
 }
