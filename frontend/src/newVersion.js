@@ -7,6 +7,10 @@ const filesOf = (html) => html.match(/\/assets\/[\w.-]+/g) ?? []
 
 const running = filesOf(document.head.innerHTML)
 
+/** Whether loading the page again would lose something: an open form, a search, or a login that was begun. */
+const isWriting = () => document.querySelector('dialog[open], input:focus') !== null
+  || [...document.querySelectorAll('form input')].some((input) => input.value)
+
 /** What was on screen when the page was loaded again for a new version. Null if somebody opened it. */
 export const placeBefore = () => history.state?.place ?? null
 
@@ -28,7 +32,7 @@ export function useNewVersion(place) {
       if (document.hidden) return
       const files = await newestFiles()
       const isNewer = files.some((file) => !running.includes(file)) && files.join() !== loadedFor
-      if (isNewer && !document.querySelector('dialog[open], input:focus')) loadAgain(files.join())
+      if (isNewer && !isWriting()) loadAgain(files.join())
     }
     look()
     const timer = setInterval(look, LOOK_EVERY_MS)

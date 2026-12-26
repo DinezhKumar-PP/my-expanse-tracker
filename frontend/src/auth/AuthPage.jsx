@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
+import { useNewVersion } from '../newVersion.js'
 import { moveSun } from '../scene/sky.js'
 import Card from '../ui/Card.jsx'
 import Field from '../ui/Field.jsx'
@@ -28,6 +29,7 @@ export default function AuthPage({ notice, onLogin }) {
   const form = useRef(null)
 
   useEffect(() => moveSun(0), [])
+  useNewVersion()
 
   async function attempt(action, refused = 'That login and password don’t match. Check both and try again.') {
     setErrors({})
