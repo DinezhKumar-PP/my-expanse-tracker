@@ -30,6 +30,7 @@ export default function MonthDial({ period, flow, hasIncome, onMonth }) {
   const shadow = useTransform(lit, moonShadow)
 
   function turn(event) {
+    if (event.pointerType !== 'mouse') return // a finger that touches the ring keeps sending its moves here, too
     const box = dial.current.getBoundingClientRect()
     const x = event.clientX - box.left - box.width / 2
     const y = event.clientY - box.top - box.height / 2
@@ -40,7 +41,6 @@ export default function MonthDial({ period, flow, hasIncome, onMonth }) {
   }
 
   function grab(event) {
-    if (event.pointerType !== 'mouse') return
     event.currentTarget.setPointerCapture(event.pointerId)
     turn(event)
   }
