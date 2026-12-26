@@ -2,6 +2,7 @@ package com.example.expensetracker.profile;
 
 import java.time.Clock;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -79,6 +80,13 @@ public class ProfileService {
     /** A joint profile by the name its owner gave it. */
     public Optional<OpenProfile> find(Long ownerId, String name) {
         return profiles.findByOwnerIdAndName(ownerId, name).map(profile -> new OpenProfile(profile.getId(), ownerId));
+    }
+
+    /** Everything that someone can open, with its name, which is empty for their own. */
+    public Map<OpenProfile, String> openTo(Long userId) {
+        Map<OpenProfile, String> names = new LinkedHashMap<>();
+        profiles.joinedBy(userId).forEach(profile -> names.put(new OpenProfile(profile.getId(), userId), profile.getName()));
+        return names;
     }
 
     /**

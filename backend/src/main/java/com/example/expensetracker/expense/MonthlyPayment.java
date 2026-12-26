@@ -54,6 +54,10 @@ class MonthlyPayment {
         return expenseId != null;
     }
 
+    BigDecimal getAmount() {
+        return amount;
+    }
+
     Long getExpenseId() {
         return expenseId;
     }

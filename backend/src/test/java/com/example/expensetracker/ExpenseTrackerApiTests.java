@@ -39,6 +39,9 @@ import com.example.expensetracker.expense.MonthlyExpenseService;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
 import com.example.expensetracker.profile.ProfileService;
+import com.example.expensetracker.reminder.PretendPushService;
+import com.example.expensetracker.reminder.PretendPushService.Phone;
+import com.example.expensetracker.reminder.ReminderService;
 import com.example.expensetracker.user.UserAccountRepository;
 import com.example.expensetracker.user.UserService;
 
@@ -67,6 +70,7 @@ class ExpenseTrackerApiTests {
 
     private static final String PASSWORD = "correct-horse";
     private static final PretendBrokers BROKERS = new PretendBrokers();
+    private static final PretendPushService PUSH_SERVICE = new PretendPushService(() -> clock().instant());
 
     @LocalServerPort
     int port;
@@ -110,6 +114,7 @@ class ExpenseTrackerApiTests {
         for (String broker : List.of("groww", "indmoney", "dhan")) {
             settings.add("app.brokers." + broker, () -> BROKERS.address() + "/" + broker);
         }
+        settings.add("app.push.services", PUSH_SERVICE::address);
         settings.add("app.demo.email", () -> "demo@example.com");
     }
 
@@ -121,8 +126,9 @@ class ExpenseTrackerApiTests {
     }
 
     @AfterAll
-    static void stopTheBrokers() {
+    static void stopTheServers() {
         BROKERS.stop();
+        PUSH_SERVICE.stop();
     }
 
     @Test
@@ -284,7 +290,10 @@ class ExpenseTrackerApiTests {
                 demo.get("/api/brokers"),
                 demo.get("/api/%62rokers"),
                 demo.connect("DHAN", "a token"),
-                demo.connectWithKey("a.key", "its-secret"))) {
+                demo.connectWithKey("a.key", "its-secret"),
+                demo.get("/api/reminders"),
+                demo.turnOn(PUSH_SERVICE.newPhone()),
+                demo.send("DELETE", "/api/reminders/devices/any", null))) {
             assertThat(refused.status()).isEqualTo(403);
             assertThat(refused.fieldError("form")).startsWith("This demo is only to look at.");
         }
@@ -900,6 +909,191 @@ class ExpenseTrackerApiTests {
         assertThat(people(asha, 2026)).containsExactly("ravi", "asha");
         assertThat(asha.send("DELETE", "/api/profiles/" + asha.profile, null).status()).isEqualTo(200); // with all of it
         assertThat(jdbc.queryForObject("select count(*) from monthly_expenses where id = ?", Integer.class, id)).isZero();
+    }
+
+    @Test
+    void aPhoneIsRemindedBeforeAPaymentIsDueOnTheDayAndOnceAfterIt() {
+        Browser browser = loggedInBrowser();
+        browser.addMonthly("House rent", "HOUSING", "18500", "2026-03-13", null);
+        browser.addMonthly("", "BILLS", "799.50", "2026-03-14", null);
+        browser.addMonthly("Gym", "HEALTH", "1200", "2026-03-10", null); // is paid with that
+        long rent = browser.idOfMonthly("House rent");
+        Phone phone = PUSH_SERVICE.newPhone();
+
+        assertThat(browser.turnOn(phone).status()).isEqualTo(204);
+        assertThat(browser.get("/api/reminders").body().get("devices").valueStream().map(JsonNode::asString))
+            .containsExactly(phone.publicKey());
+        assertThat(heard(phone)).containsExactly("welcome: House rent 18500 on 2026-03-13");
+        assertThat(browser.turnOn(phone).status()).isEqualTo(204); // it is on already
+        assertThat(remindedOn("2026-03-10", phone)).isEmpty(); // it was turned on today
+
+        String both = "own: House rent 18500 on 2026-03-13, Bills and recharges 799.5 on 2026-03-14 (2, 19299.5)";
+        assertThat(remindedOn("2026-03-11", phone)).containsExactly(both); // three days before the bills, but the rent is open, too
+        assertThat(phone.messages.getFirst().get("payments").get(0).get("id").asLong()).isEqualTo(rent);
+        assertThat(remindedOn("2026-03-11", phone)).isEmpty();
+        assertThat(remindedOn("2026-03-12", phone)).isEmpty();
+        assertThat(remindedOn("2026-03-13", phone)).containsExactly(both);
+        assertThat(remindedOn("2026-03-14", phone)).containsExactly(both);
+        browser.pay(browser.idOfMonthly(""), "2026-03", "799.5");
+        assertThat(remindedOn("2026-03-15", phone)).isEmpty();
+        assertThat(remindedOn("2026-04-07", phone)).containsExactly("own: Gym 1200 on 2026-04-10 (1, 1200)");
+
+        browser.adjust(rent, "2026-04", "19000", false);
+        browser.adjust(browser.idOfMonthly(""), "2026-04", "0", false); // nothing to pay in that month
+        assertThat(remindedOn("2026-04-10", phone)).containsExactly(
+            "own: Gym 1200 on 2026-04-10, House rent 19000 on 2026-04-13 (2, 20200)");
+        browser.pay(rent, "2026-04", "19000");
+        assertThat(remindedOn("2026-04-11", phone)).containsExactly("own: Gym 1200 on 2026-04-10 (1, 1200)");
+
+        assertThat(browser.send("DELETE", "/api/reminders/devices/" + phone.publicKey(), null).status()).isEqualTo(204);
+        assertThat(browser.get("/api/reminders").body().get("devices").isEmpty()).isTrue();
+        assertThat(remindedOn("2026-05-13", phone)).isEmpty();
+    }
+
+    @Test
+    void remindersOfDaysWhenThisComputerWasOffComeLater() {
+        Browser browser = loggedInBrowser();
+        for (int day = 11; day <= 17; day++) {
+            browser.addMonthly("Bill of the " + day, "BILLS", "100", "2026-03-" + day, null);
+        }
+        Phone phone = PUSH_SERVICE.newPhone();
+        browser.turnOn(phone);
+        phone.messages.clear();
+
+        assertThat(remindedOn("2026-03-13", phone)).containsExactly("own: Bill of the 11 100 on 2026-03-11, "
+            + "Bill of the 12 100 on 2026-03-12, Bill of the 13 100 on 2026-03-13, Bill of the 14 100 on 2026-03-14, "
+            + "Bill of the 15 100 on 2026-03-15 (6, 600)"); // it names five at most
+        assertThat(remindedOn("2026-03-30", phone).getFirst()).startsWith("own: Bill of the 13 100 on 2026-03-13, ").endsWith(" (5, 500)");
+        assertThat(remindedOn("2026-04-20", phone).getFirst()).endsWith(" (7, 700)");
+    }
+
+    @Test
+    void everyoneInAProfileIsRemindedOfWhatItHasToPay() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser meera = loggedInBrowser("meera");
+        ravi.addMonthly("Gym", "HEALTH", "1200", "2026-03-16", null);
+        asha.createProfile("Home");
+        asha.addMonthly("Rent", "HOUSING", "18500", "2026-03-15", null);
+        asha.invite(ravi.username);
+        asha.invite(meera.username); // who does not answer
+        ravi.send("POST", "/api/profiles/" + asha.profile + "/join", null);
+        List<Phone> phones = Stream.of(asha, ravi, meera).map(person -> {
+            Phone phone = PUSH_SERVICE.newPhone();
+            assertThat(person.turnOn(phone).status()).isEqualTo(204);
+            return phone;
+        }).toList();
+        assertThat(phones.stream().map(ExpenseTrackerApiTests::heard)).containsExactly(
+            List.of("welcome: Rent 18500 on 2026-03-15"), List.of("welcome: Rent 18500 on 2026-03-15"), List.of("welcome: "));
+        phones.forEach(phone -> phone.messages.clear());
+
+        now = Instant.parse("2026-03-15T06:00:00Z");
+        context.getBean(ReminderService.class).remind();
+        String rent = asha.profile + " Home: Rent 18500 on 2026-03-15 (1, 18500)";
+        assertThat(phones.stream().map(ExpenseTrackerApiTests::heard)).containsExactly(
+            List.of(rent), List.of("own: Gym 1200 on 2026-03-16 (1, 1200)", rent), List.of());
+
+        ravi.send("DELETE", asha.memberPath(ravi.username), null);
+        phones.forEach(phone -> phone.messages.clear());
+        assertThat(remindedOn("2026-03-16", phones.get(1))).containsExactly("own: Gym 1200 on 2026-03-16 (1, 1200)");
+        assertThat(heard(phones.get(0))).containsExactly(rent);
+    }
+
+    @Test
+    void aPhoneThatIsGoneIsForgottenAndOneThatIsOutOfReachIsTriedAgain() {
+        Browser browser = loggedInBrowser();
+        browser.addMonthly("House rent", "HOUSING", "18500", "2026-03-14", null);
+        Phone gone = PUSH_SERVICE.newPhone();
+        Phone outOfReach = PUSH_SERVICE.newPhone();
+        Phone refused = PUSH_SERVICE.newPhone();
+        for (Phone phone : List.of(gone, outOfReach, refused)) {
+            browser.turnOn(phone);
+            phone.messages.clear();
+        }
+        gone.status = 410;
+        outOfReach.status = 503;
+        refused.status = 403;
+        assertThat(remindedOn("2026-03-11", outOfReach)).isEmpty();
+        gone.status = 201;
+        outOfReach.status = 201;
+        refused.status = 201;
+
+        String reminder = "own: House rent 18500 on 2026-03-14 (1, 18500)";
+        assertThat(remindedOn("2026-03-11", outOfReach)).containsExactly(reminder);
+        assertThat(remindedOn("2026-03-14", outOfReach)).containsExactly(reminder);
+        assertThat(heard(refused)).containsExactly(reminder); // not the one of the day when it was refused
+        assertThat(heard(gone)).isEmpty();
+        assertThat(browser.get("/api/reminders").body().get("devices").valueStream().map(JsonNode::asString))
+            .containsExactly(refused.publicKey(), outOfReach.publicKey());
+    }
+
+    @Test
+    void remindersGoToRealBrowsersOnly() {
+        Browser browser = loggedInBrowser();
+        Phone phone = PUSH_SERVICE.newPhone();
+        for (String address : List.of(BROKERS.address() + "/groww", "https://example.com/push", "file:///etc/passwd", "", "not an address",
+                PUSH_SERVICE.address(), PUSH_SERVICE.address() + "@example.com/", PUSH_SERVICE.address() + "0/", PUSH_SERVICE.address() + "/a b")) {
+            Response refused = browser.turnOn(address, phone.publicKey(), phone.secret());
+            assertThat(refused.status()).as(address).isEqualTo(400);
+            assertThat(refused.fieldError("form")).startsWith("The notification service of this browser refused");
+        }
+        assertThat(browser.turnOn(phone.address(), "B" + "A".repeat(86), phone.secret()).status()).isEqualTo(400); // no point on the curve
+        assertThat(browser.turnOn(phone.address(), "too-short", phone.secret()).status()).isEqualTo(400);
+        assertThat(browser.turnOn(phone.address(), phone.publicKey(), "too-short").status()).isEqualTo(400);
+        assertThat(browser.send("PUT", "/api/reminders/devices", Map.of()).status()).isEqualTo(400);
+
+        phone.status = 410;
+        assertThat(browser.turnOn(phone).status()).isEqualTo(400);
+        phone.status = 500;
+        assertThat(browser.turnOn(phone).status()).isEqualTo(503);
+        assertThat(browser.turnOn(phone).fieldError("form")).endsWith("Try again in a moment.");
+        assertThat(browser.get("/api/reminders").body().get("devices").isEmpty()).isTrue();
+        assertThat(phone.messages).isEmpty();
+    }
+
+    @Test
+    void aPhoneShowsTheRemindersOfWhoeverTurnedThemOnLast() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        asha.addMonthly("Rent", "HOUSING", "18500", "2026-03-14", null);
+        ravi.addMonthly("Gym", "HEALTH", "1200", "2026-03-14", null);
+        Phone phone = PUSH_SERVICE.newPhone();
+        asha.turnOn(phone);
+        assertThat(ravi.send("DELETE", "/api/reminders/devices/" + phone.publicKey(), null).status()).isEqualTo(204); // changes nothing
+        assertThat(asha.get("/api/reminders").body().get("devices").size()).isEqualTo(1);
+
+        assertThat(ravi.turnOn(phone).status()).isEqualTo(204);
+        assertThat(asha.get("/api/reminders").body().get("devices").isEmpty()).isTrue();
+        assertThat(heard(phone)).containsExactly("welcome: Rent 18500 on 2026-03-14", "welcome: Gym 1200 on 2026-03-14");
+        phone.messages.clear();
+        assertThat(remindedOn("2026-03-14", phone)).containsExactly("own: Gym 1200 on 2026-03-14 (1, 1200)");
+
+        List<Phone> many = Stream.generate(PUSH_SERVICE::newPhone).limit(11).toList();
+        many.forEach(asha::turnOn);
+        assertThat(asha.get("/api/reminders").body().get("devices").valueStream().map(JsonNode::asString))
+            .hasSize(10).startsWith(many.getLast().publicKey()).doesNotContain(many.getFirst().publicKey());
+    }
+
+    @Test
+    void aNewPasswordTurnsRemindersOffOnAllOtherDevices() {
+        Browser browser = loggedInBrowser();
+        Phone here = PUSH_SERVICE.newPhone();
+        Phone elsewhere = PUSH_SERVICE.newPhone();
+        browser.turnOn(here);
+        browser.turnOn(elsewhere);
+        Browser someoneElse = loggedInBrowser();
+        someoneElse.turnOn(PUSH_SERVICE.newPhone());
+
+        Map<String, String> passwords = Map.of("currentPassword", PASSWORD, "newPassword", "battery-staple", "device", here.publicKey());
+        assertThat(browser.send("PUT", "/api/auth/password", with(passwords, "currentPassword", "wrong")).status()).isEqualTo(400);
+        assertThat(browser.get("/api/reminders").body().get("devices").size()).isEqualTo(2);
+        assertThat(browser.send("PUT", "/api/auth/password", passwords).status()).isEqualTo(204);
+        assertThat(browser.get("/api/reminders").body().get("devices").valueStream().map(JsonNode::asString))
+            .containsExactly(here.publicKey());
+
+        assertThat(browser.changePassword("battery-staple", PASSWORD).status()).isEqualTo(204);
+        assertThat(browser.get("/api/reminders").body().get("devices").isEmpty()).isTrue();
+        assertThat(someoneElse.get("/api/reminders").body().get("devices").size()).isEqualTo(1);
     }
 
     @Test
@@ -1520,6 +1714,28 @@ class ExpenseTrackerApiTests {
             .toList();
     }
 
+    /** What a phone gets on a day. It forgets that afterwards. */
+    private List<String> remindedOn(String day, Phone phone) {
+        now = Instant.parse(day + "T06:00:00Z");
+        phone.messages.clear();
+        context.getBean(ReminderService.class).remind();
+        return heard(phone);
+    }
+
+    /** The messages on a phone, such as "own: Rent 18500 on 2026-03-05, Gym 1200 on 2026-03-06 (2, 19700)". */
+    private static List<String> heard(Phone phone) {
+        return phone.messages.stream().map(message -> {
+            String payments = message.get("payments").valueStream()
+                .map(payment -> payment.get("title").asString() + " " + plain(payment.get("amount")) + " on " + payment.get("dueOn").asString())
+                .collect(Collectors.joining(", "));
+            if (message.get("welcome").asBoolean()) {
+                return "welcome: " + payments;
+            }
+            String profile = message.get("profile").isNull() ? "own" : message.get("profile").asLong() + " " + message.get("name").asString();
+            return profile + ": " + payments + " (" + message.get("count").asInt() + ", " + plain(message.get("total")) + ")";
+        }).toList();
+    }
+
     private static String plain(JsonNode amount) {
         return amount.decimalValue().stripTrailingZeros().toPlainString();
     }
@@ -1733,6 +1949,15 @@ class ExpenseTrackerApiTests {
 
         Response changePassword(String currentPassword, String newPassword) {
             return send("PUT", "/api/auth/password", Map.of("currentPassword", currentPassword, "newPassword", newPassword));
+        }
+
+        /** Turns reminders on for a phone, on which this browser is. */
+        Response turnOn(Phone phone) {
+            return turnOn(phone.address(), phone.publicKey(), phone.secret());
+        }
+
+        Response turnOn(String address, String publicKey, String secret) {
+            return send("PUT", "/api/reminders/devices", Map.of("endpoint", address, "keys", Map.of("p256dh", publicKey, "auth", secret)));
         }
 
         Response connect(String broker, String token) {

@@ -2,12 +2,12 @@ package com.example.expensetracker.broker;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HexFormat;
 
 import javax.crypto.spec.SecretKeySpec;
+
+import com.example.expensetracker.KeyFile;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.encrypt.AesBytesEncryptor;
@@ -27,19 +27,8 @@ class TokenVault {
     private final AesBytesEncryptor encryptor;
 
     TokenVault(@Value("${app.token-key-file}") Path keyFile) throws IOException {
-        encryptor = new AesBytesEncryptor(new SecretKeySpec(keyFrom(keyFile), "AES"),
-            KeyGenerators.secureRandom(16), CipherAlgorithm.GCM);
-    }
-
-    private static byte[] keyFrom(Path file) throws IOException {
-        if (Files.notExists(file)) {
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            Files.write(file, KeyGenerators.secureRandom(KEY_BYTES).generateKey());
-            if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) { // Windows keeps home folders private
-                Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
-            }
-        }
-        return Files.readAllBytes(file);
+        byte[] key = KeyFile.readOrMake(keyFile, () -> KeyGenerators.secureRandom(KEY_BYTES).generateKey());
+        encryptor = new AesBytesEncryptor(new SecretKeySpec(key, "AES"), KeyGenerators.secureRandom(16), CipherAlgorithm.GCM);
     }
 
     String lock(String token) {

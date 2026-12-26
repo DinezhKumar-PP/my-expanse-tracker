@@ -2,13 +2,14 @@ import { useId, useState } from 'react'
 import { Thumb } from '../ui/Pills.jsx'
 import Investments from './Investments.jsx'
 import Password from './Password.jsx'
+import ReminderSwitch from './ReminderSwitch.jsx'
 import './options.css'
 
-const TABS = [{ id: 'password', name: 'Password' }, { id: 'investments', name: 'Investments' }]
+const TABS = [{ id: 'password', name: 'Password' }, { id: 'investments', name: 'Investments' }, { id: 'reminders', name: 'Reminders' }]
 
 /** The tabs in the options. All of them stay on the page, so what was typed in one is still there after a look at another. */
 export default function Options({
-  user, brokers, startOn, onPasswordChanged, onBroker, onApprove, onCancel, onSessionEnded,
+  user, brokers, notifications, startOn, onPasswordChanged, onBroker, onApprove, onCancel, onSessionEnded,
 }) {
   const [open, setOpen] = useState(startOn)
   const ids = useId()
@@ -53,7 +54,13 @@ export default function Options({
       </div>
       <div className="options-panels">
         <div {...panel('password')}>
-          <Password user={user} onChanged={onPasswordChanged} onCancel={onCancel} onSessionEnded={onSessionEnded} />
+          <Password
+            user={user}
+            device={notifications.name}
+            onChanged={onPasswordChanged}
+            onCancel={onCancel}
+            onSessionEnded={onSessionEnded}
+          />
         </div>
         <div {...panel('investments')}>
           <Investments
@@ -63,6 +70,9 @@ export default function Options({
             onCancel={onCancel}
             onSessionEnded={onSessionEnded}
           />
+        </div>
+        <div {...panel('reminders')}>
+          <ReminderSwitch notifications={notifications} onCancel={onCancel} />
         </div>
       </div>
     </div>

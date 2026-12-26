@@ -21,7 +21,7 @@ another month of the year, and **All** shows the complete year.
   year stands at the top of the page, and the next one as soon as there is something in it.
 - **Monthly payments**, in the same menu, are what comes back every month, such as your rent. Go through the months to see
   what is paid, what is not, and what to expect.
-- **Options**, in the same menu, is where you change your password and connect your brokers.
+- **Options**, in the same menu, is where you change your password, connect your brokers and turn on notifications.
 - **Joint profiles** are ledgers that several people keep together. The same menu switches between them and your own.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses, income and targets.
@@ -121,8 +121,8 @@ Enter what you pay every month only once, as **Spent**, and pick **Every month**
 no end. An expense that you have in the ledger already can come back every month, too: edit it and pick the same.
 
 - What is due by today counts as paid. After that, each month brings a reminder, at the top of the overview and below the
-  ledger. It stays until you press **Mark as paid**, even when the month is over. Reminders are only in the app. Nothing is
-  sent to your phone.
+  ledger. It stays until you press **Mark as paid**, even when the month is over. Your phone can remind you, too: see
+  [Notifications](#notifications).
 - Only what is paid is an expense, so a reminder does not count as spent. The expense has the day it was due, or today if
   you pay it earlier in that month.
 - The months ahead have estimates, which start with the amount you entered. Press **Adjust** to change a single month, or
@@ -131,6 +131,25 @@ no end. An expense that you have in the ledger already can come back every month
 - **Stop** ends it, beginning with the month you have open. What was paid stays in the ledger.
 - In a joint profile, all of you get the reminders, and any of you can mark them as paid. The expense belongs to the person
   that you picked when you entered it.
+
+## Notifications
+
+Your phone or computer can tell you about payments, also while the app is closed. Open **Options, Reminders** on it, press
+**Turn on**, and allow notifications when the browser asks. Each device is turned on by itself, and a first message shows
+that it works.
+
+- One comes three days before a payment is due, one on the day, and one more on the day after if it is still not paid. Each
+  lists everything that is due by then. Press it to open the payment and mark it as paid.
+- They are sent between 9 in the morning and 9 in the evening, while this PC is on and the app is running. If it was off, they
+  come as soon as it runs again.
+- They need an address that starts with `https`, such as the one from `npm run share`, or `localhost` on this PC.
+- On an iPhone or iPad, add the app to the Home Screen first (**Share, Add to Home Screen**) and turn them on from there.
+- Logging out stops them on that device until you log in again. A new password stops them on all others in the same way.
+- They travel through the push service of the browser's maker, such as Google's for Chrome. What is in them is encrypted, so
+  only your device can read it. It shows the name and the amount, on the lock screen as well, unless you change that in the
+  settings of your phone.
+- The key that signs them is a file outside this folder, `.expense-tracker/push.key` in your user folder. Without that file,
+  each device signs up again the next time you open the app on it.
 
 ## Joint profiles
 
@@ -235,10 +254,11 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, and `brokers.js` reads the brokers. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, and `brokers.js` reads the brokers. |
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
+| `frontend/public` | The app's icons, and `sw.js`, which shows the notifications while the app is closed. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |
@@ -253,7 +273,7 @@ WebGL a still picture stands in, and people who set their system to reduce motio
 
 This is set up for one PC, and `npm run share` is for you and people you know. To run it for real:
 
-- Serve it over HTTPS, and set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for the backend, and `TOKEN_KEY_FILE` for
-  where to keep the key to the brokers' tokens. The demo account and the password in `application-dev.properties` are
+- Serve it over HTTPS, and set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for the backend, and `TOKEN_KEY_FILE` and
+  `PUSH_KEY_FILE` for where to keep the keys to the brokers' tokens and for the notifications. The demo account and the password in `application-dev.properties` are
   only used by `npm start`, never by the packaged jar.
 - Add a way to reset a forgotten password. There is none yet.

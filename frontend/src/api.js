@@ -86,6 +86,12 @@ export const takeBackPayment = (profile, id, month) => request('DELETE', inMonth
 /** From this month on. */
 export const stopMonthly = (profile, id, month) => request('DELETE', inMonth(profile, id, month))
 
+// The devices that show what is still to be paid as notifications. reminders answers with { key, devices }: what a browser needs to
+// sign up at its push service, and the names of those that are on. A subscription is what the browser makes of the key.
+export const reminders = () => request('GET', '/reminders')
+export const turnOnReminders = (subscription) => request('PUT', '/reminders/devices', subscription)
+export const turnOffReminders = (name) => request('DELETE', `/reminders/devices/${name}`)
+
 // What the investments should be worth at the end of this year and of a later one. Every call answers with
 // { targets, targetHistory } as they are afterwards. targets: [{ year, amount }], the nearest first. There is only one for a
 // later year, so saving another replaces it. targetHistory: every change so far, the latest first, as

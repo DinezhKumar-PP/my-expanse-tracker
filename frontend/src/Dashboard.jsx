@@ -14,6 +14,7 @@ import MonthlyDialogs from './monthly/MonthlyDialogs.jsx'
 import Reminders from './monthly/Reminders.jsx'
 import { useNewDay } from './newDay.js'
 import { placeBefore, useNewVersion } from './newVersion.js'
+import { reminderIn, signOff, useNotifications } from './notifications.js'
 import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import Past from './past/Past.jsx'
@@ -29,6 +30,7 @@ import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
 import { now, portfolioOf, progressOf } from './targets.js'
 import { throwCoins } from './ui/coins.js'
+import Icon from './ui/Icon.jsx'
 import Modal from './ui/Modal.jsx'
 import Toast from './ui/Toast.jsx'
 import { hasPeriod, openView, useView } from './views.js'
@@ -49,11 +51,16 @@ const PROFILE_TITLES = {
 const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
 const UPDATED = { text: 'This is the new version of the app.', icon: 'refresh' }
 
+/** What MonthlyDialogs shows for a reminder: the payment it is about, or all of the month if it is about more than one. */
+const dialogFor = ({ month, payment }) => (payment ? { action: 'payment', id: payment, month, isFromList: true } : { action: 'list', month })
+
 export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const view = useView()
   const [viewBefore, setViewBefore] = useState(view)
   const [place] = useState(placeBefore) // { year, month }, if the page was only loaded again for a new version
-  const [opened, setOpened] = useState(() => lastOpened(user.username)) // the id of a joint profile, null for one's own
+  const [reminder] = useState(() => reminderIn(location.search)) // the one that somebody pressed to get here
+  // The id of a joint profile, null for one's own
+  const [opened, setOpened] = useState(() => (reminder ? reminder.profile : lastOpened(user.username)))
   const [known, setKnown] = useState({ profiles: [], invitations: [] }) // everything that can be opened, and may be joined
   const [year, setYear] = useState(place?.year ?? thisYear())
   const [month, setMonth] = useState(place ? place.month : thisMonth()) // null for the whole year
@@ -66,13 +73,14 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   // Forms keep the profile they were opened in, so that nothing is ever written into another one
   const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile, isMonthly, date }
-  const [monthly, setMonthly] = useState(null) // what MonthlyDialogs shows
+  const [monthly, setMonthly] = useState(reminder && dialogFor(reminder)) // what MonthlyDialogs shows
   const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater, profile }
   const [circle, setCircle] = useState(null) // { action: 'create' | 'people' | 'rename' | 'end', id } of a joint profile
-  const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
+  const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments' | 'reminders'
   const [message, setMessage] = useState(place ? UPDATED : user.lookOnly ? WELCOME_TO_THE_DEMO : null) // { text, icon }
 
   const brokers = useBrokers(reloads, onSessionEnded, user.lookOnly)
+  const notifications = useNotifications(user, openReminder, onSessionEnded)
   const endSession = useEffectEvent(onSessionEnded)
   const goHome = useEffectEvent(() => {
     const gone = known.profiles.find(({ id }) => id === opened)
@@ -153,6 +161,15 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     setOpenMonths({})
     setCategory(null)
     setPerson(null)
+  }
+
+  /** Somebody pressed a notification while the app was open. */
+  function openReminder(pressed) {
+    if (pressed.profile !== opened) openProfile(pressed.profile)
+    openYear(thisYear())
+    openView('overview')
+    setMonthly(dialogFor(pressed))
+    reload() // the payment may be newer than this page
   }
 
   /** Tells what the others did about invitations, such as accepting one. */
@@ -291,11 +308,19 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
   async function handleLogout() {
     try {
+      if (notifications.name) await api.turnOffReminders(notifications.name) // now, while the backend knows whose device this is
       await api.logout()
     } catch (error) {
       if (error.status !== 401) return setMessage({ text: 'Couldn’t log out. Try again in a moment.', icon: 'close' })
     }
+    await signOff() // somebody else may use this device next
     onLoggedOut()
+  }
+
+  function showReminderSwitch() {
+    setMonthly(null)
+    if (user.lookOnly) setMessage({ text: 'This demo is only to look at. Create an account to get reminders.', icon: 'bell' })
+    else setOptions('reminders')
   }
 
   function openLedger(wanted) {
@@ -319,12 +344,16 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const isUpToDate = data !== null && data.summary.year === year && (opened ? data.profile.id === opened : !isJoint(data.profile))
   const profileInDialog = circle && known.profiles.find(({ id }) => id === circle.id)
   const isAlone = !people || people.length === 1
+  const offer = notifications.isOffered && (
+    <button type="button" className="link" onClick={showReminderSwitch}><Icon name="bell" />Notify me</button>
+  )
   const reminders = shown && (
     <Reminders
       period={shown.summary}
       payments={remindersFor(data.monthly, shown.summary)}
       labels={labels}
       withNames={!isAlone}
+      offer={offer}
       onPay={pay}
       onAdjust={({ item, month: due }) => setMonthly({ action: 'payment', id: item.id, month: due })}
       onAllMonths={() => setMonthly({ action: 'list', month: nearestDay(period).slice(0, 7) })}
@@ -503,6 +532,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         items={data?.monthly ?? []}
         labels={labels}
         withNames={!isAlone}
+        offer={offer}
         onOpen={setMonthly}
         onChanged={handleMonthChanged}
         onAdd={(wanted) => {
@@ -565,6 +595,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
             <Options
               user={user}
               brokers={brokers.list ?? []}
+              notifications={notifications}
               startOn={options}
               onPasswordChanged={handlePasswordChanged}
               onBroker={brokers.keep}

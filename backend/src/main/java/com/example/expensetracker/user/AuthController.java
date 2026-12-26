@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.session.FindByIndexNameSessionRepository;
@@ -49,13 +50,16 @@ class AuthController {
         }
     }
 
+    /** @param device see {@link PasswordChanged} */
     record PasswordRequest(
         @NotEmpty(message = "Enter your current password")
         String currentPassword,
 
         @NotNull(message = "Enter a new password")
         @Size(min = 8, message = "Use at least 8 characters")
-        String newPassword) {
+        String newPassword,
+
+        String device) {
     }
 
     record Profile(String name, String username, String email, boolean lookOnly) {
@@ -68,11 +72,14 @@ class AuthController {
     private final UserService users;
     private final FindByIndexNameSessionRepository<?> sessions;
     private final Visitors visitors;
+    private final ApplicationEventPublisher events;
 
-    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions, Visitors visitors) {
+    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions, Visitors visitors,
+            ApplicationEventPublisher events) {
         this.users = users;
         this.sessions = sessions;
         this.visitors = visitors;
+        this.events = events;
     }
 
     @PostMapping("/register")
@@ -96,6 +103,7 @@ class AuthController {
     void changePassword(@Valid @RequestBody PasswordRequest request, @AuthenticationPrincipal LoggedInUser user,
             HttpServletRequest http) {
         users.changePassword(user.getId(), request.currentPassword(), request.newPassword());
+        events.publishEvent(new PasswordChanged(user.getId(), request.device()));
         String thisSession = http.getSession().getId();
         sessions.findByPrincipalName(user.getUsername()).keySet().stream()
             .filter(id -> !id.equals(thisSession))

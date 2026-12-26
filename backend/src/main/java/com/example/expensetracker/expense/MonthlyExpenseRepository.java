@@ -17,6 +17,8 @@ interface MonthlyExpenseRepository extends JpaRepository<MonthlyExpense, Long> {
 
     Optional<MonthlyExpense> findByIdAndProfileId(Long id, Long profileId);
 
+    List<MonthlyExpense> findByProfileId(Long profileId);
+
     /** In the order in which they are due in a month. */
     @Query("""
         select m.id, m.description, m.category, m.amount, m.dueDay, m.firstMonth, m.lastMonth, u.username

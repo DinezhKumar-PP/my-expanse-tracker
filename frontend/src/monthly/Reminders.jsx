@@ -16,9 +16,9 @@ const AT_FIRST = 3 // more of them would push everything else off a phone's scre
 
 /**
  * What still has to be paid in the period on screen or, if that is ahead, what to expect. It folds away once all is paid.
- * onPay returns a promise, and the reminder leaves when the data without it arrives.
+ * onPay returns a promise, and the reminder leaves when the data without it arrives. The offer is a link below the list.
  */
-export default function Reminders({ period, payments, labels, withNames, onPay, onAdjust, onAllMonths }) {
+export default function Reminders({ period, payments, labels, withNames, offer, onPay, onAdjust, onAllMonths }) {
   const [showsAll, setShowsAll] = useState(false)
   const [paid, setPaid] = useState([]) // those that were just marked. With new data come new items, so they only count until then.
   const isAhead = timeOf(period) === 'ahead'
@@ -88,10 +88,15 @@ export default function Reminders({ period, payments, labels, withNames, onPay, 
             })}
           </AnimatePresence>
         </ul>
-        {payments.length > AT_FIRST && (
-          <button type="button" className="link reminders-more" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)}>
-            {showsAll ? 'Show fewer' : `Show all ${payments.length}`}
-          </button>
+        {(offer || payments.length > AT_FIRST) && (
+          <div className="reminders-foot">
+            {payments.length > AT_FIRST && (
+              <button type="button" className="link" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)}>
+                {showsAll ? 'Show fewer' : `Show all ${payments.length}`}
+              </button>
+            )}
+            {offer}
+          </div>
         )}
       </Card>
     </motion.div>

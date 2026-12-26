@@ -9,6 +9,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -52,6 +54,13 @@ public class MonthlyExpenseService {
     public record MonthView(YearMonth month, BigDecimal amount, Long expenseId, LocalDate paidOn) {
     }
 
+    /**
+     * @param id of the monthly expense
+     * @param title its description or, without one, its category
+     */
+    public record OpenPayment(Long id, String title, BigDecimal amount, LocalDate dueOn) {
+    }
+
     private final MonthlyExpenseRepository monthlyExpenses;
     private final MonthlyPaymentRepository payments;
     private final ExpenseRepository expenses;
@@ -76,6 +85,27 @@ public class MonthlyExpenseService {
                 YearMonth.from(line.firstMonth()), Optional.ofNullable(line.lastMonth()).map(YearMonth::from).orElse(null), line.by(),
                 months.getOrDefault(line.id(), List.of())))
             .toList();
+    }
+
+    /** All that is due from one day to another, both included, and not paid yet. What is due first comes first. */
+    public List<OpenPayment> openPayments(OpenProfile profile, LocalDate from, LocalDate until) {
+        List<OpenPayment> open = new ArrayList<>();
+        for (MonthlyExpense monthly : monthlyExpenses.findByProfileId(profile.id())) {
+            for (YearMonth month = YearMonth.from(from); !month.isAfter(YearMonth.from(until)); month = month.plusMonths(1)) {
+                LocalDate dueOn = monthly.dueIn(month);
+                if (!monthly.includes(month) || dueOn.isBefore(from) || dueOn.isAfter(until)) {
+                    continue;
+                }
+                Optional<MonthlyPayment> own = paymentFor(monthly.getId(), month);
+                BigDecimal amount = own.map(MonthlyPayment::getAmount).orElse(monthly.getAmount());
+                if (amount.signum() > 0 && own.filter(MonthlyPayment::isPaid).isEmpty()) {
+                    String title = monthly.getDescription().isEmpty() ? monthly.getCategory().getLabel() : monthly.getDescription();
+                    open.add(new OpenPayment(monthly.getId(), title, amount, dueOn));
+                }
+            }
+        }
+        open.sort(Comparator.comparing(OpenPayment::dueOn));
+        return open;
     }
 
     /** Whether an expense is what was paid for a month. */

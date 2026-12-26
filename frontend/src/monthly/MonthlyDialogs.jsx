@@ -10,7 +10,7 @@ import StopMonthly from './StopMonthly.jsx'
  * The dialogs about what comes back every month. The one that is open is { action: 'list', month }, or { action: 'payment' or
  * 'stop', month, id } for a month of one of them. With isFromList, that one leads back to the list.
  */
-export default function MonthlyDialogs({ open, profile, items, labels, withNames, onOpen, onChanged, onAdd, onSessionEnded }) {
+export default function MonthlyDialogs({ open, profile, items, labels, withNames, offer, onOpen, onChanged, onAdd, onSessionEnded }) {
   const payment = open?.id ? paymentOf(items, open) : null
   const back = () => onOpen(open.isFromList ? { action: 'list', month: open.month } : null)
   const done = (message) => {
@@ -27,6 +27,7 @@ export default function MonthlyDialogs({ open, profile, items, labels, withNames
             labels={labels}
             month={open.month}
             withNames={withNames}
+            offer={offer}
             onMonth={(month) => onOpen({ ...open, month })}
             onOpen={({ item, month }) => onOpen({ action: 'payment', id: item.id, month, isFromList: true })}
             onAdd={() => onAdd(open.month)}

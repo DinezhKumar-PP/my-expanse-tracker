@@ -125,6 +125,19 @@ CREATE TABLE IF NOT EXISTS broker_keys (
     CONSTRAINT uk_broker_keys_broker UNIQUE (user_id, broker)
 );
 
+-- Browsers that show someone's reminders as notifications, as they signed up for them at their push service.
+CREATE TABLE IF NOT EXISTS reminder_devices (
+    id          BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT        NOT NULL,
+    address     VARCHAR(2000) NOT NULL,
+    public_key  VARCHAR(100)  NOT NULL, -- encrypts the messages, and tells the browsers apart
+    secret      VARCHAR(30)   NOT NULL,
+    reminded_on DATE          NOT NULL, -- the last day whose reminders it has
+    created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_reminder_devices_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_reminder_devices_public_key UNIQUE (public_key)
+);
+
 -- What the investments should be worth at the end of a year. The app keeps one for the current year and one for a later year.
 CREATE TABLE IF NOT EXISTS portfolio_targets (
     id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,

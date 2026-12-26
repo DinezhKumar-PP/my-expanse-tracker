@@ -3,8 +3,11 @@ import { useState } from 'react'
 import * as api from '../api.js'
 import Field from '../ui/Field.jsx'
 
-/** Changes the password of whoever is logged in. The backend decides whether the new one is good enough. */
-export default function Password({ user, onChanged, onCancel, onSessionEnded }) {
+/**
+ * Changes the password of whoever is logged in. The backend decides whether the new one is good enough. It logs out all other
+ * devices and stops their reminders, so it has to know the name of this one.
+ */
+export default function Password({ user, device, onChanged, onCancel, onSessionEnded }) {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
 
@@ -17,7 +20,7 @@ export default function Password({ user, onChanged, onCancel, onSessionEnded }) 
     setErrors({})
     setBusy(true)
     try {
-      await api.changePassword({ currentPassword, newPassword })
+      await api.changePassword({ currentPassword, newPassword, device })
       onChanged()
     } catch (error) {
       setBusy(false)

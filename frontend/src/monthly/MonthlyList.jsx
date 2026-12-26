@@ -12,8 +12,11 @@ import './monthly.css'
 
 const LAST_MONTH = '2100-12'
 
-/** All that comes back every month, in one month at a time: what is paid, what is not, and what to expect of those ahead. */
-export default function MonthlyList({ items, labels, month, withNames, onMonth, onOpen, onAdd, onClose }) {
+/**
+ * All that comes back every month, in one month at a time: what is paid, what is not, and what to expect of those ahead. The offer
+ * is a link below the list.
+ */
+export default function MonthlyList({ items, labels, month, withNames, offer, onMonth, onOpen, onAdd, onClose }) {
   const [direction, setDirection] = useState(1) // where the next month comes from
   const { year, month: number } = periodOf(month)
   const payments = paymentsIn(items, month)
@@ -80,6 +83,7 @@ export default function MonthlyList({ items, labels, month, withNames, onMonth, 
           })}
         </motion.ul>
       </AnimatePresence>
+      {offer && <p className="monthly-offer">{offer}</p>}
       <div className="modal-actions">
         <button type="button" className="button" data-autofocus onClick={onClose}>Close</button>
         <button type="button" className="button warm" onClick={onAdd}><Icon name="plus" />Add another</button>
