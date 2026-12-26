@@ -4,15 +4,16 @@ import * as api from './api.js'
 import { useBrokers } from './brokers.js'
 import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
-import { money, monthOf, thisYear, today, yearOf } from './format.js'
+import { dayOf, fullDate, money, monthOf, shortDate, thisMonth, thisYear, today, yearOf } from './format.js'
 import Header from './Header.jsx'
-import { pastYears, sumOf, sunHeight, yearFlow } from './insights.js'
-import { ledgerFor, NO_FILTERS } from './ledger.js'
+import { monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
+import { NO_FILTERS } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
 import { useNewDay } from './newDay.js'
 import Options from './options/Options.jsx'
 import Overview from './overview/Overview.jsx'
 import Past from './past/Past.jsx'
+import { firstShown, fullNameOf, nearestDay, timeOf } from './period.js'
 import { moveSun, touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
 import { throwCoins } from './ui/coins.js'
@@ -33,10 +34,10 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const view = useView()
   const [viewBefore, setViewBefore] = useState(view)
   const [year, setYear] = useState(thisYear)
+  const [month, setMonth] = useState(thisMonth) // null for the whole year
   const [reloads, setReloads] = useState(0) // add one to fetch everything again
-  const [data, setData] = useState(null)
+  const [data, setData] = useState(null) // of the whole year
   const [failed, setFailed] = useState(false)
-  const [pickedMonth, setPickedMonth] = useState(null) // the month on the dial, null for the latest one
   const [category, setCategory] = useState(null) // the category that is open in the spending view
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
@@ -49,10 +50,12 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
   useEffect(() => {
     let outdated = false // the user has already moved on to another year
-    Promise.all([api.categories(), api.years(), api.yearSummary(year), api.yearSummary(year - 1), api.entries(year)])
-      .then(([categories, years, summary, previous, entries]) => {
+    Promise.all([
+      api.categories(), api.years(), api.yearSummary(year), api.yearSummary(year - 1), api.entries(year), api.entries(year - 1),
+    ])
+      .then(([categories, years, summary, previous, entries, entriesBefore]) => {
         if (outdated) return
-        setData({ categories, years, summary, previous, entries })
+        setData({ categories, years, summary, previous, entries, entriesBefore })
         setFailed(false)
       })
       .catch((error) => {
@@ -64,7 +67,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   }, [year, reloads])
 
   const past = useMemo(() => data && pastYears(data.years, thisYear()), [data])
-  const flow = useMemo(() => data && yearFlow(data.entries), [data])
+  const shown = useMemo(() => data && partOf(data, month), [data, month])
+  const flow = useMemo(() => shown && periodFlow(shown), [shown])
   useEffect(() => { if (flow) moveSun(sunHeight(flow)) }, [flow])
 
   const reload = () => setReloads((count) => count + 1)
@@ -73,19 +77,20 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const edit = (entry) => setDialog({ action: 'edit', type: entry.type, entry })
   const remove = (entry) => setDialog({ action: 'delete', type: entry.type, entry })
 
-  // A page that stays open overnight moves on to the new day and, in January, to the new year
+  // A page that stays open overnight on the current month or year moves on with the calendar
   useNewDay((before) => {
-    if (year === yearOf({ date: before })) {
+    const wasNow = { year: yearOf({ date: before }), month: monthOf({ date: before }) }
+    if (year === wasNow.year && (month === null || month === wasNow.month)) {
       setYear(thisYear())
-      setPickedMonth(null)
+      if (month) setMonth(thisMonth())
     }
     reload()
   })
 
-  /** Starts with the latest month of a year, and with all of its entries. */
+  /** Starts with a whole year, or with the current month if it is this year, and with all of the entries. */
   function openYear(wanted) {
     setYear(wanted)
-    setPickedMonth(null)
+    setMonth(firstShown(wanted))
     setFilters(NO_FILTERS)
   }
 
@@ -103,14 +108,17 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       if (yearOf(saved) < thisYear()) return // it counts on its year's card
       openView('overview')
     }
-    setPickedMonth(monthOf(saved))
     setYear(yearOf(saved))
+    if (month) setMonth(monthOf(saved))
   }
 
   function handleSaved(saved) {
     const isNew = dialog.action === 'add'
     if (isNew) setFilters(NO_FILTERS) // so the new entry is not filtered out of view
-    setMessage({ text: `${isNew ? 'Added' : 'Saved'} ${saved.description}, ${money(saved.amount)}` })
+    const day = yearOf(saved) === thisYear() ? shortDate(saved) : fullDate(saved)
+    setMessage({
+      text: `${isNew ? 'Added' : 'Saved'} ${saved.description}, ${money(saved.amount)}${saved.date === today() ? '' : ` on ${day}`}`,
+    })
     closeDialog()
     show(saved)
     if (isNew && (saved.type === 'income' || saved.type === 'investment')) throwCoins()
@@ -153,20 +161,24 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     [api.SAVINGS]: 'Savings and investments',
     ...Object.fromEntries((data?.categories ?? []).map(({ code, label }) => [code, label])),
   }), [data])
-  const isThisYear = data?.summary.year === thisYear()
+  const period = view === 'past' ? { year: thisYear(), month: null } : { year, month }
+  let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
+  if (data) headline = view === 'past' ? headlineOf(past) : headlineFor(view, shown.summary, flow)
 
   return (
     <motion.div className="page" exit={{ opacity: 0, transition: { duration: 0.25 } }}>
       <Header
         user={user}
-        year={year}
+        period={period}
         years={data?.years ?? []}
         view={view}
-        headline={data ? headlineFor(view, data, flow, past) : { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }}
+        headline={headline}
         onYear={(chosen) => {
           setYear(chosen)
+          setMonth(firstShown(chosen))
           if (view === 'past') openView('overview')
         }}
+        onMonth={setMonth}
         onAdd={() => add('expense')}
         onOptions={() => setOptions('password')}
         onLogout={handleLogout}
@@ -186,11 +198,10 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
             <Overview
               key="overview"
               data={data}
+              shown={shown}
               flow={flow}
               labels={labels}
-              month={pickedMonth ?? latestMonth(data.entries, isThisYear)}
-              isThisYear={isThisYear}
-              onMonth={setPickedMonth}
+              onMonth={setMonth}
               onAdd={add}
               onEdit={edit}
               onSpending={openSpending}
@@ -202,12 +213,13 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
           {data && view === 'spending' && (
             <Spending
               key="spending"
-              data={data}
+              categories={data.categories}
+              shown={shown}
               flow={flow}
               labels={labels}
-              isThisYear={isThisYear}
               category={category}
               onCategory={setCategory}
+              onMonth={setMonth}
               onLedger={openLedger}
               onAdd={() => add('expense')}
             />
@@ -215,7 +227,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
           {data && view === 'ledger' && (
             <Ledger
               key="ledger"
-              data={data}
+              categories={data.categories}
+              shown={shown}
               labels={labels}
               filters={filters}
               onFilter={setFilters}
@@ -234,9 +247,10 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
                 openYear(wanted)
                 openView('overview')
               }}
-              onMonth={(wanted, month) => {
+              onMonth={(wanted, wantedMonth) => {
                 openYear(wanted)
-                openLedger({ month })
+                setMonth(wantedMonth)
+                openView('ledger')
               }}
               onAdd={() => add('expense')}
             />
@@ -253,6 +267,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               <EntryForm
                 type={dialog.type}
                 entry={dialog.entry}
+                date={nearestDay(period)}
                 categories={data?.categories ?? []}
                 onType={(type) => setDialog({ ...dialog, type })}
                 onSaved={handleSaved}
@@ -286,29 +301,32 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   )
 }
 
-/** The month the dial starts on: this month or, in other years, the last one with an entry. */
-function latestMonth(entries, isThisYear) {
-  if (isThisYear) return monthOf({ date: today() })
-  return entries.length > 0 ? monthOf(entries.at(-1)) : 12
+/** What the views show: one month of the year that was loaded or, without a month, all of it. */
+function partOf(data, month) {
+  if (!month) return data
+  const isNow = timeOf({ year: data.summary.year, month }) === 'now'
+  return monthOfYear(data, month, isNow ? dayOf({ date: today() }) : undefined)
 }
 
 /**
- * What the year comes down to, in one line: an amount, if there is one to show, and the words after it.
- * Only the ledger's balance is given to the paisa.
+ * What the year or month on screen comes down to, in one line: an amount, if there is one to show, and the words after
+ * it. Only the ledger's balance is given to the paisa.
  */
-function headlineFor(view, { summary, entries }, { cameIn, spent, kept, count }, past) {
-  if (view === 'past') return headlineOf(past)
-  const isThisYear = summary.year === thisYear()
-  const when = isThisYear ? 'this year.' : `in ${summary.year}.`
+function headlineFor(view, period, { cameIn, spent, kept, count, before, after }) {
+  const time = timeOf(period)
+  const name = fullNameOf(period)
+  const unit = period.month ? 'month' : 'year'
   if (view === 'ledger') {
-    const balance = ledgerFor(entries, summary.openingBalance, NO_FILTERS).balance / 100
-    if (balance < 0) return { amount: -balance, words: 'short.' }
-    return { amount: balance, words: isThisYear ? 'in hand.' : `in hand after ${summary.year}.` }
+    return { amount: Math.abs(after), words: `${after < 0 ? 'short' : 'in hand'}${time === 'now' ? '' : ` after ${name}`}.` }
   }
-  if (count === 0) return { amount: null, words: isThisYear ? 'A clear year ahead.' : `Nothing recorded in ${summary.year}.` }
+  if (count === 0) {
+    if (time === 'ahead') return { amount: null, words: `${name} is still to come.` }
+    return { amount: null, words: time === 'now' ? `Nothing recorded this ${unit} yet.` : `Nothing recorded in ${name}.` }
+  }
+  const when = time === 'now' ? `this ${unit}.` : `in ${name}.`
   if (view === 'spending' || cameIn === 0) return { amount: Math.round(spent), words: `spent ${when}` }
   if (kept === 0) return { amount: null, words: 'Every rupee that came in was spent.' }
-  if (kept < 0 && summary.openingBalance + kept >= 0) return { amount: Math.round(-kept), words: 'used from earlier years.' }
+  if (kept < 0 && before + kept >= 0) return { amount: Math.round(-kept), words: `used from earlier ${unit}s.` }
   return { amount: Math.round(Math.abs(kept)), words: `${kept > 0 ? 'kept' : 'over'} ${when}` }
 }
 

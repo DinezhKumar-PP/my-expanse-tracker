@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { lookOf, totalOf } from '../brokers.js'
 import { shortMoney, timeOrDay } from '../format.js'
 import { sumOf } from '../insights.js'
+import { fullNameOf, shortNameOf } from '../period.js'
 import { prefersStillness } from '../scene/sky.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
@@ -12,9 +13,10 @@ import { useGlide } from '../ui/useGlide.js'
 import vial from './vial.glsl?raw'
 
 const LEAST = 0.05 // so that a small amount does not look like none
+const GREEN = '#0f9d63' // the same as --green
 
-/** The money at the brokers, with a test tube for each. It is the same whichever year is shown. */
-export default function Invested({ brokers, areSamples, asking, silent, onRefresh, onConnect }) {
+/** The money at the brokers today, with a test tube for each. */
+export default function AtBrokers({ brokers, areSamples, asking, silent, onRefresh, onConnect }) {
   const read = brokers.filter(({ readAt }) => readAt)
   const largest = Math.max(0, ...read.map(totalOf))
   return (
@@ -76,12 +78,62 @@ function Details({ read, silent, onConnect }) {
   )
 }
 
+/**
+ * What was put into savings and investments in a month or a year that is not the current one. Brokers can only tell what is
+ * there today, so this comes from the ledger. The last test tube is the one on screen, after the two before it.
+ */
+export function PutAway({ lately }) {
+  const { invested, ...period } = lately.at(-1)
+  const largest = Math.max(0, ...lately.map((item) => item.invested))
+  const words = invested === 0 ? 'Nothing was put in during' : invested > 0 ? 'Put in during' : 'Taken out in'
+  return (
+    <Card className="invested" aria-labelledby="invested-heading">
+      <h2 id="invested-heading">Investments</h2>
+      <p className="invested-total"><Counter value={Math.round(Math.abs(invested))} /></p>
+      <p className="note">{words} {fullNameOf(period)}</p>
+      <ul className="vials">
+        {lately.map((item, index) => (
+          <li key={index}>
+            <span className="vial-amount"><Amount amount={item.invested} /></span>
+            <Tube share={largest > 0 ? Math.max(0, item.invested) / largest : 0} color={GREEN} />
+            <span className="vial-name">{shortNameOf(item)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 function Vial({ broker, share, asking, onConnect }) {
   const { label, connected, readAt } = broker
-  const amount = totalOf(broker)
+  return (
+    <li className={readAt && !connected ? 'old' : undefined}>
+      <span className="vial-amount">
+        {readAt
+          ? <Amount amount={totalOf(broker)} />
+          : onConnect && <button type="button" className="link" aria-label={`Connect ${label}`} onClick={onConnect}>Connect</button>}
+      </span>
+      <Tube share={share} color={lookOf(broker).color} asking={asking} />
+      <span className="vial-name">{label}</span>
+    </li>
+  )
+}
+
+/** In full, or shortened where there is no room for that. */
+function Amount({ amount }) {
+  return (
+    <>
+      <span className="long"><Counter value={Math.round(amount)} /></span>
+      <span className="short" aria-hidden="true">{shortMoney(amount)}</span>
+    </>
+  )
+}
+
+/** A test tube that is filled to a share of its height, from 0 to 1. */
+function Tube({ share, color: tint, asking = false }) {
   const fill = useGlide(share > 0 ? Math.max(LEAST, share) : 0, { stiffness: 38, damping: 9 })
   const stir = useRef(0)
-  const color = rgbOf(lookOf(broker).color)
+  const color = rgbOf(tint)
 
   function values() {
     const least = asking && !prefersStillness() ? 0.45 : 0 // it sloshes until the broker has answered
@@ -89,20 +141,5 @@ function Vial({ broker, share, asking, onConnect }) {
     return { uFill: Math.max(0, fill.get()), uStir: stir.current < 0.004 ? 0 : stir.current, uColor: color }
   }
 
-  return (
-    <li className={readAt && !connected ? 'old' : undefined}>
-      <span className="vial-amount">
-        {readAt ? (
-          <>
-            <span className="long"><Counter value={Math.round(amount)} /></span>
-            <span className="short" aria-hidden="true">{shortMoney(amount)}</span>
-          </>
-        ) : (
-          onConnect && <button type="button" className="link" aria-label={`Connect ${label}`} onClick={onConnect}>Connect</button>
-        )}
-      </span>
-      <Painting className="vial" shader={vial} values={values} />
-      <span className="vial-name">{label}</span>
-    </li>
-  )
+  return <Painting className="vial" shader={vial} values={values} />
 }

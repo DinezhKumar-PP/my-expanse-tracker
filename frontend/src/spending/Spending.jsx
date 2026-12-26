@@ -3,23 +3,30 @@ import { useMemo } from 'react'
 import { SAVINGS } from '../api.js'
 import { lookOf } from '../categories.js'
 import { money, shortDate, shortMoney } from '../format.js'
-import { categoryYear } from '../insights.js'
+import { categoryOf } from '../insights.js'
+import { fullNameOf, nameOf, shortNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, DECK, LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
 import MonthBars from './MonthBars.jsx'
+import RunningTotal from './RunningTotal.jsx'
 import Wheel from './Wheel.jsx'
 import './spending.css'
 
 const totalsOf = (summary) => Object.fromEntries(summary.categories.map(({ category, total }) => [category, total]))
 
-/** Where the year's money went, by category and by month. What was invested was not spent, so it stands beside the wheel. */
-export default function Spending({ data, flow, labels, isThisYear, category, onCategory, onLedger, onAdd }) {
-  const { summary, previous, categories, entries } = data
+/**
+ * Where the money of a month or a year went, by category and over time. What was invested was not spent, so it stands beside
+ * the wheel.
+ */
+export default function Spending({ categories, shown, flow, labels, category, onCategory, onMonth, onLedger, onAdd }) {
+  const { summary, previous, entries } = shown
   const now = useMemo(() => totalsOf(summary), [summary])
   const before = useMemo(() => totalsOf(previous), [previous])
-  const details = useMemo(() => category && categoryYear(entries, category), [entries, category])
+  const details = useMemo(() => category && categoryOf(entries, category), [entries, category])
   const isSavings = category === SAVINGS
+  const nothing = isSavings ? 'Nothing invested' : 'Nothing spent'
+  const color = category ? lookOf(category).color : undefined
 
   return (
     <motion.div className="spending" variants={DECK} initial="hidden" animate="shown" exit="gone">
@@ -30,11 +37,16 @@ export default function Spending({ data, flow, labels, isThisYear, category, onC
           labels={labels}
           now={now}
           before={before}
-          year={summary.year}
+          period={summary}
           picked={isSavings ? null : category}
           onPick={onCategory}
         />
-        {previous.total > 0 && <p className="wheel-key"><span aria-hidden="true" />How far it reached in {previous.year}</p>}
+        {previous.total > 0 && (
+          <p className="wheel-key">
+            <i aria-hidden="true" />
+            <span>How far it reached in <span className="long">{nameOf(previous)}</span><span className="short">{shortNameOf(previous)}</span></span>
+          </p>
+        )}
         <motion.button
           type="button"
           className="wheel-category beside-wheel"
@@ -54,16 +66,14 @@ export default function Spending({ data, flow, labels, isThisYear, category, onC
       </Card>
 
       <Card className="months-card" aria-labelledby="months-heading">
-        <div className="card-heading">
-          <h2 id="months-heading">{category ? `${labels[category]}, month by month` : 'Month by month'}</h2>
-        </div>
-        <MonthBars
-          year={summary.year}
-          months={details ? details.months : summary.months}
-          color={category ? lookOf(category).color : undefined}
-          nothing={isSavings ? 'Nothing invested' : 'Nothing spent'}
-          onMonth={(month) => onLedger({ month, category })}
-        />
+        {summary.month ? (
+          <DayByDay shown={shown} category={category} label={labels[category]} color={color} nothing={nothing} />
+        ) : (
+          <>
+            <h2 id="months-heading">{category ? `${labels[category]}, month by month` : 'Month by month'}</h2>
+            <MonthBars year={summary.year} months={details ? details.months : summary.months} color={color} nothing={nothing} onMonth={onMonth} />
+          </>
+        )}
       </Card>
 
       <Card className="details-card" flat aria-label="Categories">
@@ -77,7 +87,8 @@ export default function Spending({ data, flow, labels, isThisYear, category, onC
               before={isSavings ? previous.invested : before[category] ?? 0}
               whole={isSavings ? flow.cameIn : summary.total}
               details={details}
-              year={summary.year}
+              period={summary}
+              previous={previous}
               onBack={() => onCategory(null)}
               onLedger={() => onLedger({ category })}
             />
@@ -89,7 +100,6 @@ export default function Spending({ data, flow, labels, isThisYear, category, onC
               before={before}
               cameIn={flow.cameIn}
               labels={labels}
-              isThisYear={isThisYear}
               onCategory={onCategory}
               onAdd={onAdd}
             />
@@ -97,6 +107,28 @@ export default function Spending({ data, flow, labels, isThisYear, category, onC
         </AnimatePresence>
       </Card>
     </motion.div>
+  )
+}
+
+/** How a month's spending, or one category of it, added up day by day. The month before is there to compare it with. */
+function DayByDay({ shown: { summary, previous, entries }, category, label, color, nothing }) {
+  const pick = (list) => (category ? categoryOf(list, category).entries : list.filter(({ type }) => type === 'expense'))
+  const before = pick(previous.entries)
+  return (
+    <>
+      <div className="card-heading">
+        <h2 id="months-heading">{category ? `${label}, adding up day by day` : 'Adding up, day by day'}</h2>
+        {before.length > 0 && <p className="note dots-key"><i aria-hidden="true" />{nameOf(previous)}</p>}
+      </div>
+      <RunningTotal
+        key={`${summary.year}-${summary.month}-${category}`}
+        period={summary}
+        entries={pick(entries)}
+        previous={{ ...previous, entries: before }}
+        color={color}
+        nothing={nothing}
+      />
+    </>
   )
 }
 
@@ -108,7 +140,7 @@ const PANEL = {
 }
 
 /** Each bar is a share of everything that was spent, so it is as long as the percentage next to it. */
-function Ranking({ summary, previous, before, cameIn, labels, isThisYear, onCategory, onAdd }) {
+function Ranking({ summary, previous, before, cameIn, labels, onCategory, onAdd }) {
   const invested = summary.invested !== 0 && (
     <motion.div className="not-spent" variants={LINE}>
       <h2>Kept, not spent</h2>
@@ -123,7 +155,7 @@ function Ranking({ summary, previous, before, cameIn, labels, isThisYear, onCate
   if (summary.count === 0) {
     return (
       <motion.div {...PANEL}>
-        <p className="nothing">No expenses in {summary.year} yet.</p>
+        <p className="nothing">No expenses in {fullNameOf(summary)}{timeOf(summary) !== 'past' && ' yet'}.</p>
         <button type="button" className="button wide warm" onClick={onAdd}><Icon name="plus" />Add expense</button>
         {invested}
       </motion.div>
@@ -134,8 +166,8 @@ function Ranking({ summary, previous, before, cameIn, labels, isThisYear, onCate
     <motion.div {...PANEL}>
       <div className="card-heading ranking-heading">
         <h2>Where it went</h2>
-        <Comparison summary={summary} isThisYear={isThisYear} />
-        {hasLines && <p className="note ranking-key"><span aria-hidden="true" />Share in {previous.year}</p>}
+        <Comparison summary={summary} name={nameOf(previous)} />
+        {hasLines && <p className="note ranking-key"><span aria-hidden="true" />Share in {nameOf(previous)}</p>}
       </div>
       <ol className="ranking">
         {summary.categories.map(({ category, total }) => (
@@ -151,7 +183,7 @@ function Ranking({ summary, previous, before, cameIn, labels, isThisYear, onCate
                   <span
                     className="tube-before"
                     style={{ left: `${(before[category] / previous.total) * 100}%` }}
-                    title={`${shareOf(before[category], previous.total)} in ${previous.year}, ${money(before[category])}`}
+                    title={`${shareOf(before[category], previous.total)} in ${nameOf(previous)}, ${money(before[category])}`}
                   />
                 )}
               </span>
@@ -164,7 +196,7 @@ function Ranking({ summary, previous, before, cameIn, labels, isThisYear, onCate
   )
 }
 
-function CategoryDetails({ category, label, total, before, whole, details, year, onBack, onLedger }) {
+function CategoryDetails({ category, label, total, before, whole, details, period, previous, onBack, onLedger }) {
   const { count, largest, takenOut } = details
   const isSavings = category === SAVINGS
   return (
@@ -188,13 +220,13 @@ function CategoryDetails({ category, label, total, before, whole, details, year,
       </motion.div>
       <dl className="facts">
         {(!isSavings || (total > 0 && whole > 0)) && (
-          <Fact name={isSavings ? 'Share of what came in' : 'Share of the year'}>{shareOf(total, whole)}</Fact>
+          <Fact name={isSavings ? 'Share of what came in' : `Share of the ${period.month ? 'month' : 'year'}`}>{shareOf(total, whole)}</Fact>
         )}
         <Fact name={isSavings ? 'Investments' : 'Expenses'}>{count}</Fact>
         {count > 0 && <Fact name="On average">{money(Math.round((total + takenOut) / count))}</Fact>}
         {largest && <Fact name="Largest">{money(largest.amount)}<small>{largest.description}, {shortDate(largest)}</small></Fact>}
         {takenOut > 0 && <Fact name="Taken out again">{money(takenOut)}</Fact>}
-        <Fact name={`All of ${year - 1}`}>{money(before)}</Fact>
+        <Fact name={`All of ${nameOf(previous)}`}>{money(before)}</Fact>
       </dl>
       {(count > 0 || takenOut > 0) && (
         <motion.button type="button" className="button wide" variants={LINE} onClick={onLedger}>
@@ -215,10 +247,10 @@ function shareOf(part, whole) {
   return percent < 1 ? 'Under 1%' : `${percent}%`
 }
 
-/** The backend compares an unfinished year with the same part of the year before. */
-function Comparison({ summary, isThisYear }) {
+/** A month or a year that still goes on is compared with the same part of the one before. */
+function Comparison({ summary, name }) {
   if (summary.previousTotal === 0) return null
-  const period = isThisYear ? `at this point in ${summary.year - 1}` : `in ${summary.year - 1}`
+  const period = timeOf(summary) === 'now' ? `at this point in ${name}` : `in ${name}`
   const difference = summary.total - summary.previousTotal
   if (difference === 0) return <p className="note comparison">The same as {period}</p>
   return <p className="note comparison">{money(Math.abs(difference))} {difference > 0 ? 'more' : 'less'} than {period}</p>

@@ -1,6 +1,7 @@
 import { motion, useTransform } from 'motion/react'
 import peakUrl from '../art/peak.webp'
 import { money } from '../format.js'
+import { fullNameOf, nameOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -25,7 +26,7 @@ function pointAt(progress, axis) {
 }
 
 /** Everything kept so far as a climb: lights come on along the ridge, up to the next round sum at the summit. */
-export default function Climb({ climb, year, finished, withInvestments, onOpenLedger }) {
+export default function Climb({ climb, period, finished, withInvestments, onOpenLedger }) {
   const { from, to, progress, slipped, left } = climb
   const height = useGlide(progress, { stiffness: 22, damping: 11 })
   const climberX = useTransform(height, (now) => pointAt(now, 0))
@@ -68,7 +69,7 @@ export default function Climb({ climb, year, finished, withInvestments, onOpenLe
       <div className="climb-mist" aria-hidden="true" />
 
       <div className="climb-words">
-        <h2 id="climb-heading">{headingFor({ year, finished, slipped })}</h2>
+        <h2 id="climb-heading">{headingFor({ period, finished, slipped })}</h2>
         <p className="climb-goal"><Counter value={Math.round(to)} /></p>
         <p className="note">{noteFor({ from, slipped, left, finished })}</p>
         {withInvestments && <p className="note">Cash and investments together</p>}
@@ -78,9 +79,9 @@ export default function Climb({ climb, year, finished, withInvestments, onOpenLe
   )
 }
 
-function headingFor({ year, finished, slipped }) {
-  if (finished) return `${year} closed at`
-  return slipped ? 'Back to where the year began' : 'Next stop'
+function headingFor({ period, finished, slipped }) {
+  if (finished) return `${fullNameOf(period)} closed at`
+  return slipped ? `Back to where ${period.month ? nameOf(period) : 'the year'} began` : 'Next stop'
 }
 
 function noteFor({ from, slipped, left, finished }) {

@@ -1,6 +1,6 @@
 import { monthOf } from './format.js'
 
-export const NO_FILTERS = { month: null, category: null, search: '' }
+export const NO_FILTERS = { category: null, search: '' }
 
 const toPaise = (rupees) => Math.round(rupees * 100)
 
@@ -29,22 +29,13 @@ function writeLedger(entries, opening) {
   return ledger
 }
 
-/** The whole year's ledger, one month's page of it, or only the entries that match a category or search. */
-export function ledgerFor(entries, openingBalance, { month, category, search }) {
+/** The ledger of a year or a month, or only the entries in it that match a category or search. */
+export function ledgerFor(entries, openingBalance, { category, search }) {
   const text = search.trim().toLowerCase()
-  const opening = toPaise(openingBalance)
+  if (!category && !text) return { isFiltered: false, ...writeLedger(entries, toPaise(openingBalance)) }
 
-  if (category || text) {
-    // With other entries left out there is no true balance, so this adds up only what is shown.
-    const matches = entries.filter((entry) =>
-      (!month || monthOf(entry) === month)
-      && (!category || entry.category === category)
-      && entry.description.toLowerCase().includes(text))
-    return { kind: 'matches', ...writeLedger(matches, 0) }
-  }
-  if (month) {
-    const before = writeLedger(entries.filter((entry) => monthOf(entry) < month), opening)
-    return { kind: 'month', ...writeLedger(entries.filter((entry) => monthOf(entry) === month), before.balance) }
-  }
-  return { kind: 'year', ...writeLedger(entries, opening) }
+  // With other entries left out there is no true balance, so this adds up only what is shown.
+  const matches = entries.filter((entry) =>
+    (!category || entry.category === category) && entry.description.toLowerCase().includes(text))
+  return { isFiltered: true, ...writeLedger(matches, 0) }
 }

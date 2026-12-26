@@ -2,7 +2,9 @@ import { AnimatePresence, motion } from 'motion/react'
 import { INCOME, SAVINGS } from '../api.js'
 import { lookOf } from '../categories.js'
 import { figure, money, MONTHS, shortDate } from '../format.js'
+import { sumOf } from '../insights.js'
 import { ledgerFor, NO_FILTERS } from '../ledger.js'
+import { fullNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
 import { DECK } from '../ui/motion.js'
@@ -17,13 +19,13 @@ const WORDS = {
 
 const MOST_ANIMATED_ROWS = 60 // unfolding more rows than this at once would stutter
 
-export default function Ledger({ data, labels, filters, onFilter, openMonths, onOpenMonths, onEdit, onDelete, onAdd }) {
-  const { categories, summary, entries } = data
+export default function Ledger({ categories, shown, labels, filters, onFilter, openMonths, onOpenMonths, onEdit, onDelete, onAdd }) {
+  const { summary, entries } = shown
   const ledger = ledgerFor(entries, summary.openingBalance, filters)
-  const words = WORDS[ledger.kind]
-  const wholeYear = ledger.kind === 'year'
-  const shown = ledger.pages.reduce((count, page) => count + page.lines.length, 0)
-  const invested = summary.openingInvested + summary.invested
+  const wholeYear = !ledger.isFiltered && !summary.month
+  const words = WORDS[ledger.isFiltered ? 'matches' : wholeYear ? 'year' : 'month']
+  const written = ledger.pages.reduce((count, page) => count + page.lines.length, 0)
+  const invested = sumOf([summary.openingInvested, summary.invested])
 
   // In the whole year's ledger each month folds away. The latest one starts open.
   const isOpen = (page) => !wholeYear || (openMonths[page.key] ?? page === ledger.pages.at(-1))
@@ -36,28 +38,24 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
     <motion.div className="ledger-view" variants={DECK} initial="hidden" animate="shown" exit="gone">
       <Card className="ledger-card" flat aria-labelledby="ledger-heading">
         <div className="card-heading">
-          <h2 id="ledger-heading">Ledger for {filters.month && `${MONTHS[filters.month - 1]} `}{summary.year}</h2>
-          <p role="status" className="note">{!wholeYear && `${shown} of ${entries.length} entries`}</p>
+          <h2 id="ledger-heading">Ledger for {fullNameOf(summary)}</h2>
+          <p role="status" className="note">
+            {ledger.isFiltered ? `${written} of ${entriesOf(entries)}` : !wholeYear && entries.length > 0 && entriesOf(entries)}
+          </p>
           {wholeYear && entries.length > 0 && (
             <button type="button" className="link" onClick={() => setOpen(ledger.pages, !allOpen)}>
               {allOpen ? 'Close all months' : 'Open all months'}
             </button>
           )}
         </div>
-        {wholeYear && invested > 0 && (
-          <p className="note cash-note">This is your cash. Another {money(invested)} is in savings and investments.</p>
+        {!ledger.isFiltered && invested > 0 && (
+          <p className="note cash-note">
+            This is your cash. Another {money(invested)} {timeOf(summary) === 'past' ? 'was' : 'is'} in savings and investments.
+          </p>
         )}
 
         {entries.length > 0 && (
           <div className="filters">
-            <select
-              aria-label="Month"
-              value={filters.month ?? ''}
-              onChange={(event) => onFilter({ ...filters, month: Number(event.target.value) || null })}
-            >
-              <option value="">All months</option>
-              {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-            </select>
             <select
               aria-label="Category"
               value={filters.category ?? ''}
@@ -79,7 +77,7 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
               />
             </label>
             <AnimatePresence>
-              {!wholeYear && (
+              {ledger.isFiltered && (
                 <motion.button
                   type="button"
                   className="button"
@@ -98,10 +96,10 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
         {entries.length === 0 ? (
           <div className="ledger-empty">
             <img src={lookOf(INCOME).icon} alt="" />
-            <p>Nothing recorded for {summary.year} yet.</p>
+            <p>Nothing recorded for {fullNameOf(summary)} yet.</p>
             <button type="button" className="button warm" onClick={onAdd}><Icon name="plus" />Add the first entry</button>
           </div>
-        ) : shown === 0 && !wholeYear ? (
+        ) : written === 0 ? (
           <p className="nothing">No entries match these filters.</p>
         ) : (
           <div className="ledger-scroll" tabIndex={0} role="region" aria-label="Ledger entries">
@@ -154,9 +152,7 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
                   )}
                 </tbody>
               ))}
-              {shown > 0 && (
-                <tfoot><SumRow label={words.closing} sums={ledger} /></tfoot>
-              )}
+              <tfoot><SumRow label={words.closing} sums={ledger} /></tfoot>
             </table>
           </div>
         )}
@@ -164,6 +160,8 @@ export default function Ledger({ data, labels, filters, onFilter, openMonths, on
     </motion.div>
   )
 }
+
+const entriesOf = ({ length }) => `${length} ${length === 1 ? 'entry' : 'entries'}`
 
 /* On narrow screens the date, category, debit and credit columns are hidden, and what they
    say moves into the two columns that are left (see ledger.css). */

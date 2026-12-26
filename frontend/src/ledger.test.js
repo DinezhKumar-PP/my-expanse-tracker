@@ -25,15 +25,13 @@ test('a year starts from its opening balance and has one page per month', () => 
   assert.deepEqual([ledger.debit, ledger.credit, ledger.balance], [130000, 100000, 20000])
 })
 
-test('a month brings forward the balance of the months before it', () => {
-  const march = ledgerFor(ENTRIES, 500, { ...NO_FILTERS, month: 3 })
-  assert.equal(march.opening, 124950)
-  assert.deepEqual(balances(march), [24950, 20000])
-  assert.deepEqual([march.debit, march.credit], [104950, 0])
+test('a month of its own starts from the balance it is given', () => {
+  const march = ledgerFor(ENTRIES.slice(2), 1249.5, NO_FILTERS)
+  assert.deepEqual([march.opening, march.debit, march.credit, march.balance], [124950, 104950, 0, 20000])
+  assert.deepEqual([march.pages.length, balances(march)], [1, [24950, 20000]])
 
-  const february = ledgerFor(ENTRIES, 500, { ...NO_FILTERS, month: 2 })
-  assert.equal(february.opening, 124950)
-  assert.deepEqual(february.pages, [])
+  const february = ledgerFor([], 1249.5, NO_FILTERS)
+  assert.deepEqual([february.opening, february.balance, february.pages], [124950, 124950, []])
 })
 
 test('the balance goes below zero when more is spent than came in', () => {
@@ -44,10 +42,11 @@ test('the balance goes below zero when more is spent than came in', () => {
 test('a category or a search adds up only the entries it shows', () => {
   const groceries = ledgerFor(ENTRIES, 500, { ...NO_FILTERS, category: 'GROCERIES' })
   assert.deepEqual(balances(groceries), [-25050, -30000])
-  assert.equal(groceries.kind, 'matches')
+  assert.deepEqual([groceries.isFiltered, ledgerFor(ENTRIES, 500, NO_FILTERS).isFiltered], [true, false])
 
   assert.deepEqual(balances(ledgerFor(ENTRIES, 500, { ...NO_FILTERS, search: ' VEG ' })), [-4950])
-  assert.deepEqual(balances(ledgerFor(ENTRIES, 500, { month: 1, category: 'INCOME', search: '' })), [100000])
+  assert.deepEqual(balances(ledgerFor(ENTRIES, 500, { category: 'GROCERIES', search: 'veg' })), [-4950])
+  assert.deepEqual(ledgerFor(ENTRIES, 500, { category: 'INCOME', search: 'veg' }).pages, [])
 })
 
 test('money put into savings leaves the cash, and comes back when it is taken out', () => {

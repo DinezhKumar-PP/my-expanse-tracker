@@ -1,23 +1,24 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useId, useRef } from 'react'
-import { daysIn, dayOfYear, fullDate, money, thisYear, today, weekday } from './format.js'
+import { fullDate, money, MONTHS, thisYear, today, weekday } from './format.js'
+import { daysOf, fullNameOf, timeOf } from './period.js'
 import Icon from './ui/Icon.jsx'
 import { SOFT, SPRING } from './ui/motion.js'
 import Pills, { Thumb } from './ui/Pills.jsx'
 import RollingNumber from './ui/RollingNumber.jsx'
 import { VIEWS } from './views.js'
 
-/** The date, what the year comes down to, and the way to everything else. */
-export default function Header({ user, year, years, view, headline, onYear, onAdd, onOptions, onLogout }) {
+/** The date, what the month or the year on screen comes down to, and the way to everything else. */
+export default function Header({ user, period, years, view, headline, onYear, onMonth, onAdd, onOptions, onLogout }) {
   return (
     <header className="top-bar">
-      <Dateline year={year} />
+      <Dateline period={period} />
       <div className="controls">
         <Pills
           label="Year"
           className="years"
-          options={yearsToShow(years, year).map((value) => ({ value, label: value }))}
-          value={view === 'past' ? null : year}
+          options={yearsToShow(years, period.year).map((value) => ({ value, label: value }))}
+          value={view === 'past' ? null : period.year}
           onChoose={onYear}
         />
         <Views view={view} onAdd={onAdd} />
@@ -25,6 +26,9 @@ export default function Header({ user, year, years, view, headline, onYear, onAd
         <Account user={user} onOptions={onOptions} onLogout={onLogout} />
       </div>
       <Headline {...headline} />
+      <AnimatePresence initial={false}>
+        {view !== 'past' && <MonthTabs key="months" period={period} onMonth={onMonth} />}
+      </AnimatePresence>
     </header>
   )
 }
@@ -38,16 +42,44 @@ function yearsToShow(years, year) {
   return [...new Set([year, thisYear(), ...later])].sort()
 }
 
-function Dateline({ year }) {
-  const date = today()
-  const left = daysIn(year) - dayOfYear(date)
-  if (year !== thisYear()) {
-    return <p className="dateline">{year < thisYear() ? 'Looking back at' : 'Looking ahead to'} {year}</p>
+/** The months of the year that is open, and all of them together. Everything below shows the one that is chosen. */
+function MonthTabs({ period: { year, month }, onMonth }) {
+  const months = MONTHS.map((name, index) => ({
+    value: index + 1, label: name.slice(0, 3), 'aria-label': name, 'data-time': timeOf({ year, month: index + 1 }),
+  }))
+  return (
+    <motion.div
+      className="month-tabs folding"
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={SOFT}
+    >
+      <Pills
+        label="Month"
+        className="months"
+        options={[{ value: null, label: 'All', 'aria-label': `All of ${year}` }, ...months]}
+        value={month}
+        onChoose={onMonth}
+      />
+    </motion.div>
+  )
+}
+
+function Dateline({ period }) {
+  const time = timeOf(period)
+  if (time !== 'now') {
+    return <p className="dateline">{time === 'past' ? 'Looking back at' : 'Looking ahead to'} {fullNameOf(period)}</p>
   }
+  const date = today()
+  const { all, begun } = daysOf(period)
+  const left = all - begun
   return (
     <p className="dateline">
       {weekday(date)}, {fullDate({ date })}
-      <span className="tag">{left === 0 ? 'Last day of the year' : `${left} ${left === 1 ? 'day' : 'days'} left`}</span>
+      <span className="tag">
+        {left === 0 ? `Last day of the ${period.month ? 'month' : 'year'}` : `${left} ${left === 1 ? 'day' : 'days'} left`}
+      </span>
     </p>
   )
 }

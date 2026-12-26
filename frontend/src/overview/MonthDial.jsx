@@ -1,8 +1,9 @@
 import { motion, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import moonUrl from '../art/moon.webp'
-import { money, monthBefore, MONTHS } from '../format.js'
+import { money, MONTHS, thisMonth } from '../format.js'
 import { brightness, resultOf } from '../insights.js'
+import { nameOf, periodBefore, shortNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import { useGlide } from '../ui/useGlide.js'
@@ -13,13 +14,13 @@ const MONTH_ANGLE = 30 // degrees. December is at the top, where a clock has 12.
 const STEPS = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3, Home: -12, End: 12 }
 
 /**
- * A dial that turns through the months. The moon waxes with the share of the month's money that was kept. Next to it is
- * a small ledger of the month's cash, which starts with what the month before left over.
+ * A dial that turns through the months, like the tabs above it. The moon waxes with the share of the money that was kept.
+ * Next to it is a small ledger of the cash, which starts with what the month or the year before left over.
  */
-export default function MonthDial({ months, month, onMonth }) {
-  const flow = months[month - 1]
+export default function MonthDial({ period, flow, hasIncome, onMonth }) {
+  const at = period.month ?? (timeOf(period) === 'now' ? thisMonth() : 12) // a whole year is as far as it has come
   const dial = useRef(null)
-  const angle = useGlide(month * MONTH_ANGLE, { stiffness: 170, damping: 22 }, month * MONTH_ANGLE)
+  const angle = useGlide(at * MONTH_ANGLE, { stiffness: 170, damping: 22 }, at * MONTH_ANGLE)
   const lit = useGlide(flow.count === 0 ? 0 : brightness(flow), { stiffness: 50, damping: 16 })
 
   const knobX = useTransform(angle, (now) => TRACK * Math.sin((now * Math.PI) / 180))
@@ -33,8 +34,8 @@ export default function MonthDial({ months, month, onMonth }) {
     const y = event.clientY - box.top - box.height / 2
     const next = Math.round(((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1) * 12) || 12
     const dragging = event.type === 'pointermove'
-    if (dragging && Math.abs(next - month) > 6) return // not straight from December to January
-    if (next !== month) onMonth(next)
+    if (dragging && Math.abs(next - at) > 6) return // not straight from December to January
+    if (next !== period.month) onMonth(next)
   }
 
   function grab(event) {
@@ -45,15 +46,14 @@ export default function MonthDial({ months, month, onMonth }) {
   function step(event) {
     if (!STEPS[event.key]) return
     event.preventDefault()
-    onMonth(Math.min(12, Math.max(1, month + STEPS[event.key])))
+    onMonth(Math.min(12, Math.max(1, at + STEPS[event.key])))
   }
 
-  const hasIncome = months[0].before > 0 || months.some(({ cameIn }) => cameIn > 0)
-  const cash = hasIncome ? cashOf(flow, month) : null
+  const cash = hasIncome ? cashOf(flow, period) : null
   const result = cash ? { amount: Math.abs(flow.after), words: flow.after < 0 ? 'short' : 'in hand' } : resultOf(flow)
   return (
     <Card className="dial" aria-labelledby="dial-heading">
-      <h2 id="dial-heading">{MONTHS[month - 1]}</h2>
+      <h2 id="dial-heading">{nameOf(period)}</h2>
       <div className="dial-parts">
         <svg
           ref={dial}
@@ -64,8 +64,8 @@ export default function MonthDial({ months, month, onMonth }) {
           aria-label="Month"
           aria-valuemin={1}
           aria-valuemax={12}
-          aria-valuenow={month}
-          aria-valuetext={`${MONTHS[month - 1]}, ${result.amount === null ? '' : `${money(Math.round(result.amount))} `}${result.words}`}
+          aria-valuenow={at}
+          aria-valuetext={`${nameOf(period)}, ${result.amount === null ? '' : `${money(Math.round(result.amount))} `}${result.words}`}
           onKeyDown={step}
         >
           <defs>
@@ -109,7 +109,7 @@ export default function MonthDial({ months, month, onMonth }) {
             <dl className="cash">
               {cash.map(({ key, name, from, amount, sign = '' }) => (
                 <div key={key}>
-                  <dt>{name}{from && <> <span className="long">{from}</span><span className="short">{from.slice(0, 3)}</span></>}</dt>
+                  <dt>{name}{from && <> <span className="long">{nameOf(from)}</span><span className="short">{shortNameOf(from)}</span></>}</dt>
                   <dd>{sign}<Counter value={Math.round(Math.abs(amount))} /></dd>
                 </div>
               ))}
@@ -125,15 +125,15 @@ export default function MonthDial({ months, month, onMonth }) {
 }
 
 /**
- * A month's cash from the first line to the last: what the month before left, what was kept or used of it, what went into
- * investments, and what is left for the next month. Null as long as only the month itself has something to tell.
+ * The cash of a month or a year from the first line to the last: what the one before left, what was kept or used of it,
+ * what went into investments, and what is left for the next. Null as long as only the period itself has something to tell.
  */
-function cashOf({ kept, invested, before, after }, month) {
+function cashOf({ kept, invested, before, after }, period) {
   if (before === 0 && invested === 0) return null
   const lines = [{ key: 'after', name: after < 0 ? 'Short' : 'In hand', amount: after }]
   if (invested !== 0) lines.unshift({ key: 'invested', name: invested > 0 ? 'Invested' : 'Taken out', amount: invested, sign: invested > 0 ? '-' : '+' })
   if (kept !== 0) lines.unshift({ key: 'kept', name: kept > 0 ? 'Kept' : before + kept < 0 ? 'Over' : 'Used', amount: kept, sign: kept > 0 ? '+' : '-' })
-  if (before !== 0) lines.unshift({ key: 'before', name: before < 0 ? 'Short in' : 'From', from: monthBefore(month), amount: before, sign: before < 0 ? '-' : '' })
+  if (before !== 0) lines.unshift({ key: 'before', name: before < 0 ? 'Short in' : 'From', from: periodBefore(period), amount: before, sign: before < 0 ? '-' : '' })
   return lines
 }
 

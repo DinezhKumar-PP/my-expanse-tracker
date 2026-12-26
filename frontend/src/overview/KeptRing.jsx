@@ -8,6 +8,9 @@ import { useGlide } from '../ui/useGlide.js'
 import ring from './ring.glsl?raw'
 import './overview.css'
 
+/** The lowest percentage to show. Below it hardly anything came in, and the number stops making sense. */
+const LEAST = -999
+
 export default function KeptRing({ flow, onAdd }) {
   return (
     <Card className="kept" aria-labelledby="kept-heading">
@@ -23,6 +26,7 @@ export default function KeptRing({ flow, onAdd }) {
 /** How much of the money that came in was kept, as liquid in a ring of glass. The green part of it is invested. */
 export function Ring({ flow }) {
   const share = keptShare(flow)
+  const percent = Math.round(share * 100)
   const fill = useGlide(Math.min(1, Math.max(0, share ?? 0)), { stiffness: 32, damping: 9 })
   const green = useGlide(investedPart(flow), { stiffness: 32, damping: 12 })
   const stir = useRef(0)
@@ -38,8 +42,8 @@ export function Ring({ flow }) {
 
   return (
     <Painting className="kept-ring" shader={ring} values={values}>
-      <p className="kept-share" style={{ '--signs': percent(share).length }}>
-        {share === null ? <span>–</span> : <Counter value={Math.round(share * 100)} format={(now) => `${now}%`} />}
+      <p className="kept-share" style={{ '--signs': inWords(percent).length }}>
+        {share === null ? <span>–</span> : <Counter value={percent} format={inWords} />}
       </p>
     </Painting>
   )
@@ -61,7 +65,7 @@ function Stat({ name, amount, dot }) {
   return <div><dt data-dot={dot}>{name}</dt><dd><Counter value={Math.round(Math.abs(amount))} /></dd></div>
 }
 
-const percent = (share) => `${Math.round(share * 100)}%`
+const inWords = (percent) => (percent < LEAST ? `<${LEAST}%` : `${percent}%`)
 
 function wordsFor(share, { cameIn, spent }) {
   const ofHundred = Math.round(share * 100)

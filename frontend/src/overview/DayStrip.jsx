@@ -1,7 +1,8 @@
 import { animate, AnimatePresence, motion, useMotionValue } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { dateOfDay, dayOfYear, daysIn, money, MONTHS, shortDate, thisYear, today, weekday } from '../format.js'
+import { dateOfDay, dayOfYear, daysIn, daysInMonth, money, MONTHS, shortDate, weekday } from '../format.js'
 import { dayFlows } from '../insights.js'
+import { daysOf, fullNameOf } from '../period.js'
 import { prefersStillness } from '../scene/sky.js'
 import Card from '../ui/Card.jsx'
 import { SPRING } from '../ui/motion.js'
@@ -11,15 +12,19 @@ const GREEN = '#0f9d63'
 const WARM = '#ff9d4a'
 const NARROWEST_BAR = 1.9 // pixels a day needs to have its own bar. With less, a bar stands for a week.
 
-/** Every day of the year: what was spent, what was invested, and the days on which money came in. */
-export default function YearStrip({ year, entries, month, onMonth }) {
+/**
+ * Every day of a year or a month: what was spent, what was invested, and the days on which money came in. Below a year
+ * are its months, which open one of them.
+ */
+export default function DayStrip({ period, entries, onMonth }) {
+  const { year, month } = period
   const chart = useRef(null)
   const canvas = useRef(null)
   const growth = useMotionValue(0)
   const [width, setWidth] = useState(0)
   const [hovered, setHovered] = useState(null)
-  const days = useMemo(() => dayFlows(entries, year), [entries, year])
-  const passed = passedDays(year)
+  const days = useMemo(() => dayFlows(entries, { year, month }), [entries, year, month])
+  const passed = daysOf(period).begun
 
   const size = width > 0 && width / days.length < NARROWEST_BAR ? 7 : 1
   const bars = useMemo(() => groupsOf(days, size), [days, size])
@@ -30,13 +35,13 @@ export default function YearStrip({ year, entries, month, onMonth }) {
     return () => observer.disconnect()
   }, [])
 
-  // The bars grow from the start of the year to its end.
+  // The bars grow from the first day to the last.
   useEffect(() => {
     if (prefersStillness()) return growth.jump(1)
     growth.jump(0)
     const growing = animate(growth, 1, { duration: 1.6, ease: 'linear', delay: 0.35 })
     return () => growing.stop()
-  }, [growth, year])
+  }, [growth, year, month])
 
   useEffect(() => {
     const target = canvas.current // still there if the strip is taken away while its bars grow
@@ -51,14 +56,12 @@ export default function YearStrip({ year, entries, month, onMonth }) {
     setHovered(Math.min(bars.length - 1, Math.max(0, bar)))
   }
 
-  const monthStart = dayOfYear(`${year}-${String(month).padStart(2, '0')}-01`) - 1
-  const monthLength = daysOfMonth(year, month)
   const percent = (day) => `${(day / days.length) * 100}%`
 
   return (
     <Card className="strip" flat aria-labelledby="strip-heading">
       <div className="card-heading">
-        <h2 id="strip-heading">Every {size === 7 ? 'week' : 'day'} of {year}</h2>
+        <h2 id="strip-heading">Every {size === 7 ? 'week' : 'day'} of {fullNameOf(period)}</h2>
         <p className="legend"><span>Spent</span><span className="put-in">Invested</span><span className="came-in">Came in</span></p>
       </div>
 
@@ -71,12 +74,6 @@ export default function YearStrip({ year, entries, month, onMonth }) {
         onPointerDown={point}
         onPointerLeave={() => setHovered(null)}
       >
-        <motion.span
-          className="strip-month"
-          initial={false}
-          animate={{ left: percent(monthStart), width: percent(monthLength) }}
-          transition={SPRING}
-        />
         <canvas ref={canvas} />
         {passed > 0 && passed < days.length && (
           <motion.span className="strip-today" style={{ left: percent(passed - 0.5) }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: 1.7, ...SPRING }} />
@@ -91,31 +88,27 @@ export default function YearStrip({ year, entries, month, onMonth }) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
             >
-              <span>{nameOf(year, hovered, size)}</span>
+              <span>{nameOfBar(period, hovered, size)}</span>
               {tipFor(bars[hovered], (hovered + 1) * size - size >= passed)}
             </motion.p>
           )}
         </AnimatePresence>
       </div>
 
-      <div className="strip-months" style={{ gridTemplateColumns: MONTHS.map((_, index) => `${daysOfMonth(year, index + 1)}fr`).join(' ') }}>
-        {MONTHS.map((name, index) => (
-          <button key={name} type="button" aria-label={name} aria-pressed={month === index + 1} onClick={() => onMonth(index + 1)}>
-            <span className="long">{name.slice(0, 3)}</span><span className="short">{name[0]}</span>
-          </button>
-        ))}
-      </div>
+      {month ? (
+        <p className="strip-days" aria-hidden="true">{days.map((_, index) => <span key={index}>{index + 1}</span>)}</p>
+      ) : (
+        <div className="strip-months" style={{ gridTemplateColumns: MONTHS.map((_, index) => `${daysInMonth(year, index + 1)}fr`).join(' ') }}>
+          {MONTHS.map((name, index) => (
+            <button key={name} type="button" aria-label={name} onClick={() => onMonth(index + 1)}>
+              <span className="long">{name.slice(0, 3)}</span><span className="short">{name[0]}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </Card>
   )
 }
-
-/** How many days of a year have begun. */
-function passedDays(year) {
-  if (year === thisYear()) return dayOfYear(today())
-  return year < thisYear() ? daysIn(year) : 0
-}
-
-const daysOfMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate()
 
 function groupsOf(days, size) {
   const groups = []
@@ -131,8 +124,10 @@ function groupsOf(days, size) {
   return groups
 }
 
-function nameOf(year, index, size) {
-  const first = { date: dateOfDay(year, index * size + 1) }
+/** The day or the week that a bar stands for. */
+function nameOfBar({ year, month }, index, size) {
+  const daysBefore = month ? dayOfYear(`${year}-${String(month).padStart(2, '0')}-01`) - 1 : 0
+  const first = { date: dateOfDay(year, daysBefore + index * size + 1) }
   if (size === 1) return `${weekday(first.date)}, ${shortDate(first)}`
   return `${shortDate(first)} to ${shortDate({ date: dateOfDay(year, Math.min(daysIn(year), (index + 1) * size)) })}`
 }
@@ -160,7 +155,7 @@ function drawBars(canvas, { bars, size, passed, hovered, growth }) {
 
   const most = Math.sqrt(Math.max(1, ...bars.map((bar) => Math.max(bar.cameIn, bar.spent, bar.invested))))
   const step = width / bars.length
-  const thick = Math.min(9, Math.max(1, step * 0.62))
+  const thick = Math.min(16, Math.max(1, step * 0.62))
   const floor = height - 1.5
 
   bars.forEach((bar, index) => {

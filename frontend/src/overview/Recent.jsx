@@ -1,29 +1,40 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lookOf } from '../categories.js'
 import { money, shortDate } from '../format.js'
+import { fullNameOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
 import { LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
 
 const TOP = 3
 const MOST_LATEST = 9
+const GAP = 2
 
-/** The largest categories and the newest entries. */
+const keyOf = (entry) => `${entry.type}-${entry.id}`
+
+/** The largest categories and the newest entries of a month or a year. */
 export default function Recent({ summary, entries, labels, onCategory, onShowSpending, onEdit, onAdd }) {
   const box = useRef(null)
+  const rows = useRef(new Map())
   const [room, setRoom] = useState(4)
-  const latest = entries.slice(-room).reverse()
+  const latest = useMemo(() => entries.slice(-MOST_LATEST).reverse(), [entries])
 
-  // Shows as many of the newest entries as there is room for.
+  // Shows as many of the newest entries as there is room for. A long name takes more than one line,
+  // so all of them are laid out and measured, and those that do not fit stay hidden.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([{ contentRect }]) => {
-      const row = box.current.querySelector('li')?.offsetHeight
-      if (row) setRoom(Math.min(MOST_LATEST, Math.max(3, Math.floor(contentRect.height / (row + 2)))))
+      let left = contentRect.height
+      setRoom(latest.filter((entry) => (left -= rows.current.get(keyOf(entry)).offsetHeight + GAP) >= 0).length)
     })
     observer.observe(box.current)
     return () => observer.disconnect()
-  }, [])
+  }, [latest])
+
+  function keepRow(key, row) {
+    if (row) rows.current.set(key, row)
+    else rows.current.delete(key)
+  }
 
   return (
     <Card className="recent" aria-labelledby="top-heading">
@@ -61,9 +72,11 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
         {latest.length > 0 ? (
           <motion.ul className="latest" variants={LINES}>
             <AnimatePresence initial={false} mode="popLayout">
-              {latest.map((entry) => (
+              {latest.map((entry, index) => (
                 <motion.li
-                  key={`${entry.type}-${entry.id}`}
+                  key={keyOf(entry)}
+                  ref={(row) => keepRow(keyOf(entry), row)}
+                  inert={index >= room}
                   variants={LINE}
                   initial={{ opacity: 0, x: 40 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -85,7 +98,7 @@ export default function Recent({ summary, entries, labels, onCategory, onShowSpe
           </motion.ul>
         ) : (
           <>
-            <p className="nothing">Nothing written down yet.</p>
+            <p className="nothing">Nothing written down for {fullNameOf(summary)} yet.</p>
             <button type="button" className="button wide" onClick={onAdd}><Icon name="plus" />Add the first entry</button>
           </>
         )}

@@ -7,21 +7,18 @@ export function Thumb({ row }) {
   return <motion.span layoutId={row} className="thumb" transition={SPRING} />
 }
 
-/** A row of choices. None of them is chosen when value is null. */
+/**
+ * A row of choices: { value, label } and any attributes their buttons should have. None of them is chosen when value is
+ * not among them.
+ */
 export default function Pills({ label, options, value, onChoose, className = '' }) {
   const row = useId()
   return (
     <motion.div layoutScroll className={`pills ${className}`} role="group" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className="pill"
-          aria-pressed={option.value === value}
-          onClick={() => onChoose(option.value)}
-        >
-          {option.value === value && <Thumb row={row} />}
-          <span>{option.label}</span>
+      {options.map(({ value: choice, label: text, ...attributes }) => (
+        <button key={choice} type="button" className="pill" aria-pressed={choice === value} onClick={() => onChoose(choice)} {...attributes}>
+          {choice === value && <Thumb row={row} />}
+          <span>{text}</span>
         </button>
       ))}
     </motion.div>

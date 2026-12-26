@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useRef, useState } from 'react'
 import { lookOf } from '../categories.js'
 import { money, shortMoney } from '../format.js'
+import { nameOf, shortNameOf } from '../period.js'
 import { prefersStillness } from '../scene/sky.js'
 import { rgbOf } from '../ui/gl.js'
 import Painting from '../ui/Painting.jsx'
@@ -12,8 +13,8 @@ const PLACES = 11 // as many as wheel.glsl draws
 const HUB = 0.235, RIM = 0.9 // of half the painting's width, the same as in wheel.glsl
 const ICON_RADIUS = 44.5 // percent of the wheel's width
 
-/** Every category has its own place, so a year can be compared with another at a glance. */
-export default function Wheel({ categories, labels, now, before, year, picked, onPick }) {
+/** Every category has its own place, so a month or a year can be compared with another at a glance. */
+export default function Wheel({ categories, labels, now, before, period, picked, onPick }) {
   const [hovered, setHovered] = useState(null)
   const places = categories.slice(0, PLACES)
   const most = Math.max(1, ...places.flatMap(({ code }) => [now[code] ?? 0, before[code] ?? 0]))
@@ -90,7 +91,9 @@ export default function Wheel({ categories, labels, now, before, year, picked, o
             transition={SOFT}
           >
             <strong>{shortMoney(shown ? now[shown] ?? 0 : total)}</strong>
-            <span>{shown ? labels[shown] : `in ${year}`}</span>
+            {shown ? <span>{labels[shown]}</span> : (
+              <span>in <span className="long">{nameOf(period)}</span><span className="short">{shortNameOf(period)}</span></span>
+            )}
           </motion.p>
         </AnimatePresence>
       </Painting>

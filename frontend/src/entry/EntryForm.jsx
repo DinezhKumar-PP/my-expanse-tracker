@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState } from 'react'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
-import { today } from '../format.js'
 import DatePicker from '../ui/DatePicker.jsx'
 import Field, { Note } from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -24,8 +23,8 @@ const MEANINGS = {
   withdrawal: 'It goes back to your cash. It does not count as income, because you kept it before.',
 }
 
-/** Adds an entry, or edits the one it is given. The backend decides what is valid. */
-export default function EntryForm({ type, entry, categories, onType, onSaved, onDelete, onCancel, onSessionEnded }) {
+/** Adds an entry, which starts with the given date, or edits the one it is given. The backend decides what is valid. */
+export default function EntryForm({ type, entry, date, categories, onType, onSaved, onDelete, onCancel, onSessionEnded }) {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const isMove = type === 'investment' || type === 'withdrawal'
@@ -94,7 +93,7 @@ export default function EntryForm({ type, entry, categories, onType, onSaved, on
           hint={EXAMPLES[type]}
           error={errors.description}
         />
-        <DatePicker label="Date" name="date" defaultValue={entry?.date ?? today()} error={errors[dateField]} />
+        <DatePicker label="Date" name="date" defaultValue={entry?.date ?? date} error={errors[dateField]} />
       </div>
       <AnimatePresence initial={false}>
         {type === 'expense' && (

@@ -23,7 +23,7 @@
 .past-title { grid-area: title; align-self: center; }
 .past-title h2 { font-size: 2.6rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
 .past-months { grid-area: months; display: flex; flex-direction: column; }
-.past-months .month-bars { flex: 1 0 auto; height: auto; min-height: 8.5rem; }
+.past-months .chart { flex: 1 0 auto; height: auto; min-height: 8.5rem; }
 
 @container (min-width: 32rem) {
   .past-parts {

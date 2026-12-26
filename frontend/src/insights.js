@@ -1,7 +1,8 @@
-// What the overview and the spending wheel say about a year, worked out from its ledger entries.
+// What the views say about a year or a month, worked out from its ledger entries.
 // Amounts are added up in paise, which keeps the sums exact, and returned in rupees.
 
-import { dayOfYear, daysIn, monthOf } from './format.js'
+import { dayOf, dayOfYear, daysIn, daysInMonth, monthOf } from './format.js'
+import { periodBefore } from './period.js'
 
 const toPaise = (rupees) => Math.round(rupees * 100)
 const clamp = (number) => Math.min(1, Math.max(0, number))
@@ -26,14 +27,21 @@ function flows(entries, length, groupOf) {
 }
 
 /**
- * What came in, was spent, invested and kept over the whole year. Money that was put into savings or investments has
+ * What came in, was spent, invested and kept in all of these entries. Money that was put into savings or investments has
  * only moved, so it counts as kept, and not as spent. The rest of what was kept is cash.
  */
-export const yearFlow = (entries) => flows(entries, 1, () => 0)[0]
+export const flowOf = (entries) => flows(entries, 1, () => 0)[0]
+
+/** The same for a year or a month, with the cash before and after it. */
+export function periodFlow({ summary, entries }) {
+  const flow = flowOf(entries)
+  const before = summary.openingBalance
+  return { ...flow, before, after: sumOf([before, flow.kept, -flow.invested]) }
+}
 
 /**
- * The same for each month, January first, with the cash before and after it. What is left at the end of a month is
- * carried over into the next one. It is not income there, because it came in earlier.
+ * The same for each month of a year, January first. What is left at the end of a month is carried over into the next
+ * one. It is not income there, because it came in earlier.
  */
 export function monthFlows(entries, opening = 0) {
   let cash = toPaise(opening)
@@ -44,8 +52,72 @@ export function monthFlows(entries, opening = 0) {
   })
 }
 
-/** The same for each day, 1 January first. */
-export const dayFlows = (entries, year) => flows(entries, daysIn(year), (entry) => dayOfYear(entry.date) - 1)
+/** The same for each day of a year or a month. */
+export function dayFlows(entries, { year, month }) {
+  if (month) return flows(entries, daysInMonth(year, month), (entry) => dayOf(entry) - 1)
+  return flows(entries, daysIn(year), (entry) => dayOfYear(entry.date) - 1)
+}
+
+/** What had been added up by the end of each day of a month. */
+export function runningTotals(entries, { year, month }) {
+  const days = Array(daysInMonth(year, month)).fill(0)
+  for (const entry of entries) days[dayOf(entry) - 1] += toPaise(entry.amount)
+  let paise = 0
+  return days.map((amount) => (paise += amount) / 100)
+}
+
+/** What the backend says about a year, worked out for any entries: what was spent, on what, and what was invested. */
+function sumsOf(entries) {
+  const expenses = entries.filter(({ type }) => type === 'expense')
+  const paise = {}
+  for (const { category, amount } of expenses) paise[category] = (paise[category] ?? 0) + toPaise(amount)
+  const { spent, invested } = flowOf(entries)
+  return {
+    total: spent,
+    invested,
+    count: expenses.length,
+    categories: Object.keys(paise)
+      .map((category) => ({ category, total: paise[category] / 100 }))
+      .sort((a, b) => b.total - a.total),
+  }
+}
+
+/**
+ * One month of a year, in the same form as the year itself: its summary, the one of the month before, and its entries.
+ * A month that still goes on is compared with as many days of the month before.
+ */
+export function monthOfYear({ summary, entries, entriesBefore }, month, daysToCompare = 31) {
+  const { year } = summary
+  const inMonth = (number) => (entry) => monthOf(entry) === number
+  const own = entries.filter(inMonth(month))
+  const before = month === 1 ? entriesBefore.filter(inMonth(12)) : entries.filter(inMonth(month - 1))
+  const earlier = flowOf(entries.filter((entry) => monthOf(entry) < month))
+  return {
+    summary: {
+      ...sumsOf(own),
+      year,
+      month,
+      openingBalance: sumOf([summary.openingBalance, earlier.kept, -earlier.invested]),
+      openingInvested: sumOf([summary.openingInvested, earlier.invested]),
+      previousTotal: sumsOf(before.filter((entry) => dayOf(entry) <= daysToCompare)).total,
+    },
+    previous: { ...sumsOf(before), ...periodBefore({ year, month }), entries: before },
+    entries: own,
+  }
+}
+
+/** What was invested in a year and the two years before it, or in a month and the two before that. The latest is last. */
+export function investedLately({ years, entries, entriesBefore }, { year, month }) {
+  if (!month) {
+    return [year - 2, year - 1, year].map((number) => ({
+      year: number, invested: years.find((item) => item.year === number)?.invested ?? 0,
+    }))
+  }
+  const months = [...monthFlows(entriesBefore), ...monthFlows(entries)]
+  return [month + 9, month + 10, month + 11].map((index) => ({
+    year: index < 12 ? year - 1 : year, month: (index % 12) + 1, invested: months[index].invested,
+  }))
+}
 
 /** 0.31 when ₹31 of every ₹100 that came in was kept. Below zero when more was spent, null without income. */
 export function keptShare({ cameIn, kept }) {
@@ -82,20 +154,21 @@ export function brightness(flow) {
 /** How high the sun stands over the lake: 0 is night and 1 is full day. The first rupees kept lift it fastest. */
 export const sunHeight = (flow) => brightness(flow) ** 0.7
 
+/** What is usually spent in a month: the average of the months in which anything was. */
+export function usualMonth(months) {
+  const spending = months.filter(({ spent }) => spent > 0)
+  return sumOf(spending.map(({ spent }) => spent)) / (spending.length || 1)
+}
+
 /**
- * How full a month's glass is. It holds what came in that month. When more is spent, money left over from earlier months
- * pays the rest, and the glass only runs over when that is used up as well. Without income the glass holds the money
- * that was left over or, without that either, what is usually spent.
+ * How full the glass of a month or a year is. It holds what came in. When more is spent, money that was left over from
+ * earlier pays the rest, and the glass only runs over when that is used up as well. Without income the glass holds the
+ * money that was left over or, without that either, what is usually spent.
  */
-export function glassOf(months, month) {
-  const { cameIn, spent, before } = months[month - 1]
+export function glassOf({ cameIn, spent, before }, usual) {
   const leftOver = Math.max(0, before)
   const had = sumOf([cameIn, leftOver])
-  if (had === 0) {
-    const spending = months.filter((flow) => flow.spent > 0)
-    const usual = spending.reduce((total, flow) => total + flow.spent, 0) / (spending.length || 1)
-    return { holds: usual, of: 'usual', share: usual > 0 ? spent / usual : 0, fromBefore: 0, over: 0 }
-  }
+  if (had === 0) return { holds: usual, of: 'usual', share: usual > 0 ? spent / usual : 0, fromBefore: 0, over: 0 }
   const holds = cameIn || leftOver
   const over = Math.max(0, sumOf([spent, -had]))
   return {
@@ -132,8 +205,8 @@ export function keptSoFar(entries, opening) {
 }
 
 /**
- * The climb on the mountain card. A finished year climbs from its opening to its closing balance. This year
- * climbs to the next round sum, or back to where it began when the balance has slipped below that.
+ * The climb on the mountain card. A finished year or month climbs from its opening to its closing balance. The current
+ * one climbs to the next round sum, or back to where it began when the balance has slipped below that.
  */
 export function climbOf({ opening, balance, lowest, finished }) {
   const slipped = balance < opening
@@ -143,12 +216,13 @@ export function climbOf({ opening, balance, lowest, finished }) {
   return { from, to, progress: to > from ? clamp((balance - from) / (to - from)) : 0, slipped, left: to - balance }
 }
 
-/** One category over a year: what went into it each month, its largest entry, and what was taken out again. */
-export function categoryYear(entries, category) {
+/** One category: what went into it, all in all and each month, its largest entry, and what was taken out again. */
+export function categoryOf(entries, category) {
   const own = entries.filter((entry) => entry.category === category && entry.type !== 'withdrawal')
   const back = entries.filter((entry) => entry.category === category && entry.type === 'withdrawal')
   const largest = own.reduce((top, entry) => (!top || entry.amount > top.amount ? entry : top), null)
   return {
+    entries: own,
     months: monthFlows(own).map(({ spent, invested }) => spent + invested),
     largest,
     count: own.length,

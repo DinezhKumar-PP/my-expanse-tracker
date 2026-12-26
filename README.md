@@ -1,16 +1,21 @@
 # Expense Tracker
 
-Log in, record what you spend and what comes in, and see how each year is going. Behind the glass cards lies a
-lake: it is night while nothing is kept, and the sun rises as you keep more of what comes in.
+Log in, record what you spend and what comes in, and see how each month and each year is going. Behind the glass cards
+lies a lake: it is night while nothing is kept, and the sun rises as you keep more of what comes in.
 
-- **Overview** has the share you kept and how much of it is invested, a month's spending as a glass that fills up, a
-  dial with the cash of each month, the climb to your next round sum, and every day of the year. Turn the dial to pick a
-  month. It also shows what you have at Groww, INDmoney and Dhan.
-- **Spending** is a wheel with a wedge for each category, next to the year month by month. What you invested stands
-  beside the wheel, because it was not spent.
+The app opens with the current month, and everything on the page belongs to that month. The tabs at the top switch to
+another month of the year, and **All** shows the complete year.
+
+- **Overview** has the share you kept and how much of it is invested, what you spent as a glass that fills up, a dial
+  with your cash, the climb to your next round sum, the latest entries, and what happened on every day. Turning the dial
+  switches the month as well. It also shows what you have at Groww, INDmoney and Dhan. For any other month or year,
+  that card shows what you put into investments then.
+- **Spending** is a wheel with a wedge for each category. Next to it, a month adds up day by day, and a year stands
+  month by month. Dotted lines compare it with the month or the year before. What you invested stands beside the wheel,
+  because it was not spent.
 - **Ledger** lists every entry with its debit, credit and the running balance.
 - **Past data** has a card for each earlier year, with the share you kept and what was spent in its months. Open a year
-  to see it in the other views. Only the current year stands at the top of the page.
+  to see it in the other views, or press one of its months. Only the current year stands at the top of the page.
 - **Options**, under the round button at the top right, is where you change your password and connect your brokers.
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses and income.
@@ -95,7 +100,7 @@ As in most expense trackers, there are three kinds of entries:
   gone out than came in.
 - On 1 January the new year opens by itself, and the old one moves to the past data. Each year opens with the balance
   the year before it closed with. To start from money you already have, add it as income.
-- Pick a month to see only that month, with the balance brought forward from the months before it.
+- A month starts with the balance brought forward from the months before it, and ends with the one it carries forward.
 - Pick a category, or search, to add up only the entries that match, starting from zero.
 
 ## Money at your brokers
@@ -144,7 +149,7 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `ledger.js` works out the balances, `insights.js` what the overview says, and `brokers.js` reads the brokers. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, and `brokers.js` reads the brokers. |
 | `frontend/src/overview`, `spending`, `ledger` | The three views. Forms are in `entry`, `auth` and `options`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `expense/` the expenses and yearly totals, `income/` the money that comes in, and `broker/` the brokers and their tokens. |

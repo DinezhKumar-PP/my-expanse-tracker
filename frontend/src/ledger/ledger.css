@@ -134,3 +134,7 @@
   .row-actions .icon-button:focus-visible { opacity: 1; }
   .row-actions .icon-button:focus-visible .icon, .row-actions .icon-button + .icon-button { display: none; }
 }
+@media (max-width: 21.5rem) {
+  .particulars-line { gap: 0.4rem; }
+  .particulars-line img { width: calc(var(--row, 1) * 1.6rem); height: calc(var(--row, 1) * 1.6rem); }
+}

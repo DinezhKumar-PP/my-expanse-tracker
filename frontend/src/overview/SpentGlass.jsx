@@ -1,6 +1,7 @@
 import { useRef } from 'react'
-import { money, monthBefore, MONTHS } from '../format.js'
+import { money } from '../format.js'
 import { glassOf } from '../insights.js'
+import { nameOf, periodBefore, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -8,10 +9,9 @@ import Painting from '../ui/Painting.jsx'
 import { useGlide } from '../ui/useGlide.js'
 import tumbler from './tumbler.glsl?raw'
 
-/** What was spent in a month, poured into a glass that holds what came in. Money from earlier months helps out. */
-export default function MonthGlass({ months, month, onAdd }) {
-  const { spent } = months[month - 1]
-  const glass = glassOf(months, month)
+/** What was spent in a month or a year, poured into a glass that holds what came in. Money from earlier helps out. */
+export default function SpentGlass({ period, flow, usual, onAdd }) {
+  const glass = glassOf(flow, period.month ? usual : flow.spent)
   const fill = useGlide(Math.min(1.15, glass.share), { stiffness: 36, damping: 10 })
   const stir = useRef(0)
   const over = useRef(0) // 1 once it has turned orange, because more was spent than there was
@@ -31,20 +31,20 @@ export default function MonthGlass({ months, month, onAdd }) {
 
   return (
     <Card className="tumbler" aria-labelledby="tumbler-heading">
-      <h2 id="tumbler-heading">Spent in {MONTHS[month - 1]}</h2>
+      <h2 id="tumbler-heading">Spent in {nameOf(period)}</h2>
       <Painting className="art" shader={tumbler} values={values} />
-      <p className="value"><Counter value={spent} /></p>
-      <p className="note">{noteFor(glass, month)}</p>
+      <p className="value"><Counter value={flow.spent} /></p>
+      <p className="note">{noteFor(glass, period, usual)}</p>
       <button type="button" className="button wide warm" onClick={onAdd}><Icon name="plus" />Add expense</button>
     </Card>
   )
 }
 
-function noteFor({ holds, of, fromBefore, over }, month) {
+function noteFor({ holds, of, fromBefore, over }, period, usual) {
   if (over > 0) return `${money(over)} more than ${of === 'income' && fromBefore === 0 ? 'came in' : 'you had'}`
-  if (fromBefore > 0) return `${money(fromBefore)} of it from earlier months`
+  if (fromBefore > 0) return `${money(fromBefore)} of it from earlier ${period.month ? 'months' : 'years'}`
   if (of === 'income') return `of ${money(holds)} that came in`
-  if (of === 'leftOver') return `of ${money(Math.round(holds))} left from ${monthBefore(month)}`
-  if (holds === 0) return 'Nothing spent yet'
-  return `Usually ${money(Math.round(holds))} a month`
+  if (of === 'leftOver') return `of ${money(Math.round(holds))} left from ${nameOf(periodBefore(period))}`
+  if (usual > 0) return `Usually ${money(Math.round(usual))} a month`
+  return timeOf(period) === 'past' ? 'Nothing was spent' : 'Nothing spent yet'
 }

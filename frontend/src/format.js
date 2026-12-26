@@ -3,9 +3,6 @@ export const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-/** The name of the month before one from 1 to 12. */
-export const monthBefore = (month) => MONTHS[(month + 10) % 12]
-
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 const rupeesAndPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
 const twoDecimals = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -53,6 +50,11 @@ export function thisYear() {
   return new Date().getFullYear()
 }
 
+/** 1 for January to 12 for December. */
+export function thisMonth() {
+  return monthOf({ date: today() })
+}
+
 export function yearOf(entry) {
   return Number(entry.date.slice(0, 4))
 }
@@ -62,7 +64,8 @@ export function monthOf(entry) {
   return Number(entry.date.slice(5, 7))
 }
 
-function dayOf(entry) {
+/** 1 to 31 */
+export function dayOf(entry) {
   return Number(entry.date.slice(8, 10))
 }
 
@@ -87,6 +90,11 @@ export function dayOfYear(date) {
 /** 365, or 366 in a leap year. */
 export function daysIn(year) {
   return dayOfYear(`${year}-12-31`)
+}
+
+/** 28 to 31. A month is given as 1 for January to 12 for December. */
+export function daysInMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
 }
 
 /** The date of a year's day: 359 in 2026 is "2026-12-25". */

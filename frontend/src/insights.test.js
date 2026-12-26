@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dateOfDay, dayOfYear, daysIn, weekday } from './format.js'
+import { dateOfDay, dayOfYear, daysIn, daysInMonth, weekday } from './format.js'
 import {
-  brightness, categoryYear, climbOf, dayFlows, glassOf, investedPart, keptShare, keptSoFar, monthFlows,
-  nextRoundSum, pastYears, resultOf, sumOf, sunHeight, yearFlow,
+  brightness, categoryOf, climbOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
+  monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, sumOf, sunHeight, usualMonth,
 } from './insights.js'
 
+const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) => index + 1)
 const income = (date, amount) => ({ type: 'income', category: 'INCOME', description: 'Salary', date, amount })
 const expense = (date, amount, description = 'Rent', category = 'HOUSING') => ({ type: 'expense', category, description, date, amount })
 const investment = (date, amount) => ({ type: 'investment', category: 'SAVINGS', description: 'Index fund SIP', date, amount })
@@ -14,30 +15,33 @@ const withdrawal = (date, amount) => ({ type: 'withdrawal', category: 'SAVINGS',
 test('days of the year are counted from 1, with a 29 February in leap years', () => {
   assert.deepEqual(['2026-01-01', '2026-12-25', '2026-12-31', '2024-12-31'].map(dayOfYear), [1, 359, 365, 366])
   assert.deepEqual([daysIn(2024), daysIn(2025), daysIn(1900)], [366, 365, 365])
+  assert.deepEqual([daysInMonth(2024, 2), daysInMonth(2026, 2), daysInMonth(2026, 11), daysInMonth(2026, 12)], [29, 28, 30, 31])
   assert.deepEqual([dateOfDay(2026, 359), dateOfDay(2024, 60)], ['2026-12-25', '2024-02-29'])
   assert.equal(weekday('2026-12-25'), 'Friday')
 })
 
 test('money is added up by year, month and day', () => {
   const entries = [income('2026-01-01', 1000.1), expense('2026-01-01', 0.2), expense('2026-12-31', 300.3)]
-  assert.deepEqual(yearFlow(entries), { cameIn: 1000.1, spent: 300.5, invested: 0, kept: 699.6, count: 3 })
+  assert.deepEqual(flowOf(entries), { cameIn: 1000.1, spent: 300.5, invested: 0, kept: 699.6, count: 3 })
 
   const months = monthFlows(entries)
   assert.deepEqual([months.length, months[0].kept, months[5].count, months[11].kept], [12, 999.9, 0, -300.3])
 
-  const days = dayFlows(entries, 2026)
+  const days = dayFlows(entries, { year: 2026 })
   assert.deepEqual([days.length, days[0].count, days[364].spent], [365, 2, 300.3])
+  const daysOfDecember = dayFlows(entries.slice(2), { year: 2026, month: 12 })
+  assert.deepEqual([daysOfDecember.length, daysOfDecember[0].count, daysOfDecember[30].spent], [31, 0, 300.3])
 })
 
 test('invested money is kept, not spent', () => {
   const entries = [income('2026-01-01', 1000), expense('2026-01-02', 600), investment('2026-01-07', 150.5), withdrawal('2026-02-01', 50.25)]
-  const year = yearFlow(entries)
+  const year = flowOf(entries)
   assert.deepEqual(year, { cameIn: 1000, spent: 600, invested: 100.25, kept: 400, count: 4 })
   assert.deepEqual([keptShare(year), investedPart(year)], [0.4, 0.250625])
 
   const [january, february] = monthFlows(entries)
   assert.deepEqual([january.invested, february.invested, february.kept], [150.5, -50.25, 0])
-  assert.equal(glassOf(monthFlows(entries), 1).share, 0.6)
+  assert.equal(glassOf(january, 0).share, 0.6)
 })
 
 test('past years come latest first, and this year and later ones are not among them', () => {
@@ -75,13 +79,15 @@ test('the sun rises with the share that was kept', () => {
 })
 
 test("a month's glass holds its income or, without any, a usual month's spending", () => {
-  const months = monthFlows([income('2026-01-01', 200), expense('2026-01-02', 50)])
-  assert.deepEqual(glassOf(months, 1), { holds: 200, of: 'income', share: 0.25, fromBefore: 0, over: 0 })
-  assert.deepEqual(glassOf(monthFlows([]), 3), { holds: 0, of: 'usual', share: 0, fromBefore: 0, over: 0 })
+  const [january] = monthFlows([income('2026-01-01', 200), expense('2026-01-02', 50)])
+  assert.deepEqual(glassOf(january, 50), { holds: 200, of: 'income', share: 0.25, fromBefore: 0, over: 0 })
 
   const withoutIncome = monthFlows([expense('2026-01-02', 50), expense('2026-02-02', 150)])
-  assert.deepEqual(glassOf(withoutIncome, 2), { holds: 100, of: 'usual', share: 1.5, fromBefore: 0, over: 0 })
-  assert.deepEqual(glassOf(withoutIncome, 3), { holds: 100, of: 'usual', share: 0, fromBefore: 0, over: 0 })
+  const usual = usualMonth(withoutIncome)
+  assert.deepEqual([usual, usualMonth(monthFlows([]))], [100, 0])
+  assert.deepEqual(glassOf(withoutIncome[1], usual), { holds: 100, of: 'usual', share: 1.5, fromBefore: 0, over: 0 })
+  assert.deepEqual(glassOf(withoutIncome[2], usual), { holds: 100, of: 'usual', share: 0, fromBefore: 0, over: 0 })
+  assert.deepEqual(glassOf(withoutIncome[2], 0), { holds: 0, of: 'usual', share: 0, fromBefore: 0, over: 0 })
 })
 
 test('what a month leaves over is carried into the next one, across years too', () => {
@@ -95,8 +101,74 @@ test('what a month leaves over is carried into the next one, across years too', 
   assert.deepEqual(monthFlows([expense('2026-01-02', 5)], -10)[1].before, -15) // and a shortage is carried as well
 })
 
+// Two years as the backend gives them, with 500 in cash and 40 in investments before the second one
+const YEARS = {
+  summary: { year: 2026, openingBalance: 500, openingInvested: 40 },
+  entriesBefore: [
+    expense('2025-11-30', 70), investment('2025-11-30', 30), expense('2025-12-10', 25.5), expense('2025-12-20', 100), investment('2025-12-21', 10),
+  ],
+  entries: [
+    income('2026-01-01', 1000), expense('2026-01-05', 300.1), expense('2026-01-15', 50.2, 'Bus', 'TRANSPORT'), investment('2026-01-20', 200),
+    expense('2026-02-10', 80), expense('2026-02-11', 90, 'Train', 'TRANSPORT'), expense('2026-02-28', 5), withdrawal('2026-02-28', 60.4),
+  ],
+}
+
+test('a month looks like a year of its own, which starts with what the months before it left over', () => {
+  const january = monthOfYear(YEARS, 1)
+  assert.deepEqual(january.summary, {
+    year: 2026, month: 1, total: 350.3, invested: 200, count: 2, openingBalance: 500, openingInvested: 40, previousTotal: 125.5,
+    categories: [{ category: 'HOUSING', total: 300.1 }, { category: 'TRANSPORT', total: 50.2 }],
+  })
+  assert.deepEqual(january.entries, YEARS.entries.slice(0, 4))
+  assert.deepEqual(periodFlow(january), { cameIn: 1000, spent: 350.3, invested: 200, kept: 649.7, count: 4, before: 500, after: 949.7 })
+  const { entries, categories, ...december } = january.previous
+  assert.deepEqual(december, { year: 2025, month: 12, total: 125.5, invested: 10, count: 2 })
+  assert.deepEqual([entries, categories], [YEARS.entriesBefore.slice(2), [{ category: 'HOUSING', total: 125.5 }]])
+
+  const february = monthOfYear(YEARS, 2)
+  assert.deepEqual([february.summary.openingBalance, february.summary.openingInvested, february.summary.invested], [949.7, 240, -60.4])
+  assert.deepEqual(february.summary.categories.map(({ category }) => category), ['TRANSPORT', 'HOUSING']) // the largest first
+  assert.deepEqual([february.previous.year, february.previous.month, february.summary.previousTotal], [2026, 1, 350.3])
+  assert.equal(periodFlow(february).after, 835.1)
+
+  const march = monthOfYear(YEARS, 3)
+  assert.deepEqual([march.summary.total, march.summary.count, march.summary.categories, march.entries], [0, 0, [], []])
+  assert.deepEqual([periodFlow(march).before, periodFlow(march).after, march.summary.openingInvested], [835.1, 835.1, 179.6])
+})
+
+test('the months of a year continue each other, and together they are the year', () => {
+  const months = MONTH_NUMBERS.map((month) => monthOfYear(YEARS, month))
+  const flowsOfMonths = months.map(periodFlow)
+  assert.deepEqual(flowsOfMonths, monthFlows(YEARS.entries, 500))
+  const year = periodFlow(YEARS)
+  for (const part of ['cameIn', 'spent', 'invested', 'kept', 'count']) assert.equal(sumOf(flowsOfMonths.map((flow) => flow[part])), year[part])
+  assert.deepEqual([flowsOfMonths[0].before, flowsOfMonths[11].after], [year.before, year.after])
+  assert.deepEqual(months.flatMap(({ entries }) => entries), YEARS.entries)
+})
+
+test('a month that still goes on is compared with as many days of the month before', () => {
+  assert.deepEqual([4, 5, 14, 15, 31].map((day) => monthOfYear(YEARS, 2, day).summary.previousTotal), [0, 300.1, 300.1, 350.3, 350.3])
+  assert.equal(monthOfYear(YEARS, 1, 10).summary.previousTotal, 25.5)
+  assert.equal(monthOfYear(YEARS, 1, 10).previous.total, 125.5) // which is the whole month all the same
+})
+
+test('money that was put away is known for the latest three months or years', () => {
+  const years = [{ year: 2024, invested: 7 }, { year: 2026, invested: 139.6 }]
+  const amounts = (period) => investedLately({ ...YEARS, years }, period).map(({ year, month, invested }) => [year, month, invested])
+  assert.deepEqual(amounts({ year: 2026, month: 1 }), [[2025, 11, 30], [2025, 12, 10], [2026, 1, 200]])
+  assert.deepEqual(amounts({ year: 2026, month: 2 }), [[2025, 12, 10], [2026, 1, 200], [2026, 2, -60.4]])
+  assert.deepEqual(amounts({ year: 2026, month: 12 }), [[2026, 10, 0], [2026, 11, 0], [2026, 12, 0]])
+  assert.deepEqual(amounts({ year: 2026 }), [[2024, undefined, 7], [2025, undefined, 0], [2026, undefined, 139.6]])
+})
+
+test('spending adds up from day to day', () => {
+  const totals = runningTotals(monthOfYear(YEARS, 1).entries.filter(({ type }) => type === 'expense'), { year: 2026, month: 1 })
+  assert.deepEqual([totals.length, totals[3], totals[4], totals[13], totals[14], totals[30]], [31, 0, 300.1, 300.1, 350.3, 350.3])
+  assert.deepEqual(runningTotals([], { year: 2024, month: 2 }), Array(29).fill(0))
+})
+
 test('money from earlier months pays for what the income of a month does not cover', () => {
-  const december = (cameIn, spent, before) => glassOf(monthFlows([income('2026-01-01', cameIn), expense('2026-01-02', spent)], before), 1)
+  const december = (cameIn, spent, before) => glassOf({ cameIn, spent, before }, 0)
   assert.deepEqual(december(540, 586.95, 3000), { holds: 540, of: 'income', share: 1, fromBefore: 46.95, over: 0 })
   assert.deepEqual(december(540, 640.5, 100.5), { holds: 540, of: 'income', share: 1, fromBefore: 100.5, over: 0 })
   assert.deepEqual(december(100, 300, 50), { holds: 100, of: 'income', share: 2, fromBefore: 50, over: 150 })
@@ -125,11 +197,12 @@ test('a balance that slipped climbs back to where the year began', () => {
 
 test('a category knows its months and its largest expense', () => {
   const entries = [expense('2026-01-01', 90), expense('2026-01-09', 10.5), expense('2026-03-01', 200), expense('2026-03-02', 999, 'Bus', 'TRANSPORT')]
-  const housing = categoryYear(entries, 'HOUSING')
+  const housing = categoryOf(entries, 'HOUSING')
   assert.deepEqual([housing.months.slice(0, 3), housing.largest.amount, housing.count], [[100.5, 0, 200], 200, 3])
-  assert.deepEqual([categoryYear([], 'HOUSING').largest, categoryYear([], 'HOUSING').count], [null, 0])
+  assert.deepEqual(housing.entries, entries.slice(0, 3))
+  assert.deepEqual([categoryOf([], 'HOUSING').largest, categoryOf([], 'HOUSING').count], [null, 0])
 
-  const savings = categoryYear([...entries, investment('2026-01-07', 400), investment('2026-02-07', 450), withdrawal('2026-02-08', 900.5)], 'SAVINGS')
+  const savings = categoryOf([...entries, investment('2026-01-07', 400), investment('2026-02-07', 450), withdrawal('2026-02-08', 900.5)], 'SAVINGS')
   assert.deepEqual([savings.months.slice(0, 3), savings.largest.amount, savings.count, savings.takenOut], [[400, 450, 0], 450, 2, 900.5])
   assert.equal(housing.takenOut, 0)
 })
