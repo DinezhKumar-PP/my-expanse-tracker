@@ -324,7 +324,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 .account-menu p { display: grid; margin-bottom: 1rem; overflow-wrap: anywhere; }
 .account-menu p span { font-size: 0.86rem; color: var(--ink-soft); }
 .account-menu .button + .button { margin-top: 0.6rem; }
-.profile-choices { flex-direction: column; max-height: max(8rem, 100dvh - 29rem); margin-bottom: 0.6rem; border-radius: 1.55rem; overflow: clip auto; scrollbar-width: none; }
+.profile-choices { flex-direction: column; max-height: max(8rem, 100dvh - 32.5rem); margin-bottom: 0.6rem; border-radius: 1.55rem; overflow: clip auto; scrollbar-width: none; }
 .profile-choices .pill { flex: none; justify-items: start; min-height: 2.75rem; padding: 0.35rem 0.9rem; text-align: left; white-space: normal; }
 .profile-choices :is(.pill, .thumb) { border-radius: 1.28rem; }
 .profile-choices .pill > span:last-child { min-width: 0; gap: 0.7rem; overflow-wrap: anywhere; line-height: 1.25; }
@@ -336,7 +336,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
 
 /* Forms */
 
-.field { display: grid; gap: 0.4rem; min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; min-width: 0; }
 .field label, .category-picker legend { font-size: 0.86rem; font-weight: 550; color: var(--ink-soft); }
 .field-box { position: relative; display: flex; align-items: center; }
 .field input, .date-button, .drop-down, .filters input {

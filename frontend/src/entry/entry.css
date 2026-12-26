@@ -1,4 +1,4 @@
-.entry-form { display: grid; gap: 1.05rem; }
+.entry-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.05rem; }
 .entry-types { justify-self: stretch; }
 .entry-types .pill { flex: 1; }
 .meaning { margin-top: 0.6rem; text-align: center; text-wrap: balance; }
@@ -7,7 +7,7 @@
 .field-row .drop-down { overflow-wrap: anywhere; white-space: normal; } /* a username can be long */
 
 .amount-field { justify-items: center; }
-.amount-field .field-box { justify-content: center; font-size: 3.7rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
+.amount-field .field-box { justify-content: center; max-width: 100%; font-size: 3.7rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
 .field-before { color: var(--ink-soft); }
 .amount-field input { field-sizing: content; width: auto; min-width: 0.82em; max-width: 100%; min-height: 0; padding: 0 0.08em; border-radius: 0; background: none; box-shadow: none; letter-spacing: inherit; }
 .amount-field input:focus { background: none; box-shadow: 0 3px 0 -1px var(--warm); }
@@ -25,6 +25,12 @@
 .category-choices label:has(:checked) img { transform: scale(1.16) rotate(-5deg); }
 .category-choices label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
 
+.how-often { margin-top: 0.8rem; }
+.how-often .pill { flex: 1 1 auto; line-height: 1.2; text-align: center; white-space: normal; } /* "Only September 2025" */
+.until { display: grid; gap: 0.6rem; padding-top: 0.8rem; }
+.until .field { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.9rem; }
+.until .field > .error { grid-column: 2; }
+
 .delete-entry { display: grid; gap: 1rem; text-align: center; }
 .delete-entry img { width: 7.5rem; margin: 0 auto; }
 .delete-entry p { text-wrap: balance; }
@@ -36,6 +42,7 @@
   .category-choices img { width: 2.6rem; }
   .field-row { grid-template-columns: 1fr; }
   .field-row.shared:not(.long) { grid-template-columns: minmax(0, 1fr) 12.2rem; column-gap: 0.6rem; }
+  .entry-types .pill { padding-inline: 0.45rem; }
   .modal-actions .button { flex: 1; padding-inline: 0.7rem; }
   .modal-actions .delete { flex: none; width: 2.75rem; }
   .modal-actions .delete span { position: absolute; clip-path: inset(50%); }

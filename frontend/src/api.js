@@ -74,6 +74,18 @@ export const connectWithKey = (code, key, secret) => request('PUT', `/brokers/${
 export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
+// What comes back every month. It begins as an entry, with { monthly: true, until } among the details of saveEntry, where until
+// is the last month such as "2027-06", or null if there is no end. monthly answers with [{ id, description, category, amount,
+// dueDay, firstMonth, lastMonth, by, months }]. In months are only those that are paid or have an amount of their own:
+// [{ month, amount, expenseId, paidOn }]. The last two are null as long as it is not paid.
+export const monthly = (profile) => request('GET', within(profile, '/monthly'))
+const inMonth = (profile, id, month, part = '') => within(profile, `/monthly/${id}/${month}${part}`)
+export const adjustMonth = (profile, id, month, amount, andLater) => request('PUT', inMonth(profile, id, month), { amount, andLater })
+export const payMonth = (profile, id, month, amount) => request('PUT', inMonth(profile, id, month, '/payment'), { amount })
+export const takeBackPayment = (profile, id, month) => request('DELETE', inMonth(profile, id, month, '/payment'))
+/** From this month on. */
+export const stopMonthly = (profile, id, month) => request('DELETE', inMonth(profile, id, month))
+
 // What the investments should be worth at the end of this year and of a later one. Every call answers with
 // { targets, targetHistory } as they are afterwards. targets: [{ year, amount }], the nearest first. There is only one for a
 // later year, so saving another replaces it. targetHistory: every change so far, the latest first, as

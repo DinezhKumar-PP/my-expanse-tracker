@@ -90,12 +90,16 @@ public class ProfileService {
             return accounts.findById(before).orElseThrow();
         }
         return accounts.findByUsername(normalize(username))
-            .filter(person -> person.getId().equals(before)
-                || members.existsByProfileIdAndUserIdAndJoinedAtIsNotNull(profile.id(), person.getId()))
+            .filter(person -> person.getId().equals(before) || isMember(profile, person.getId()))
             .orElseThrow(() -> ApiErrors.forField(HttpStatus.BAD_REQUEST, "by", "Choose someone in this profile"));
     }
 
-    /** Has to follow every change of the ledger, so that the others find out about it. */
+    /** Whether someone is in the profile. An invitation that is still open does not count. */
+    public boolean isMember(OpenProfile profile, Long userId) {
+        return members.existsByProfileIdAndUserIdAndJoinedAtIsNotNull(profile.id(), userId);
+    }
+
+    /** Belongs to every change of the ledger, so that the others find out about it. */
     public void changed(OpenProfile profile) {
         profiles.raiseRevision(profile.id());
     }

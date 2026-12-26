@@ -51,6 +51,40 @@ CREATE TABLE IF NOT EXISTS expenses (
     INDEX ix_expenses_profile_date (profile_id, spent_on)
 );
 
+-- Expenses that come back every month, such as rent. They only say what to expect: money that was spent is in expenses. A month is
+-- stored as its first day.
+CREATE TABLE IF NOT EXISTS monthly_expenses (
+    id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    profile_id  BIGINT         NOT NULL,
+    user_id     BIGINT         NOT NULL, -- whose expense it is
+    description VARCHAR(140)   NOT NULL, -- empty if the category says enough
+    category    VARCHAR(30)    NOT NULL,
+    amount      DECIMAL(12, 2) NOT NULL, -- for every month that has none of its own
+    due_day     INT            NOT NULL, -- 1 to 31. A month that is too short for it has it on its last day.
+    first_month DATE           NOT NULL,
+    last_month  DATE           NULL, -- not set if there is no end
+    created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_monthly_expenses_profile FOREIGN KEY (profile_id) REFERENCES profiles (id) ON DELETE CASCADE,
+    CONSTRAINT fk_monthly_expenses_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT ck_monthly_expenses_amount CHECK (amount > 0)
+);
+
+-- The months of a monthly expense that have an amount of their own, which are also all that are paid. For the others, the monthly
+-- expense says it all.
+CREATE TABLE IF NOT EXISTS monthly_payments (
+    id                 BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    monthly_expense_id BIGINT         NOT NULL,
+    due_month          DATE           NOT NULL,
+    amount             DECIMAL(12, 2) NOT NULL, -- 0 if there is nothing to pay
+    expense_id         BIGINT         NULL, -- set once it is paid
+    created_at         TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_monthly_payments_monthly_expense FOREIGN KEY (monthly_expense_id) REFERENCES monthly_expenses (id) ON DELETE CASCADE,
+    CONSTRAINT fk_monthly_payments_expense FOREIGN KEY (expense_id) REFERENCES expenses (id) ON DELETE SET NULL,
+    CONSTRAINT uk_monthly_payments_month UNIQUE (monthly_expense_id, due_month),
+    CONSTRAINT uk_monthly_payments_expense UNIQUE (expense_id),
+    CONSTRAINT ck_monthly_payments_amount CHECK (amount >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS income (
     id          BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
     profile_id  BIGINT         NOT NULL,

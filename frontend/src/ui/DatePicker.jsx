@@ -40,14 +40,44 @@ const PANEL = {
 }
 
 /** A form field that opens a calendar. */
-export default function DatePicker({ label, name, defaultValue, error }) {
+export default function DatePicker({ label, value, onChange, error }) {
+  return (
+    <CalendarField
+      label={label}
+      words={inWords(value)}
+      title="Choose a date"
+      error={error}
+      calendar={{ value, onChoose: onChange, shortcuts: { Today: today(), Yesterday: addDays(today(), -1) } }}
+    />
+  )
+}
+
+/** The same for a month such as "2027-06", from the first one on. It can also be null, and none is what that is called. */
+export function MonthPicker({ label, value, none, first, onChange, error }) {
+  return (
+    <CalendarField
+      label={label}
+      words={value ? `${nameOfMonth(value)} ${value.slice(0, 4)}` : none}
+      title="Choose a month"
+      error={error}
+      calendar={{
+        value: value && `${value}-01`,
+        first: `${first}-01`,
+        onlyMonths: true,
+        shortcuts: { [none]: null },
+        onChoose: (date) => onChange(date && date.slice(0, 7)),
+      }}
+    />
+  )
+}
+
+function CalendarField({ label, words, title, error, calendar }) {
   const id = useId()
   const sheet = useRef(null)
-  const [value, setValue] = useState(defaultValue)
   const [openings, setOpenings] = useState(0) // the calendar starts afresh every time it opens
 
   function choose(date) {
-    setValue(date)
+    calendar.onChoose(date)
     setTimeout(() => sheet.current?.hidePopover(), PAUSE_MS)
   }
 
@@ -66,10 +96,9 @@ export default function DatePicker({ label, name, defaultValue, error }) {
       >
         <Icon name="calendar" />
         <span id={`${id}-value`} className="date-words">
-          <Rolling text={inWords(value)} />
+          <Rolling text={words} />
         </span>
       </button>
-      <input type="hidden" name={name} value={value} />
 
       <div
         ref={sheet}
@@ -77,21 +106,22 @@ export default function DatePicker({ label, name, defaultValue, error }) {
         className="calendar glass"
         popover="auto"
         role="dialog"
-        aria-label="Choose a date"
+        aria-label={title}
         onBeforeToggle={(event) => event.newState === 'open' && setOpenings(openings + 1)}
         onToggle={(event) => event.newState === 'open' && sheet.current.querySelector('[tabindex="0"]').focus()}
       >
-        {openings > 0 && <Calendar key={openings} value={value} onChoose={choose} />}
+        {openings > 0 && <Calendar key={openings} {...calendar} onChoose={choose} />}
       </div>
       <Note id={`${id}-note`} error={error} />
     </div>
   )
 }
 
-function Calendar({ value, onChoose }) {
+/** Nothing before the first date can be chosen. With onlyMonths, a month is given as its first day. */
+function Calendar({ value, first = EARLIEST, onlyMonths = false, shortcuts, onChoose }) {
   const titleId = useId()
-  const [cursor, setCursor] = useState(value) // the day the keyboard is on. Its month is the one shown.
-  const [zoomedOut, setZoomedOut] = useState(false) // showing the months of a year, not the days of a month
+  const [cursor, setCursor] = useState(value ?? first) // the day the keyboard is on. Its month is the one shown.
+  const [zoomedOut, setZoomedOut] = useState(onlyMonths) // showing the months of a year, not the days of a month
   const [from, setFrom] = useState({}) // where the next panel comes from
   const frame = useRef(null)
   const follow = useRef(false) // whether the focus goes along with the cursor
@@ -101,7 +131,7 @@ function Calendar({ value, onChoose }) {
   const title = zoomedOut ? year : `${nameOfMonth(cursor)} ${year}`
 
   function go(date) {
-    const next = date < EARLIEST ? EARLIEST : date > LATEST ? LATEST : date
+    const next = date < first ? first : date > LATEST ? LATEST : date
     follow.current = frame.current.contains(document.activeElement)
     setFrom({ x: next < cursor ? -1 : 1 })
     setCursor(next)
@@ -129,9 +159,17 @@ function Calendar({ value, onChoose }) {
   return (
     <>
       <div className="calendar-head">
-        <button type="button" className="calendar-title" aria-expanded={zoomedOut} onClick={() => zoom(!zoomedOut)}>
+        <button
+          type="button"
+          className="calendar-title"
+          disabled={onlyMonths}
+          aria-expanded={onlyMonths ? undefined : zoomedOut}
+          onClick={() => zoom(!zoomedOut)}
+        >
           <span id={titleId} aria-live="polite"><Rolling text={title} down={from.x < 0} /></span>
-          <motion.span className="calendar-turn" animate={{ rotate: zoomedOut ? -90 : 90 }} transition={SPRING}><Icon name="chevron" /></motion.span>
+          {!onlyMonths && (
+            <motion.span className="calendar-turn" animate={{ rotate: zoomedOut ? -90 : 90 }} transition={SPRING}><Icon name="chevron" /></motion.span>
+          )}
         </button>
         <button type="button" className="round-button" aria-label={zoomedOut ? 'Previous year' : 'Previous month'} onClick={() => turn(-1)}>
           <span className="calendar-back"><Icon name="chevron" /></span>
@@ -148,15 +186,28 @@ function Calendar({ value, onChoose }) {
         <AnimatePresence initial={false} custom={from}>
           <Panel key={zoomedOut ? year : month} from={from}>
             {zoomedOut
-              ? <Months cursor={cursor} value={value} follow={follow} onOpen={(date) => { setCursor(date); zoom(false) }} />
+              ? (
+                <Months
+                  cursor={cursor}
+                  value={value}
+                  first={first}
+                  follow={follow}
+                  onOpen={(date) => {
+                    setCursor(date)
+                    if (onlyMonths) onChoose(date)
+                    else zoom(false)
+                  }}
+                />
+              )
               : <Days cursor={cursor} value={value} follow={follow} titleId={titleId} onChoose={onChoose} />}
           </Panel>
         </AnimatePresence>
       </motion.div>
 
       <div className="calendar-shortcuts">
-        <button type="button" className="button" onClick={() => onChoose(today())}>Today</button>
-        <button type="button" className="button" onClick={() => onChoose(addDays(today(), -1))}>Yesterday</button>
+        {Object.entries(shortcuts).map(([name, date]) => (
+          <button key={name} type="button" className="button" onClick={() => onChoose(date)}>{name}</button>
+        ))}
       </div>
     </>
   )
@@ -218,9 +269,10 @@ function Days({ cursor, value, follow, titleId, onChoose }) {
   )
 }
 
-function Months({ cursor, value, follow, onOpen }) {
+function Months({ cursor, value, first, follow, onOpen }) {
   const group = useRef(null)
   const year = cursor.slice(0, 4)
+  const chosen = value?.slice(0, 7)
   useFocusOn(group, cursor, follow)
 
   return (
@@ -235,12 +287,13 @@ function Months({ cursor, value, follow, onOpen }) {
             className="pill"
             style={{ '--order': index }}
             tabIndex={month === cursor.slice(0, 7) ? 0 : -1}
+            disabled={month < first.slice(0, 7)}
             aria-label={`${name} ${year}`}
-            aria-pressed={month === value.slice(0, 7)}
+            aria-pressed={month === chosen}
             aria-current={month === today().slice(0, 7) ? 'date' : undefined}
             onClick={() => onOpen(date)}
           >
-            {month === value.slice(0, 7) && <span className="thumb" />}
+            {month === chosen && <span className="thumb" />}
             <span>{name.slice(0, 3)}</span>
           </button>
         )

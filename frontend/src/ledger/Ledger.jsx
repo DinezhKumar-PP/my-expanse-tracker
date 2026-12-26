@@ -20,8 +20,9 @@ const WORDS = {
 
 const MOST_ANIMATED_ROWS = 60 // unfolding more rows than this at once would stutter
 
+/** All entries of a month or a year. Those for which isPayment is true were paid for a month, and can't be changed here. */
 export default function Ledger({
-  categories, shown, labels, people, filters, onFilter, openMonths, onOpenMonths, onEdit, onDelete, onAdd,
+  categories, shown, labels, people, filters, onFilter, openMonths, onOpenMonths, isPayment, onEdit, onDelete, onAdd, children,
 }) {
   const { summary, entries } = shown
   const isShared = people.length > 1 // only then it says whose an entry is
@@ -156,6 +157,7 @@ export default function Ledger({
                         line={line}
                         labels={labels}
                         isShared={isShared}
+                        isPayment={isPayment(line.entry)}
                         delay={unfolded > MOST_ANIMATED_ROWS ? null : Math.min(index, 14) * 0.018}
                         onEdit={onEdit}
                         onDelete={onDelete}
@@ -172,6 +174,7 @@ export default function Ledger({
           </div>
         )}
       </Card>
+      {children}
     </motion.div>
   )
 }
@@ -182,7 +185,7 @@ const entriesOf = ({ length }) => `${length} ${length === 1 ? 'entry' : 'entries
    say moves into the two columns that are left (see ledger.css). */
 
 /** How high and how visible a row is follows --row, from 0 (folded away) to 1. */
-function EntryRow({ line: { entry, side, paise, balance }, labels, isShared, delay, onEdit, onDelete }) {
+function EntryRow({ line: { entry, side, paise, balance }, labels, isShared, isPayment, delay, onEdit, onDelete }) {
   const title = titleOf(entry, labels)
   const folding = delay === null ? { duration: 0 } : { duration: 0.28, delay, ease: [0.2, 0.7, 0.2, 1] }
   return (
@@ -198,7 +201,7 @@ function EntryRow({ line: { entry, side, paise, balance }, labels, isShared, del
         <span className="particulars-line">
           <img src={lookOf(entry.category).icon} alt="" />
           <span>
-            {title}
+            {title}{isPayment && <span className="comes-back" role="img" aria-label="Every month"><Icon name="repeat" /></span>}
             <span className="below">
               <span className="date-below">{shortDate(entry)}</span>
               {entry.description && <span>{labels[entry.category]}</span>}
@@ -216,12 +219,14 @@ function EntryRow({ line: { entry, side, paise, balance }, labels, isShared, del
         <span className="balance"><DrCr paise={balance} /></span>
       </td>
       <td className="row-actions">
-        <button type="button" className="icon-button" aria-label={`Edit ${title}`} onClick={() => onEdit(entry)}>
-          <Icon name="pencil" />
+        <button type="button" className="icon-button" aria-label={`${isPayment ? 'Open' : 'Edit'} ${title}`} onClick={() => onEdit(entry)}>
+          <Icon name={isPayment ? 'check' : 'pencil'} />
         </button>
-        <button type="button" className="icon-button" aria-label={`Delete ${title}`} onClick={() => onDelete(entry)}>
-          <Icon name="trash" />
-        </button>
+        {!isPayment && (
+          <button type="button" className="icon-button" aria-label={`Delete ${title}`} onClick={() => onDelete(entry)}>
+            <Icon name="trash" />
+          </button>
+        )}
       </td>
     </motion.tr>
   )

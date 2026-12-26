@@ -11,7 +11,8 @@ import { hasPeriod, VIEWS } from './views.js'
 
 /** The date, what the month or the year on screen comes down to, and the way to everything else. */
 export default function Header({
-  user, profiles, profile, period, years, view, headline, onYear, onMonth, onAdd, onProfile, onNewProfile, onPeople, onOptions, onLogout,
+  user, profiles, profile, period, years, view, headline, onYear, onMonth, onAdd, onProfile, onNewProfile, onPeople, onMonthly,
+  onOptions, onLogout,
 }) {
   return (
     <header className="top-bar">
@@ -51,6 +52,7 @@ export default function Header({
           view={view}
           onProfile={onProfile}
           onNewProfile={onNewProfile}
+          onMonthly={onMonthly}
           onOptions={onOptions}
           onLogout={onLogout}
         />
@@ -65,10 +67,10 @@ export default function Header({
 
 /**
  * Only this year always has a place. The ones before it are in the past data, and stand here as long as they are open.
- * The ones after it are here as soon as they have an entry.
+ * The ones after it are here as soon as there is something in them.
  */
 function yearsToShow(years, year) {
-  const later = years.map((item) => item.year).filter((item) => item > thisYear())
+  const later = years.filter((other) => other > thisYear())
   return [...new Set([year, thisYear(), ...later])].sort()
 }
 
@@ -163,7 +165,7 @@ function Views({ view, onAdd }) {
 }
 
 /** Who is logged in, with a menu for what is not needed every day, such as opening another ledger. */
-function Account({ user, profiles, profile, view, onProfile, onNewProfile, onOptions, onLogout }) {
+function Account({ user, profiles, profile, view, onProfile, onNewProfile, onMonthly, onOptions, onLogout }) {
   const id = useId()
   const menu = useRef(null)
   const inPast = view === 'past'
@@ -208,6 +210,9 @@ function Account({ user, profiles, profile, view, onProfile, onNewProfile, onOpt
             <Icon name="people" />New joint profile
           </motion.button>
         )}
+        <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={closing(onMonthly)}>
+          <Icon name="repeat" />Monthly payments
+        </motion.button>
         <motion.a
           href="#past"
           className="button wide"

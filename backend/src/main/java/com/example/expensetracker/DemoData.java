@@ -19,6 +19,8 @@ import java.util.stream.Stream;
 import com.example.expensetracker.expense.Category;
 import com.example.expensetracker.expense.Expense;
 import com.example.expensetracker.expense.ExpenseRepository;
+import com.example.expensetracker.expense.MonthlyExpenseService;
+import com.example.expensetracker.expense.MonthlyExpenseService.MonthlyView;
 import com.example.expensetracker.income.Income;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.portfolio.PortfolioTarget;
@@ -39,7 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * In development, keeps a demo account filled with sample expenses and income. It starts with this year and the two
- * before, and then gets the entries of each new day. It also always has a target for this year and one for a later year.
+ * before, and then gets the entries of each new day. Its bills come back every month, and one of them always waits to be paid.
+ * It also always has a target for this year and one for a later year.
  * All of that is there twice: in its own ledger, and in a joint profile that it keeps together with a second account.
  */
 @Component
@@ -52,6 +55,9 @@ class DemoData {
     private static final String[] FUN = { "Movie tickets", "Streaming subscription", "Concert tickets", "Board game" };
     private static final String[] SHOPS = { "New shoes", "Kitchen shelf", "Winter jacket", "Headphones" };
     private static final String[] QUARTERLY_INTEREST = { "412.35", "468.90", "505.15", "537.60" };
+    private static final String ELECTRICITY = "Electricity bill";
+    private static final List<String> BILLS = List.of("House rent", "Cook and cleaning", "Broadband", ELECTRICITY, "Mobile recharge");
+    private static final String WAITING_BILL = "Society maintenance"; // paid only when its month is over
     private static final int SEED = 9228; // one that spreads the entries well over each month
 
     private static final String JOINT = "Home";
@@ -65,6 +71,7 @@ class DemoData {
     private final UserAccountRepository accounts;
     private final ProfileService profiles;
     private final ExpenseRepository expenses;
+    private final MonthlyExpenseService monthlyExpenses;
     private final IncomeRepository income;
     private final PortfolioTargetService targets;
     private final TransactionTemplate transaction;
@@ -74,12 +81,14 @@ class DemoData {
     private LocalDate filledUntil; // null until the first look
 
     DemoData(UserService users, UserAccountRepository accounts, ProfileService profiles, ExpenseRepository expenses,
-            IncomeRepository income, PortfolioTargetService targets, TransactionTemplate transaction, Clock clock,
+            MonthlyExpenseService monthlyExpenses, IncomeRepository income, PortfolioTargetService targets,
+            TransactionTemplate transaction, Clock clock,
             @Value("${app.demo.email}") String email, @Value("${app.demo.password}") String password) {
         this.users = users;
         this.accounts = accounts;
         this.profiles = profiles;
         this.expenses = expenses;
+        this.monthlyExpenses = monthlyExpenses;
         this.income = income;
         this.targets = targets;
         this.transaction = transaction;
@@ -100,12 +109,14 @@ class DemoData {
             Long userId = accountOf("Demo User", email, password);
             OpenProfile own = profiles.ownOf(userId);
             addSample(own, month -> new OwnMonth(own, month), today);
+            addMonthly(own, 1500, today);
             addTargets(own, own, year -> BigDecimal.valueOf(350_000 + 37_500L * (year - 2026)), today);
 
             Long partnerId = accountOf("Priya", PARTNER + email, UUID.randomUUID().toString()); // nobody logs in to this one
             OpenProfile joint = profiles.find(userId, JOINT).orElseGet(() -> createJoint(userId, partnerId));
             OpenProfile asPartner = new OpenProfile(joint.id(), partnerId);
             addSample(joint, month -> new JointMonth(joint, asPartner, month), today);
+            addMonthly(asPartner, 2400, today);
             addTargets(joint, asPartner, year -> BigDecimal.valueOf(160_000 + 60_000L * (year - 2026)), today);
         });
         filledUntil = today;
@@ -144,9 +155,51 @@ class DemoData {
         }
         spent.removeIf(expense -> expense.getSpentOn().isBefore(from) || expense.getSpentOn().isAfter(to));
         cameIn.removeIf(entry -> entry.getReceivedOn().isBefore(from) || entry.getReceivedOn().isAfter(to));
-        expenses.saveAll(spent);
+        List<MonthlyView> monthly = monthlyThatGoOn(profile);
+        spent.forEach(expense -> enter(profile, expense, monthly));
         income.saveAll(cameIn);
         profiles.changed(profile);
+    }
+
+    /** A bill that comes back every month is marked as paid. If it was raised, the months after it are, too. */
+    private void enter(OpenProfile profile, Expense expense, List<MonthlyView> monthly) {
+        YearMonth month = YearMonth.from(expense.getSpentOn());
+        Optional<MonthlyView> found = monthly.stream().filter(item -> item.description().equals(expense.getDescription())).findFirst();
+        if (found.isEmpty()) {
+            expenses.save(expense);
+            return;
+        }
+        MonthlyView bill = found.get();
+        if (bill.months().stream().anyMatch(other -> other.month().equals(month) && other.paidOn() != null)) {
+            return; // someone who tried it out was faster
+        }
+        if (!bill.description().equals(ELECTRICITY) && bill.amount().compareTo(expense.getAmount()) != 0) {
+            monthlyExpenses.adjust(profile, bill.id(), month, expense.getAmount(), true);
+        }
+        monthlyExpenses.pay(profile, bill.id(), month, expense.getAmount());
+    }
+
+    /** Lets the bills come back every month, each from the latest one on. */
+    private void addMonthly(OpenProfile profile, int waiting, LocalDate today) {
+        if (monthlyExpenses.listFor(profile).isEmpty()) {
+            for (String bill : BILLS) {
+                expenses.findFirstByProfileIdAndDescriptionOrderBySpentOnDesc(profile.id(), bill)
+                    .ifPresent(latest -> monthlyExpenses.start(profile, latest, null));
+            }
+            monthlyExpenses.start(profile, new Expense(profile.id(), profile.userId(), WAITING_BILL, Category.HOUSING,
+                BigDecimal.valueOf(waiting), today.withDayOfMonth(28)), null);
+        }
+        for (MonthlyView item : monthlyThatGoOn(profile)) {
+            if (item.description().equals(WAITING_BILL)) {
+                for (YearMonth month = item.firstMonth(); month.isBefore(YearMonth.from(today)); month = month.plusMonths(1)) {
+                    monthlyExpenses.pay(profile, item.id(), month, item.amount());
+                }
+            }
+        }
+    }
+
+    private List<MonthlyView> monthlyThatGoOn(OpenProfile profile) {
+        return monthlyExpenses.listFor(profile).stream().filter(item -> item.lastMonth() == null).toList();
     }
 
     /** Fills in what is missing, which after New Year is the target of the new year. */
@@ -247,7 +300,7 @@ class DemoData {
             add(own, 1, Category.HOUSING, "House rent", 18500 + 1000 * raises);
             add(own, 5, Category.BILLS, "Broadband", 799);
             add(own, 7, Category.SAVINGS, "Index fund SIP", 4000 + 500 * raises);
-            add(own, 8, Category.BILLS, "Electricity bill", between(summer ? 1900 : 850, summer ? 3100 : 1500));
+            add(own, 8, Category.BILLS, ELECTRICITY, between(summer ? 1900 : 850, summer ? 3100 : 1500));
             add(own, 12, Category.BILLS, "Mobile recharge", 349);
             for (int week = 0; week < 4; week++) {
                 add(own, 2 + week * 7, Category.GROCERIES, pick(GROCERIES), between(700, 2300));
@@ -306,7 +359,7 @@ class DemoData {
         private void addRegularExpenses() {
             add(one, 2, Category.HOUSING, "House rent", 25000 + 1500 * raises);
             add(other, 3, Category.BILLS, "Cook and cleaning", 4200 + 300 * raises);
-            add(other, 6, Category.BILLS, "Electricity bill", between(summer ? 2200 : 1100, summer ? 3900 : 1900));
+            add(other, 6, Category.BILLS, ELECTRICITY, between(summer ? 2200 : 1100, summer ? 3900 : 1900));
             add(other, 7, Category.SAVINGS, "Recurring deposit", 5000 + 500 * raises);
             add(one, 10, Category.BILLS, "Broadband", 999);
             for (int week = 0; week < 4; week++) {

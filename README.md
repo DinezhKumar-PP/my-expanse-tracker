@@ -9,7 +9,7 @@ another month of the year, and **All** shows the complete year.
 - **Overview** has the share you kept and how much of it is invested, what you spent as a glass that fills up, a dial
   with your cash, the climb to your next round sum, the latest entries, and what happened on every day. Turning the dial
   with a mouse switches the month as well. It also shows what you have at Groww, INDmoney and Dhan. For any other month
-  or year, that card shows what you put into investments then.
+  or year, that card shows what you put into investments then. What you still have to pay this month stands above it all.
 - **Spending** is a wheel with a wedge for each category. Next to it, a month adds up day by day, and a year stands
   month by month. Dotted lines compare it with the month or the year before. What you invested stands beside the wheel,
   because it was not spent.
@@ -18,7 +18,9 @@ another month of the year, and **All** shows the complete year.
   one for a future year that you pick.
 - **Past data**, under the round button at the top right, has a card for each earlier year, with the share you kept and
   what was spent in its months. Open a year to see it in the other views, or press one of its months. Only the current
-  year stands at the top of the page.
+  year stands at the top of the page, and the next one as soon as there is something in it.
+- **Monthly payments**, in the same menu, are what comes back every month, such as your rent. Go through the months to see
+  what is paid, what is not, and what to expect.
 - **Options**, in the same menu, is where you change your password and connect your brokers.
 - **Joint profiles** are ledgers that several people keep together. The same menu switches between them and your own.
 
@@ -112,6 +114,23 @@ As in most expense trackers, there are three kinds of entries:
   the year before it closed with. To start from money you already have, add it as income.
 - A month starts with the balance brought forward from the months before it, and ends with the one it carries forward.
 - Pick a category, or search, to add up only the entries that match, starting from zero.
+
+## Monthly expenses
+
+Enter what you pay every month only once, as **Spent**, and pick **Every month** in the form. It can have a last month, or
+no end. An expense that you have in the ledger already can come back every month, too: edit it and pick the same.
+
+- What is due by today counts as paid. After that, each month brings a reminder, at the top of the overview and below the
+  ledger. It stays until you press **Mark as paid**, even when the month is over. Reminders are only in the app. Nothing is
+  sent to your phone.
+- Only what is paid is an expense, so a reminder does not count as spent. The expense has the day it was due, or today if
+  you pay it earlier in that month.
+- The months ahead have estimates, which start with the amount you entered. Press **Adjust** to change a single month, or
+  that month and all those after it. An amount of 0 means that there is nothing to pay in a month.
+- A month that is paid can't be edited or deleted, not in the ledger either. To change it, mark it as not paid first.
+- **Stop** ends it, beginning with the month you have open. What was paid stays in the ledger.
+- In a joint profile, all of you get the reminders, and any of you can mark them as paid. The expense belongs to the person
+  that you picked when you entered it.
 
 ## Joint profiles
 
@@ -216,10 +235,10 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, and `brokers.js` reads the brokers. |
-| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, and `brokers.js` reads the brokers. |
+| `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses and yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
 | `scripts` | `share.mjs` opens the tunnel for a public address. |

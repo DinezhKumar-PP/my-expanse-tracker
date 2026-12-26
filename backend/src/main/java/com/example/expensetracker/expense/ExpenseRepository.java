@@ -32,6 +32,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     Optional<Expense> findByIdAndProfileId(Long id, Long profileId);
 
+    Optional<Expense> findFirstByProfileIdAndDescriptionOrderBySpentOnDesc(Long profileId, String description);
+
     /** The date of the latest expense, leaving out what is dated later than the given day. */
     @Query("select max(e.spentOn) from Expense e where e.profileId = :profileId and e.spentOn <= :until")
     Optional<LocalDate> latestDay(Long profileId, LocalDate until);

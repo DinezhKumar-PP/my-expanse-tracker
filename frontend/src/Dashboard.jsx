@@ -9,6 +9,9 @@ import Header from './Header.jsx'
 import { dataOf, monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
 import { NO_FILTERS, titleOf } from './ledger.js'
 import Ledger from './ledger/Ledger.jsx'
+import { areIn, paidMonths, periodOf, remindersFor } from './monthly.js'
+import MonthlyDialogs from './monthly/MonthlyDialogs.jsx'
+import Reminders from './monthly/Reminders.jsx'
 import { useNewDay } from './newDay.js'
 import { placeBefore, useNewVersion } from './newVersion.js'
 import Options from './options/Options.jsx'
@@ -62,7 +65,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
   // Forms keep the profile they were opened in, so that nothing is ever written into another one
-  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile }
+  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile, isMonthly, date }
+  const [monthly, setMonthly] = useState(null) // what MonthlyDialogs shows
   const [aim, setAim] = useState(null) // the target that is being set: { target: { year, amount } | null, isLater, profile }
   const [circle, setCircle] = useState(null) // { action: 'create' | 'people' | 'rename' | 'end', id } of a joint profile
   const [options, setOptions] = useState(null) // the tab the options open on: 'password' | 'investments'
@@ -82,14 +86,15 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     async function load() {
       const asking = api.profiles()
       if (opened) await asking // first, so that what the others write down meanwhile is seen as a change of this revision
-      const [latest, categories, years, summary, previous, entries, entriesBefore, { targets, targetHistory }] = await Promise.all([
+      const [latest, categories, years, summary, previous, entries, entriesBefore, { targets, targetHistory }, items] = await Promise.all([
         asking, api.categories(), api.years(opened), api.yearSummary(opened, year), api.yearSummary(opened, year - 1),
         api.entries(opened, year), api.entries(opened, year - 1), api.targets(opened),
+        api.monthly(opened),
       ])
       if (outdated) return
       const profile = latest.profiles.find(({ id }) => id === opened) ?? latest.profiles[0]
       onLoaded(latest)
-      setData({ profile, categories, years, summary, previous, entries, entriesBefore, targets, targetHistory })
+      setData({ profile, categories, years, summary, previous, entries, entriesBefore, targets, targetHistory, monthly: items })
       setFailed(false)
     }
     load().catch((error) => {
@@ -110,8 +115,13 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const joint = profile !== null && isJoint(profile)
   const people = useMemo(() => data && peopleOf(data.profile, [...data.entriesBefore, ...data.entries]), [data])
   const past = useMemo(() => data && pastYears(data.years, thisYear()), [data])
+  const years = useMemo(() => {
+    const [next, withEntries] = [thisYear() + 1, (data?.years ?? []).map((item) => item.year)]
+    return data && areIn(data.monthly, next) ? [...withEntries, next] : withEntries
+  }, [data])
   // What someone has at brokers is nobody else's business, so a joint profile only counts what is in its ledger
   const portfolio = useMemo(() => data && portfolioOf(data, joint ? [] : brokers.list ?? [], now()), [data, joint, brokers.list])
+  const paid = useMemo(() => data && paidMonths(data.monthly), [data])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
   const flow = useMemo(() => shown && periodFlow(shown), [shown])
   useEffect(() => { if (flow) moveSun(sunHeight(flow)) }, [flow])
@@ -124,9 +134,15 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
 
   const reload = () => setReloads((count) => count + 1)
   const closeDialog = () => setDialog(null)
-  const open = (action, type, entry) => { if (profile) setDialog({ action, type, entry, profile }) }
+  const open = (action, type, entry, more) => { if (profile) setDialog({ action, type, entry, profile, ...more }) }
   const add = () => open('add', 'expense') // from wherever it is, since most entries are
-  const edit = (entry) => open('edit', entry.type, entry)
+  /** What was paid for a month opens as that, because it can't be changed. */
+  function edit(entry) {
+    const payment = isPayment(entry) && paid.get(entry.id)
+    if (payment) setMonthly({ action: 'payment', id: payment.item.id, month: payment.month })
+    else open('edit', entry.type, entry)
+  }
+  const isPayment = (entry) => entry.type !== 'income' && paid.has(entry.id)
   const remove = (entry) => open('delete', entry.type, entry)
 
   /** Without an id it is one's own. */
@@ -187,16 +203,15 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
       openView('overview')
     }
     setYear(yearOf(saved))
-    if (month) setMonth(monthOf(saved))
+    if (month || !saved.id) setMonth(monthOf(saved)) // without an id it is not in the ledger yet, but a reminder in its month
   }
 
-  function handleSaved(saved) {
+  function handleSaved(saved, comesBack) {
     const isNew = dialog.action === 'add'
     if (isNew) setFilters(NO_FILTERS) // so the new entry is not filtered out of view
     const day = yearOf(saved) === thisYear() ? shortDate(saved) : fullDate(saved)
-    setMessage({
-      text: `${isNew ? 'Added' : 'Saved'} ${titleOf(saved, labels)}, ${money(saved.amount)}${saved.date === today() ? '' : ` on ${day}`}`,
-    })
+    const when = comesBack ? ' every month' : saved.date === today() ? '' : ` on ${day}`
+    setMessage({ text: `${isNew ? 'Added' : 'Saved'} ${titleOf(saved, labels)}, ${money(saved.amount)}${when}` })
     closeDialog()
     show(saved)
     if (isNew && (saved.type === 'income' || saved.type === 'investment')) throwCoins()
@@ -208,6 +223,26 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
     closeDialog()
     reload()
     touchWater()
+  }
+
+  function handleMonthChanged(message) {
+    setMessage(message)
+    reload()
+    touchWater()
+  }
+
+  /** Marks a month as paid, straight from its reminder. Tells whether that worked. */
+  async function pay({ item, month: due, amount }) {
+    try {
+      await api.payMonth(profile.id, item.id, due, amount)
+    } catch (error) {
+      if (error.status === 401) onSessionEnded()
+      else setMessage({ text: error.errors?.form ?? 'That didn’t work. Try again in a moment.', icon: 'close' })
+      if (error.status === 404) reload() // someone else has stopped it
+      return false
+    }
+    handleMonthChanged({ text: `Paid ${titleOf(item, labels)}, ${money(amount)}` })
+    return true
   }
 
   function handleTargetSaved({ targets, targetHistory }, message) {
@@ -284,6 +319,17 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
   const isUpToDate = data !== null && data.summary.year === year && (opened ? data.profile.id === opened : !isJoint(data.profile))
   const profileInDialog = circle && known.profiles.find(({ id }) => id === circle.id)
   const isAlone = !people || people.length === 1
+  const reminders = shown && (
+    <Reminders
+      period={shown.summary}
+      payments={remindersFor(data.monthly, shown.summary)}
+      labels={labels}
+      withNames={!isAlone}
+      onPay={pay}
+      onAdjust={({ item, month: due }) => setMonthly({ action: 'payment', id: item.id, month: due })}
+      onAllMonths={() => setMonthly({ action: 'list', month: nearestDay(period).slice(0, 7) })}
+    />
+  )
 
   return (
     <motion.div className="page" exit={{ opacity: 0, transition: { duration: 0.25 } }}>
@@ -292,7 +338,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         profiles={known.profiles}
         profile={profile}
         period={period}
-        years={data?.years ?? []}
+        years={years}
         view={view}
         headline={headline}
         onYear={(chosen) => {
@@ -305,6 +351,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         onProfile={openProfile}
         onNewProfile={() => setCircle({ action: 'create' })}
         onPeople={() => setCircle({ action: 'people', id: profile.id })}
+        onMonthly={() => setMonthly({ action: 'list', month: today().slice(0, 7) })}
         onOptions={() => setOptions('password')}
         onLogout={handleLogout}
       />
@@ -344,7 +391,9 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               profile={profile}
               isAlone={isAlone}
               onPeople={() => setCircle({ action: 'people', id: profile.id })}
-            />
+            >
+              {reminders}
+            </Overview>
           )}
           {data && view === 'spending' && (
             <Spending
@@ -374,10 +423,13 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
               onFilter={setFilters}
               openMonths={openMonths}
               onOpenMonths={setOpenMonths}
+              isPayment={isPayment}
               onEdit={edit}
               onDelete={remove}
               onAdd={add}
-            />
+            >
+              {reminders}
+            </Ledger>
           )}
           {data && view === 'past' && (
             <Past
@@ -430,7 +482,8 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
                 username={user.username}
                 type={dialog.type}
                 entry={dialog.entry}
-                date={nearestDay(period)}
+                date={dialog.date ?? nearestDay(period)}
+                isMonthly={dialog.isMonthly}
                 categories={data?.categories ?? []}
                 onType={(type) => setDialog({ ...dialog, type })}
                 onSaved={handleSaved}
@@ -443,6 +496,21 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
           </Modal>
         )}
       </AnimatePresence>
+
+      <MonthlyDialogs
+        open={data && monthly}
+        profile={profile}
+        items={data?.monthly ?? []}
+        labels={labels}
+        withNames={!isAlone}
+        onOpen={setMonthly}
+        onChanged={handleMonthChanged}
+        onAdd={(wanted) => {
+          setMonthly(null)
+          open('add', 'expense', undefined, { isMonthly: true, date: nearestDay(periodOf(wanted)) })
+        }}
+        onSessionEnded={onSessionEnded}
+      />
 
       <AnimatePresence>
         {aim && (

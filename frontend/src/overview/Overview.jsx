@@ -14,9 +14,13 @@ import SpentGlass from './SpentGlass.jsx'
 import WhoSpent from './WhoSpent.jsx'
 import './overview.css'
 
-/** A month or a year at a glance: `shown` is the part of the year's data that is on screen, and `flow` what it adds up to. */
+/**
+ * A month or a year at a glance: `shown` is the part of the year's data that is on screen, and `flow` what it adds up to. Its
+ * children, which are the reminders, come first.
+ */
 export default function Overview({
   data, shown, flow, labels, onMonth, onAdd, onEdit, onSpending, onLedger, brokers, onConnect, profile, isAlone, onPeople,
+  children,
 }) {
   const { summary, entries } = shown
   const time = timeOf(summary)
@@ -31,49 +35,52 @@ export default function Overview({
   }, [entries, summary, time])
 
   return (
-    <motion.div className="overview" variants={DECK} initial="hidden" animate="shown" exit="gone">
-      <KeptRing flow={flow} onAdd={onAdd} />
-      <SpentGlass period={summary} flow={flow} usual={year.usual} onAdd={onAdd} />
-      <MonthDial period={summary} flow={flow} hasIncome={year.hasIncome} onMonth={onMonth} />
-      <Climb
-        climb={climb}
-        period={summary}
-        finished={time === 'past'}
-        withInvestments={summary.openingInvested + summary.invested !== 0}
-        onOpenLedger={() => onLedger({})}
-      />
-      {joint && (
-        <WhoSpent
+    <motion.div className="overview-view" variants={DECK} initial="hidden" animate="shown" exit="gone">
+      {children}
+      <div className="overview">
+        <KeptRing flow={flow} onAdd={onAdd} />
+        <SpentGlass period={summary} flow={flow} usual={year.usual} onAdd={onAdd} />
+        <MonthDial period={summary} flow={flow} hasIncome={year.hasIncome} onMonth={onMonth} />
+        <Climb
+          climb={climb}
+          period={summary}
+          finished={time === 'past'}
+          withInvestments={summary.openingInvested + summary.invested !== 0}
+          onOpenLedger={() => onLedger({})}
+        />
+        {joint && (
+          <WhoSpent
+            entries={entries}
+            people={peopleOf(profile, entries)}
+            awaited={awaitedIn(profile)}
+            onOpen={(person) => onSpending(null, person)}
+            onPeople={onPeople}
+          />
+        )}
+        {!joint && time !== 'now' && <PutAway lately={investedLately(data, summary)} />}
+        {!joint && time === 'now' && brokers.list && (
+          <AtBrokers
+            brokers={brokers.list}
+            areSamples={brokers.areSamples}
+            asking={brokers.asking}
+            silent={brokers.silent}
+            onRefresh={() => brokers.ask()}
+            onApprove={brokers.askOnReturn}
+            onConnect={onConnect}
+          />
+        )}
+        <Recent
+          summary={summary}
           entries={entries}
-          people={peopleOf(profile, entries)}
-          awaited={awaitedIn(profile)}
-          onOpen={(person) => onSpending(null, person)}
-          onPeople={onPeople}
+          labels={labels}
+          withNames={!isAlone}
+          onCategory={(category) => onSpending(category)}
+          onShowSpending={() => onSpending(null)}
+          onEdit={onEdit}
+          onAdd={onAdd}
         />
-      )}
-      {!joint && time !== 'now' && <PutAway lately={investedLately(data, summary)} />}
-      {!joint && time === 'now' && brokers.list && (
-        <AtBrokers
-          brokers={brokers.list}
-          areSamples={brokers.areSamples}
-          asking={brokers.asking}
-          silent={brokers.silent}
-          onRefresh={() => brokers.ask()}
-          onApprove={brokers.askOnReturn}
-          onConnect={onConnect}
-        />
-      )}
-      <Recent
-        summary={summary}
-        entries={entries}
-        labels={labels}
-        withNames={!isAlone}
-        onCategory={(category) => onSpending(category)}
-        onShowSpending={() => onSpending(null)}
-        onEdit={onEdit}
-        onAdd={onAdd}
-      />
-      <DayStrip period={summary} entries={entries} onMonth={onMonth} />
+        <DayStrip period={summary} entries={entries} onMonth={onMonth} />
+      </div>
     </motion.div>
   )
 }

@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.example.expensetracker.expense.ExpenseRepository;
+import com.example.expensetracker.expense.MonthlyExpenseService;
 import com.example.expensetracker.income.IncomeRepository;
 import com.example.expensetracker.portfolio.PortfolioTargetService;
 import com.example.expensetracker.profile.ProfileService;
@@ -201,13 +202,10 @@ class ExpenseTrackerApiTests {
 
     @Test
     void onlyOneGetsAUsernameThatManyWantAtTheSameMoment() throws InterruptedException {
-        try (ExecutorService people = Executors.newFixedThreadPool(6)) {
-            Callable<Response> signUp = () -> new Browser().register("Asha", "wanted-by-many", newEmail(), PASSWORD);
-            List<Response> answers = people.invokeAll(Collections.nCopies(6, signUp)).stream().map(Future::resultNow).toList();
-            assertThat(answers).extracting(Response::status).containsOnlyOnce(201).containsOnly(201, 409);
-            assertThat(answers).filteredOn(answer -> answer.status() == 409)
-                .allMatch(answer -> answer.fieldError("username").equals("This username is taken"));
-        }
+        List<Response> answers = atTheSameMoment(6, () -> new Browser().register("Asha", "wanted-by-many", newEmail(), PASSWORD));
+        assertThat(answers).extracting(Response::status).containsOnlyOnce(201).containsOnly(201, 409);
+        assertThat(answers).filteredOn(answer -> answer.status() == 409)
+            .allMatch(answer -> answer.fieldError("username").equals("This username is taken"));
     }
 
     @Test
@@ -249,6 +247,8 @@ class ExpenseTrackerApiTests {
         demo.addExpense("Rent", "HOUSING", "18500", "2026-12-01");
         demo.profile = null;
         String rent = "/api/expenses/" + demo.addExpense("Rent", "HOUSING", "18500", "2026-12-01").body().get("id").asLong();
+        demo.addMonthly("Broadband", "BILLS", "799", "2026-03-15", null);
+        long broadband = demo.idOfMonthly("Broadband");
         JsonNode year = demo.get("/api/years/2026").body();
         assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isFalse();
         assertThat(demo.get("/api/brokers").status()).isEqualTo(200);
@@ -259,7 +259,7 @@ class ExpenseTrackerApiTests {
             assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
         }
         for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026", "/api/targets",
-                "/api/profiles")) {
+                "/api/profiles", "/api/monthly")) {
             assertThat(demo.get(open).status()).as(open).isEqualTo(200);
         }
         demo.open("Home");
@@ -269,6 +269,11 @@ class ExpenseTrackerApiTests {
                 demo.addIncome("Salary", "100", "2026-12-02"),
                 demo.send("PUT", rent, expense("Tea", "EATING_OUT", "20", "2026-12-02")),
                 demo.send("DELETE", rent, null),
+                demo.addMonthly("Tea", "EATING_OUT", "20", "2026-12-02", null),
+                demo.adjust(broadband, "2026-04", "1", true),
+                demo.pay(broadband, "2026-03", "799"),
+                demo.takeBack(broadband, "2026-03"),
+                demo.stop(broadband, "2026-03"),
                 demo.setTarget(2030, "1000000"),
                 demo.send("DELETE", "/api/targets/2026", null),
                 demo.createProfile("Mine"),
@@ -691,6 +696,210 @@ class ExpenseTrackerApiTests {
         assertThat(ravi.send("DELETE", "/api/expenses/" + id, null).status()).isEqualTo(404);
 
         assertThat(asha.get("/api/expenses?year=2025").body().get(0).get("description").asString()).isEqualTo("House rent");
+    }
+
+    @Test
+    void anExpenseCanComeBackEveryMonth() {
+        Browser browser = loggedInBrowser();
+        Response rent = browser.addMonthly(" House rent ", "HOUSING", "18500", "2026-03-05", null);
+        assertThat(rent.status()).isEqualTo(201);
+        assertThat(rent.body().get("id").isNumber()).isTrue();
+
+        // what is due by today is entered, and what comes later is not
+        Response gym = browser.addMonthly("Gym", "HEALTH", "1200", "2026-03-11", "2026-08");
+        assertThat(gym.status()).isEqualTo(201);
+        assertThat(gym.body().get("id").isNull()).isTrue();
+        browser.addMonthly("Broadband", "BILLS", "799.50", "2025-11-30", null);
+        browser.addMonthly("", "TRANSPORT", "500", "2025-12-31", "2026-01");
+        browser.addMonthly("Milk", "GROCERIES", "900", "2026-02-10", "2026-02");
+        assertThat(entries(browser, 2025)).containsExactly("2025-11-30 Broadband 799", "2025-12-30 Broadband 799", "2025-12-31  500");
+        assertThat(entries(browser, 2026)).containsExactly("2026-01-30 Broadband 799", "2026-01-31  500", "2026-02-10 Milk 900",
+            "2026-02-28 Broadband 799", "2026-03-05 House rent 18500");
+        assertThat(monthly(browser)).containsExactly(
+            "House rent 18500 on 5 from 2026-03: 2026-03 18500 paid 2026-03-05",
+            "Milk 900 on 10 from 2026-02 to 2026-02: 2026-02 900 paid 2026-02-10",
+            "Gym 1200 on 11 from 2026-03 to 2026-08: ",
+            "Broadband 799.5 on 30 from 2025-11: 2025-11 799.5 paid 2025-11-30, 2025-12 799.5 paid 2025-12-30, "
+                + "2026-01 799.5 paid 2026-01-30, 2026-02 799.5 paid 2026-02-28",
+            " 500 on 31 from 2025-12 to 2026-01: 2025-12 500 paid 2025-12-31, 2026-01 500 paid 2026-01-31");
+
+        // the rules for an expense still count, and it can't end before it begins
+        assertThat(browser.addMonthly("", "OTHER", "0", "2026-03-05", null).fieldError("description")).isEqualTo("Enter a description");
+        assertThat(browser.addMonthly("Tea", "GROCERIES", "20", "2026-03-31", "2026-02").fieldError("until"))
+            .isEqualTo("Choose March 2026 or later");
+        assertThat(browser.addMonthly("Tea", "GROCERIES", "20", "2026-03-31", "2101-01").fieldError("until"))
+            .isEqualTo("Use a date between 2000 and 2100");
+        assertThat(browser.addMonthly("Tea", "GROCERIES", "20", "2026-03-31", "soon").status()).isEqualTo(400);
+        assertThat(monthly(browser)).hasSize(5);
+    }
+
+    @Test
+    void anExpenseInTheLedgerCanComeBackEveryMonth() {
+        Browser browser = loggedInBrowser();
+        long id = browser.addExpense("Rent", "HOUSING", "18000", "2026-02-02").body().get("id").asLong();
+        Map<String, Object> details = new HashMap<>(expense("House rent", "HOUSING", "18500", "2026-02-02"));
+        details.put("monthly", true);
+        Response changed = browser.send("PUT", "/api/expenses/" + id, details);
+        assertThat(changed.status()).isEqualTo(200);
+        assertThat(changed.body().get("id").asLong()).isEqualTo(id);
+        assertThat(entries(browser, 2026)).containsExactly("2026-02-02 House rent 18500", "2026-03-02 House rent 18500");
+        assertThat(monthly(browser)).containsExactly(
+            "House rent 18500 on 2 from 2026-02: 2026-02 18500 paid 2026-02-02, 2026-03 18500 paid 2026-03-02");
+        assertThat(browser.send("PUT", "/api/expenses/" + id, details).status()).isEqualTo(409); // it can't start twice
+
+        // One whose day is still to come has not been spent, so it becomes a reminder.
+        id = browser.addExpense("Gym", "HEALTH", "1200", "2026-03-20").body().get("id").asLong();
+        details.putAll(expense("Gym", "HEALTH", "1200", "2026-03-20"));
+        assertThat(browser.send("PUT", "/api/expenses/" + id, details).status()).isEqualTo(200);
+        assertThat(entries(browser, 2026)).hasSize(2);
+        assertThat(monthly(browser)).last().isEqualTo("Gym 1200 on 20 from 2026-03: ");
+    }
+
+    @Test
+    void aMonthIsSpentOnceItIsPaid() {
+        Browser browser = loggedInBrowser();
+        browser.addMonthly("Electricity", "BILLS", "1200", "2026-03-31", null);
+        long id = browser.idOfMonthly("Electricity");
+        assertThat(spentIn(browser, 2026)).isEqualByComparingTo("0");
+
+        // before the day it is due, on that day in a month ahead, and only once
+        assertThat(browser.pay(id, "2026-03", "1340.50").status()).isEqualTo(204);
+        assertThat(browser.pay(id, "2026-03", "9").status()).isEqualTo(204);
+        assertThat(browser.pay(id, "2026-04", "1200").status()).isEqualTo(204);
+        now = Instant.parse("2026-06-15T06:00:00Z");
+        assertThat(browser.pay(id, "2026-05", "1250").status()).isEqualTo(204);
+        assertThat(entries(browser, 2026)).containsExactly("2026-03-10 Electricity 1340", "2026-04-30 Electricity 1200",
+            "2026-05-31 Electricity 1250");
+        assertThat(monthly(browser)).containsExactly("Electricity 1200 on 31 from 2026-03: 2026-03 1340.5 paid 2026-03-10, "
+            + "2026-04 1200 paid 2026-04-30, 2026-05 1250 paid 2026-05-31");
+        assertThat(spentIn(browser, 2026)).isEqualByComparingTo("3790.50");
+
+        // nobody can change it any more, neither as a month nor in the ledger
+        String march = "/api/expenses/" + browser.get("/api/expenses?year=2026").body().get(0).get("id").asLong();
+        for (Response refused : List.of(
+                browser.adjust(id, "2026-03", "1", false),
+                browser.adjust(id, "2026-03", "1", true),
+                browser.send("PUT", march, expense("Electricity", "BILLS", "1", "2026-03-10")),
+                browser.send("DELETE", march, null))) {
+            assertThat(refused.status()).isEqualTo(409);
+            assertThat(refused.fieldError("form")).isEqualTo("This month is paid. Mark it as not paid to change it.");
+        }
+        assertThat(spentIn(browser, 2026)).isEqualByComparingTo("3790.50");
+
+        // until it is marked as not paid. It keeps its amount.
+        assertThat(browser.takeBack(id, "2026-03").status()).isEqualTo(204);
+        assertThat(browser.takeBack(id, "2026-03").status()).isEqualTo(204);
+        assertThat(entries(browser, 2026)).containsExactly("2026-04-30 Electricity 1200", "2026-05-31 Electricity 1250");
+        assertThat(monthly(browser).getFirst()).contains(": 2026-03 1340.5, 2026-04 1200 paid");
+        assertThat(browser.adjust(id, "2026-03", "1300", false).status()).isEqualTo(204);
+        assertThat(browser.pay(id, "2026-03", "1300").status()).isEqualTo(204);
+        assertThat(entries(browser, 2026)).first().isEqualTo("2026-03-31 Electricity 1300");
+
+        for (String nothing : List.of("0", "-5", "1.005")) {
+            assertThat(browser.pay(id, "2026-06", nothing).fieldError("amount")).isNotBlank();
+        }
+        for (String outside : List.of("2026-02", "2101-01")) {
+            assertThat(browser.pay(id, outside, "5").status()).isEqualTo(404);
+        }
+        assertThat(browser.pay(id, "2026-13", "5").status()).isEqualTo(400);
+    }
+
+    @Test
+    void theMonthsAheadHaveEstimates() {
+        Browser browser = loggedInBrowser();
+        browser.addMonthly("House rent", "HOUSING", "18000", "2026-02-01", null);
+        long id = browser.idOfMonthly("House rent");
+        now = Instant.parse("2026-05-10T06:00:00Z");
+
+        // one month of its own, with nothing to pay in another
+        assertThat(browser.adjust(id, "2026-07", "18900", false).status()).isEqualTo(204);
+        assertThat(browser.adjust(id, "2026-06", "0", false).status()).isEqualTo(204);
+        assertThat(browser.adjust(id, "2026-06", "10.50", false).status()).isEqualTo(204);
+        assertThat(monthly(browser)).containsExactly("House rent 18000 on 1 from 2026-02: 2026-02 18000 paid 2026-02-01, "
+            + "2026-03 18000 paid 2026-03-01, 2026-06 10.5, 2026-07 18900");
+
+        // All from a month on. Those before it stay as they were, even if they are not paid yet, and so does what is paid.
+        browser.pay(id, "2026-08", "18000");
+        assertThat(browser.adjust(id, "2026-06", "20000", true).status()).isEqualTo(204);
+        assertThat(monthly(browser)).containsExactly("House rent 20000 on 1 from 2026-02: 2026-02 18000 paid 2026-02-01, "
+            + "2026-03 18000 paid 2026-03-01, 2026-04 18000, 2026-05 18000, 2026-08 18000 paid 2026-08-01");
+        assertThat(entries(browser, 2026)).hasSize(3); // an estimate is not spent
+
+        assertThat(browser.adjust(id, "2026-06", "0", true).fieldError("amount")).isEqualTo("Enter an amount above zero");
+        assertThat(browser.adjust(id, "2026-06", "-1", false).fieldError("amount")).isEqualTo("Enter an amount above zero");
+        assertThat(browser.adjust(id, "2026-06", "1.005", false).fieldError("amount")).startsWith("Use at most 10 digits");
+        assertThat(browser.adjust(id, "2026-01", "5", false).status()).isEqualTo(404);
+    }
+
+    @Test
+    void aMonthlyExpenseCanBeStopped() {
+        Browser browser = loggedInBrowser();
+        browser.addMonthly("Gym", "HEALTH", "1200", "2026-01-05", null);
+        long id = browser.idOfMonthly("Gym");
+        browser.pay(id, "2026-06", "1200");
+        browser.adjust(id, "2026-05", "1500", false);
+        browser.adjust(id, "2026-04", "1400", false);
+
+        assertThat(browser.stop(id, "2026-05").status()).isEqualTo(204);
+        assertThat(monthly(browser)).containsExactly("Gym 1200 on 5 from 2026-01 to 2026-04: 2026-01 1200 paid 2026-01-05, "
+            + "2026-02 1200 paid 2026-02-05, 2026-03 1200 paid 2026-03-05, 2026-04 1400");
+        assertThat(entries(browser, 2026)).hasSize(4).last().isEqualTo("2026-06-05 Gym 1200"); // what was paid stays
+        assertThat(browser.stop(id, "2026-05").status()).isEqualTo(404);
+        assertThat(browser.pay(id, "2026-05", "1200").status()).isEqualTo(404);
+
+        // From its first month on nothing is left of it, and its expenses are like any others.
+        assertThat(browser.stop(id, "2026-01").status()).isEqualTo(204);
+        assertThat(monthly(browser)).isEmpty();
+        assertThat(entries(browser, 2026)).hasSize(4);
+        browser.get("/api/expenses?year=2026").body().valueStream().forEach(entry ->
+            assertThat(browser.send("DELETE", "/api/expenses/" + entry.get("id").asLong(), null).status()).isEqualTo(204));
+    }
+
+    @Test
+    void aMonthIsPaidOnlyOnceHoweverManyPressTheButton() throws InterruptedException {
+        Browser browser = loggedInBrowser();
+        browser.addMonthly("Rent", "HOUSING", "18500", "2026-03-20", null);
+        long id = browser.idOfMonthly("Rent");
+        List<Response> answers = atTheSameMoment(8, () -> browser.pay(id, "2026-03", "18500"));
+        assertThat(answers).allMatch(answer -> answer.status() == 204);
+        assertThat(entries(browser, 2026)).containsExactly("2026-03-10 Rent 18500");
+    }
+
+    @Test
+    void monthlyExpensesBelongToTheirProfile() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        asha.createProfile("Home");
+        String join = "/api/profiles/" + asha.profile + "/join";
+        asha.invite(ravi.username);
+        ravi.send("POST", join, null);
+        Map<String, Object> details = new HashMap<>(expense("Rent", "HOUSING", "18000", "2026-03-20"));
+        details.putAll(Map.of("monthly", true, "by", ravi.username));
+        assertThat(asha.send("POST", "/api/expenses", details).status()).isEqualTo(201);
+        long id = asha.idOfMonthly("Rent");
+        long before = revision(asha);
+
+        // Nobody reaches it from another ledger, not even from one's own.
+        for (Browser stranger : List.of(ravi, loggedInBrowser())) {
+            assertThat(monthly(stranger)).isEmpty();
+            for (Response refused : List.of(stranger.adjust(id, "2026-03", "1", true), stranger.pay(id, "2026-03", "1"),
+                    stranger.takeBack(id, "2026-03"), stranger.stop(id, "2026-03"))) {
+                assertThat(refused.status()).isEqualTo(404);
+            }
+        }
+        assertThat(revision(asha)).isEqualTo(before);
+
+        // Everyone in the profile can pay it. It belongs to the same person, as long as they are in it.
+        ravi.open("Home");
+        assertThat(asha.pay(id, "2026-03", "18000").status()).isEqualTo(204);
+        assertThat(revision(asha)).isEqualTo(before + 1);
+        assertThat(ravi.adjust(id, "2026-04", "18500", true).status()).isEqualTo(204);
+        assertThat(revision(asha)).isEqualTo(before + 2);
+        ravi.send("DELETE", asha.memberPath(ravi.username), null);
+        assertThat(asha.pay(id, "2026-04", "18500").status()).isEqualTo(204);
+        assertThat(people(asha, 2026)).containsExactly("ravi", "asha");
+        assertThat(asha.send("DELETE", "/api/profiles/" + asha.profile, null).status()).isEqualTo(200); // with all of it
+        assertThat(jdbc.queryForObject("select count(*) from monthly_expenses where id = ?", Integer.class, id)).isZero();
     }
 
     @Test
@@ -1229,6 +1438,8 @@ class ExpenseTrackerApiTests {
                 "2026-11-13T13:31:00Z ADDED - - 2030 450000.00",
                 "2026-07-09T09:47:00Z CHANGED 2026 300000.00 2026 350000.00",
                 "2026-01-20T20:12:00Z ADDED - - 2026 300000.00");
+            assertThat(monthly(visitor)).hasSize(5).contains("House rent 18500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01",
+                "Society maintenance 1500 on 28 from 2026-12: ");
         }
 
         DemoData demo = demoData(daily);
@@ -1255,7 +1466,14 @@ class ExpenseTrackerApiTests {
         for (Browser visitor : List.of(browser, other)) {
             assertThat(targets(visitor.get("/api/targets"))).containsExactly("2027: 387500.00", "2030: 500000.00");
             assertThat(history(visitor.get("/api/targets"))).hasSize(5).first().asString().endsWith("ADDED - - 2027 387500.00");
+            assertThat(monthly(visitor)).hasSize(5).contains(
+                "House rent 19500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01, 2027-01 19500 paid 2027-01-01, "
+                    + "2027-02 19500 paid 2027-02-01, 2027-03 19500 paid 2027-03-01",
+                "Society maintenance 1500 on 28 from 2026-12: 2026-12 1500 paid 2026-12-28, 2027-01 1500 paid 2027-01-28, "
+                    + "2027-02 1500 paid 2027-02-28");
         }
+        assertThat(monthly(browser)).isEqualTo(monthly(other)).filteredOn(item -> item.startsWith("Electricity bill"))
+            .allMatch(item -> item.split(" paid ").length == 5);
 
         // The joint profile gets its entries in the same way.
         browser.open("Home");
@@ -1264,6 +1482,7 @@ class ExpenseTrackerApiTests {
             assertThat(entries(browser, year)).isNotEmpty().isEqualTo(entries(other, year));
             assertThat(people(browser, year)).isEqualTo(people(other, year));
         }
+        assertThat(monthly(browser)).hasSize(5).isEqualTo(monthly(other));
         assertThat(entries(browser, 2027)).contains("2027-01-01 Monthly share 32000", "2027-03-10 Broadband 999")
             .noneMatch(entry -> entry.startsWith("2027-04"));
         assertThat(targets(other.get("/api/targets"))).containsExactly("2027: 220000.00", "2030: 400000.00");
@@ -1272,7 +1491,8 @@ class ExpenseTrackerApiTests {
     /** The class only runs in development. Every new one is like starting the app again. */
     private DemoData demoData(String email) {
         return new DemoData(context.getBean(UserService.class), context.getBean(UserAccountRepository.class),
-            context.getBean(ProfileService.class), context.getBean(ExpenseRepository.class), context.getBean(IncomeRepository.class),
+            context.getBean(ProfileService.class), context.getBean(ExpenseRepository.class),
+            context.getBean(MonthlyExpenseService.class), context.getBean(IncomeRepository.class),
             context.getBean(PortfolioTargetService.class), context.getBean(TransactionTemplate.class), clock, email, PASSWORD);
     }
 
@@ -1283,6 +1503,29 @@ class ExpenseTrackerApiTests {
             .map(entry -> entry.path("spentOn").asString("") + entry.path("receivedOn").asString("") + " "
                 + entry.get("description").asString() + " " + entry.get("amount").decimalValue().toBigInteger())
             .toList();
+    }
+
+    /** The monthly expenses, such as "Rent 18500 on 5 from 2026-03 to 2026-08: 2026-03 18500 paid 2026-03-05, 2026-04 19000". */
+    private static List<String> monthly(Browser browser) {
+        Response response = browser.get("/api/monthly");
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().valueStream()
+            .map(item -> item.get("description").asString() + " " + plain(item.get("amount")) + " on " + item.get("dueDay").asInt()
+                + " from " + item.get("firstMonth").asString()
+                + (item.get("lastMonth").isNull() ? "" : " to " + item.get("lastMonth").asString())
+                + item.get("months").valueStream()
+                    .map(month -> month.get("month").asString() + " " + plain(month.get("amount"))
+                        + (month.get("paidOn").isNull() ? "" : " paid " + month.get("paidOn").asString()))
+                    .collect(Collectors.joining(", ", ": ", "")))
+            .toList();
+    }
+
+    private static String plain(JsonNode amount) {
+        return amount.decimalValue().stripTrailingZeros().toPlainString();
+    }
+
+    private static BigDecimal spentIn(Browser browser, int year) {
+        return browser.get("/api/years/" + year).body().get("total").decimalValue();
     }
 
     /** The targets in an answer, such as "2026: 400000.00". */
@@ -1358,6 +1601,12 @@ class ExpenseTrackerApiTests {
         demo.register("Demo User", "demo", "demo@example.com", PASSWORD);
         assertThat(demo.login("demo@example.com", PASSWORD).status()).isEqualTo(204);
         return demo;
+    }
+
+    private static List<Response> atTheSameMoment(int times, Callable<Response> request) throws InterruptedException {
+        try (ExecutorService people = Executors.newFixedThreadPool(times)) {
+            return people.invokeAll(Collections.nCopies(times, request)).stream().map(Future::resultNow).toList();
+        }
     }
 
     private static String newEmail() {
@@ -1445,6 +1694,37 @@ class ExpenseTrackerApiTests {
 
         Response addExpense(String description, String category, String amount, String spentOn) {
             return send("POST", "/api/expenses", expense(description, category, amount, spentOn));
+        }
+
+        /** @param until the last month, or null if there is no end */
+        Response addMonthly(String description, String category, String amount, String spentOn, String until) {
+            Map<String, Object> details = new HashMap<>(expense(description, category, amount, spentOn));
+            details.put("monthly", true);
+            details.put("until", until);
+            return send("POST", "/api/expenses", details);
+        }
+
+        long idOfMonthly(String description) {
+            return get("/api/monthly").body().valueStream()
+                .filter(item -> item.get("description").asString().equals(description))
+                .findFirst().orElseThrow().get("id").asLong();
+        }
+
+        Response adjust(long id, String month, String amount, boolean andLater) {
+            return send("PUT", "/api/monthly/" + id + "/" + month, Map.of("amount", amount, "andLater", andLater));
+        }
+
+        Response pay(long id, String month, String amount) {
+            return send("PUT", "/api/monthly/" + id + "/" + month + "/payment", Map.of("amount", amount));
+        }
+
+        Response takeBack(long id, String month) {
+            return send("DELETE", "/api/monthly/" + id + "/" + month + "/payment", null);
+        }
+
+        /** From this month on. */
+        Response stop(long id, String month) {
+            return send("DELETE", "/api/monthly/" + id + "/" + month, null);
         }
 
         Response addIncome(String description, String amount, String receivedOn) {

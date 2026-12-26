@@ -4,7 +4,8 @@ import { flushSync } from 'react-dom'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
 import { amountFrom } from '../format.js'
-import DatePicker from '../ui/DatePicker.jsx'
+import { nameOfMonth, startOf } from '../monthly.js'
+import DatePicker, { MonthPicker } from '../ui/DatePicker.jsx'
 import DropDown from '../ui/DropDown.jsx'
 import Field, { Note } from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -31,13 +32,17 @@ const MEANINGS = {
 
 /**
  * Adds an entry, which starts with the given date, or edits the one it is given. In a joint profile it can be anyone's who is
- * in it. The backend decides what is valid.
+ * in it. An expense can come back every month, which isMonthly has chosen already. The backend decides what is valid.
  */
 export default function EntryForm({
-  profile, people, username, type, entry, date, categories, onType, onSaved, onDelete, onGone, onCancel, onSessionEnded,
+  profile, people, username, type, entry, date, isMonthly = false, categories, onType, onSaved, onDelete, onGone, onCancel,
+  onSessionEnded,
 }) {
   const [category, setCategory] = useState(entry?.type === 'expense' ? entry.category : null)
   const [by, setBy] = useState(entry?.by ?? username)
+  const [day, setDay] = useState(entry?.date ?? date)
+  const [monthly, setMonthly] = useState(isMonthly)
+  const [until, setUntil] = useState(null) // the last month of a monthly expense. Null if there is no end.
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const personId = useId()
@@ -50,15 +55,17 @@ export default function EntryForm({
   async function submit(event) {
     event.preventDefault()
     const form = event.currentTarget
-    const { description, amount, date: day } = Object.fromEntries(new FormData(form))
+    const { description, amount } = Object.fromEntries(new FormData(form))
     const details = { description, amount: amountFrom(amount), [dateField]: day }
+    const comesBack = type === 'expense' && monthly
     if (type === 'expense') details.category = category
+    if (comesBack) Object.assign(details, { monthly, until })
     if (isShared) details.by = by
 
     setErrors({})
     setBusy(true)
     try {
-      onSaved(await api.saveEntry(profile.id, type, entry?.id, details))
+      onSaved(await api.saveEntry(profile.id, type, entry?.id, details), comesBack)
     } catch (error) {
       setBusy(false)
       if (error.status === 401) onSessionEnded()
@@ -75,6 +82,11 @@ export default function EntryForm({
   function choose(next) {
     setErrors({})
     onType(next)
+  }
+
+  function chooseDay(next) {
+    setDay(next)
+    if (until && until < next.slice(0, 7)) setUntil(null)
   }
 
   function chooseCategory(code) {
@@ -129,12 +141,29 @@ export default function EntryForm({
             <Note error={errors.by} />
           </div>
         )}
-        <DatePicker label="Date" name="date" defaultValue={entry?.date ?? date} error={errors[dateField]} />
+        <DatePicker label="Date" value={day} onChange={chooseDay} error={errors[dateField]} />
       </div>
       <AnimatePresence initial={false}>
         {type === 'expense' && (
           <Folding key="categories">
             <CategoryPicker categories={categories} chosen={category} onChoose={chooseCategory} error={errors.category} />
+            <Pills
+              label="How often"
+              className="entry-types how-often"
+              options={[{ value: false, label: `Only ${nameOfMonth(day)}` }, { value: true, label: 'Every month' }]}
+              value={monthly}
+              onChoose={setMonthly}
+            />
+            <AnimatePresence initial={false}>
+              {monthly && (
+                <Folding key="until">
+                  <div className="until">
+                    <MonthPicker label="Until" value={until} none="No end" first={day.slice(0, 7)} onChange={setUntil} error={errors.until} />
+                    <p className="hint">{whatFollows(day, until)}</p>
+                  </div>
+                </Folding>
+              )}
+            </AnimatePresence>
           </Folding>
         )}
         {isMove && (
@@ -157,6 +186,18 @@ export default function EntryForm({
       </div>
     </form>
   )
+}
+
+/** What it means for the months that an expense comes back in. */
+function whatFollows(day, until) {
+  const first = day.slice(0, 7)
+  const { paidUntil, next } = startOf(day, until)
+  const reminders = next && `From ${nameOfMonth(next)} on, a reminder waits for you every month until you mark it as paid.`
+  if (!paidUntil) return reminders
+  const paid = paidUntil === first
+    ? `${nameOfMonth(first)} counts as paid.`
+    : `${nameOfMonth(first)} to ${nameOfMonth(paidUntil)} count as paid.`
+  return next ? `${paid} ${reminders}` : paid
 }
 
 /** A part of the form that only one kind of entry has. */
