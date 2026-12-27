@@ -31,6 +31,9 @@ dist/
 # Old copy of the database, from when this project ran its own MySQL server
 db/data*/
 
+# What the watchman and the parts it starts write down
+logs/
+
 # Local overrides and editor files
 *.local
 .idea/

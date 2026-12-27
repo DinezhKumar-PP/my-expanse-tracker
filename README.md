@@ -46,7 +46,8 @@ npm install
 npm start
 ```
 
-Open http://localhost:5174 when the link appears, after about half a minute. Press Ctrl+C to stop everything.
+Open http://localhost:5174 when the link appears, after about half a minute. Press Ctrl+C to stop everything. To have
+it running all the time, see [Keep it running](#keep-it-running).
 
 Whoever is not logged in sees a website about the app, with **Login** and **Register** at the top. Create an account
 there, or press **Open the demo** to see a few years of sample entries. It gets new ones by itself as the days pass.
@@ -65,7 +66,7 @@ npm run share
 It prints an address like `https://some-words.trycloudflare.com`, which works on any phone or computer. This needs
 Cloudflare's program: `winget install Cloudflare.cloudflared`.
 
-- The address works while this PC is on and both commands are running.
+- The address works while this PC is on and both commands are running, or [the watchman](#keep-it-running) instead.
 - Everyone who has the address can see the website and create an account. Nobody can see another account, apart from
   the joint profiles that both have joined.
 - Visitors get the finished app, never the project's files. Pages that are open load a new version by themselves.
@@ -87,6 +88,30 @@ Then write the full address into a file `.env.local` in this folder. Git leaves 
 ```
 PUBLIC_ADDRESS=expenses.example.com
 ```
+
+## Keep it running
+
+On Windows, a watchman can do the work of `npm start` and `npm run share`. Stop those two, and install it once:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\watchman.ps1 -Install
+```
+
+From then on Windows starts it a minute after you sign in, without a window. It starts the server, the app on this PC
+and, if there is a fixed one, the public address. Every 20 seconds it looks at them, and it starts again whatever is
+down or no longer answers.
+
+| Instead of `-Install` | What it does |
+|---|---|
+| `-Status` | Shows what is up, what is down, and what happened lately. |
+| `-RestartServer` | Starts the server again. It needs that for new Java code. |
+| `-Pause`, `-Resume` | Nothing is started in between, so that a part you stop yourself stays off. |
+| `-Stop` | Stops the watchman. The app keeps running. |
+| `-StopAll` | Stops the app too, until `-Install` or the next sign-in. |
+| `-Uninstall` | Windows does not start the watchman any more. |
+
+The folder `logs` has what it did, in `watchman.log`, and what each part printed. The public address shows the last
+finished build, even after a restart. `npx vite build --mode development` in `frontend` makes a new one.
 
 ## Spent, invested and kept
 
@@ -280,7 +305,7 @@ not need to be running.
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
-| `scripts` | `share.mjs` opens the tunnel for a public address. |
+| `scripts` | `share.mjs` opens the tunnel for a public address, and `watchman.ps1` keeps everything running. |
 
 ## Animation
 

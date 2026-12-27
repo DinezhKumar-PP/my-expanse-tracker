@@ -13,7 +13,10 @@ if (existsSync(here('.env.local'))) process.loadEnvFile(here('.env.local'));
 const fixed = process.env.PUBLIC_ADDRESS;
 
 const root = here('frontend');
-await build({ root, mode: 'development', logLevel: 'warn' }); // this mode only adds the demo button (.env.development)
+// The watchman asks for the last build, so that a restart never puts half-finished work online
+if (!process.argv.includes('--last-build') || !existsSync(here('frontend/dist/index.html'))) {
+  await build({ root, mode: 'development', logLevel: 'warn' }); // this mode only adds the demo button (.env.development)
+}
 const { config } = await preview({ root, preview: { allowedHosts: [fixed ?? '.trycloudflare.com'] } });
 
 const door = ['--url', `http://localhost:${config.preview.port}`];
