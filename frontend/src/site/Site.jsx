@@ -17,7 +17,7 @@ import Tour from './Tour.jsx'
 import TryIt from './TryIt.jsx'
 
 /** The website about the app. It is a day on the lake: it begins as late as it is now, and scrolling lets the hours pass. */
-export default function Site({ place, opening, androidApp, onDemo }) {
+export default function Site({ place, opening, onDemo }) {
   usePassingDay()
 
   // Whoever comes back from the form to log in finds the page where they left it.
@@ -74,24 +74,10 @@ export default function Site({ place, opening, androidApp, onDemo }) {
       <Together />
       <Brokers />
       <Band />
-      <Start>
-        {doors}
-        {androidApp.isOffered && !androidApp.running && (
-          <motion.button
-            type="button"
-            className="button start-app"
-            whileTap={{ scale: 0.95 }}
-            transition={SPRING}
-            onClick={androidApp.open}
-          >
-            <Icon name="phone" />Get the Android app
-          </motion.button>
-        )}
-      </Start>
+      <Start>{doors}</Start>
       <footer className="site-foot">
         <p>Expense Tracker</p>
         <p>
-          {androidApp.isOffered && <button type="button" className="link" onClick={androidApp.open}>Android app</button>}
           <a className="link" href="#login">Login</a>
           <a className="link" href="#register">Register</a>
         </p>

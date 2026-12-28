@@ -12,6 +12,3 @@ export function appIn(search) {
 }
 
 export const isNewer = (version, other) => Number(version.match(VERSION)[1]) > Number(other.match(VERSION)[1])
-
-/** 1.9 MB */
-export const sizeText = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`

@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { isIPhone } from '../notifications.js'
 import { appIn, isNewer } from './versions.js'
 
 const NEWEST = '/app/latest.json' // scripts/newest-app.mjs puts it there
@@ -31,13 +30,13 @@ function isNews(version) {
 }
 
 /**
- * The Android app: the version that shows this page, and the newest one there is, both null if there is none. An older app offers
- * the newest one by itself, once. After that it is still in the menu.
+ * The Android app that shows this page: its version, and the newest one there is. In a browser both are null, and nothing on the
+ * page tells of the app. An older app offers the newest one by itself, once. After that it is still in the menu.
  */
 export function useAndroidApp() {
-  const [newest, setNewest] = useState(null) // { versionName, file, size }
+  const [newest, setNewest] = useState(null) // { versionName }
   const [isOpen, setIsOpen] = useState(false)
-  const isOld = running !== null && newest !== null && isNewer(newest.versionName, running)
+  const isOld = newest !== null && isNewer(newest.versionName, running)
 
   const offer = useEffectEvent(() => {
     if (!isOld || document.querySelector('dialog[open], input:focus')) return
@@ -45,6 +44,7 @@ export function useAndroidApp() {
   })
 
   useEffect(() => {
+    if (running === null) return
     async function look() {
       if (document.hidden) return
       try {
@@ -69,7 +69,6 @@ export function useAndroidApp() {
     running,
     newest,
     isOld,
-    isOffered: running !== null || (newest !== null && !isIPhone(navigator)),
     isOpen,
     open: () => setIsOpen(true),
     close: () => setIsOpen(false),

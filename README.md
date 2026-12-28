@@ -24,10 +24,10 @@ another month of the year, and **All** shows the complete year.
 - **Monthly payments**, in the same menu, are what comes back every month, such as your rent. Go through the months to see
   what is paid, what is not, and what to expect.
 - **Options**, in the same menu, is where you change your password and connect your brokers.
-- **Android app**, there as well, puts the tracker on the home screen of your phone: see [The Android app](#the-android-app).
 - The **bell** beside it has a number as soon as something has to be paid within three days. Press it to see what, and to
   have your phone tell you: see [Notifications](#notifications).
 - **Joint profiles** are ledgers that several people keep together. The menu switches between them and your own.
+- An **Android app** shows all of this on the whole screen of your phone: see [The Android app](#the-android-app).
 
 React + Vite in front, Spring Boot behind, MySQL for accounts, login sessions, expenses, income and targets.
 
@@ -121,17 +121,17 @@ The tracker is an app for Android phones too, with its own icon and the whole sc
 [public address](#open-it-from-anywhere), so it needs one that stays. A change to the page is in the app at once. Reminders come
 from the app itself, once you have [turned them on](#notifications) in it.
 
-To get it, open the tracker on your phone and press **Android app**, in the menu under the round button or at the end of the
-website. Android asks once whether your browser may install apps.
+The page has no button to download it. `npm run newest-app` shows the link, which is your public address with `/app/` and the
+name of the newest version. Open it on your phone. Android asks once whether your browser may install apps.
 
 **Versions.** GitHub builds the app after every push or merge to `main` that changes something in the folder `android`. The
 version goes up by itself, because its last number is the number of the build: 1.0.1, 1.0.2, 1.0.3. Within five minutes
-[the watchman](#keep-it-running) puts the newest one on the tracker's page (`npm run newest-app` does it at once), and the app
+[the watchman](#keep-it-running) puts the newest one at your public address (`npm run newest-app` does it at once), and the app
 offers it the next time you open it. Android asks before it installs an update.
 
 **At GitHub** each build is under **Actions, Android app**, with the `.apk` file under **Artifacts** for 90 days. **Run
 workflow** there makes a new version without a change. Everybody can download what this project builds, so that file does not
-know your address: it asks for it when you open the app for the first time. The one from your own page knows it.
+know your address: it asks for it when you open the app for the first time. The one at your own address knows it.
 
 **The key.** Phones only take an update that is signed with the same key as the app they have. It is the file
 `.expense-tracker/app-signing.p12` in your user folder, and GitHub has a copy as a secret. Keep it, and give it to nobody. For a
@@ -339,7 +339,7 @@ not need to be running.
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
-| `android` | The Android app. `OpenActivity.java` opens the page, `UpdateActivity.java` gets a new version. `frontend/src/android` has the window that offers it. |
+| `android` | The Android app. `OpenActivity.java` opens the page, `UpdateActivity.java` gets a new version. `frontend/src/android` has the window inside of the app that offers it. |
 | `.github/workflows` | `android.yml` builds the Android app and gives it its version. |
 | `scripts` | `share.mjs` opens the tunnel for a public address, `watchman.ps1` keeps everything running, and `newest-app.mjs` gets the Android app from GitHub. |
 

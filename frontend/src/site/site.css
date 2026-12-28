@@ -28,7 +28,7 @@ html:has(.site) { scroll-behavior: smooth; }
 
 .site-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 1.5rem; }
 .site-actions .button { min-height: 3.3rem; padding-inline: 1.6rem; font-size: 1.1rem; }
-.site-actions .demo, .start-app { background-color: rgb(14 20 48 / 0.42); backdrop-filter: blur(0.9rem) saturate(1.5) brightness(calc(var(--glass-light) + 0.1)); }
+.site-actions .demo { background-color: rgb(14 20 48 / 0.42); backdrop-filter: blur(0.9rem) saturate(1.5) brightness(calc(var(--glass-light) + 0.1)); }
 .site-actions .warm { overflow: clip; }
 .site-actions .warm::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.75) 50%, transparent 62%); translate: -110% 0; animation: gleam 4.2s 2s ease-in-out infinite; }
 @keyframes gleam { 38%, 100% { translate: 110% 0; } }
@@ -254,7 +254,6 @@ html:has(.site) { scroll-behavior: smooth; }
 .start-orbit { position: absolute; inset: 4rem 0 0; width: min(100%, 92rem); margin-inline: auto; }
 .start-words { position: relative; z-index: 2; display: grid; justify-items: center; }
 .start .site-title { font-size: clamp(3rem, 7.4vw, 7.8rem); }
-.start-app { margin-top: 0.8rem; }
 .site-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: min(100% - 3rem, 80rem); margin-inline: auto; padding-block: 1.2rem calc(1.4rem + env(safe-area-inset-bottom)); font-weight: 540; text-shadow: 0 0 0.45rem rgb(6 10 30 / 0.75), 0 1px 0.8rem rgb(6 10 30 / 0.9); }
 .site-foot p:last-child { display: flex; gap: 1.3rem; }
 .site-foot .link { padding-block: 0.6rem; }

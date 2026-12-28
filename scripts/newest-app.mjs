@@ -1,5 +1,6 @@
-// Puts the newest Android app on the tracker's own page, in frontend/public/app/. People download it from there, and the app
-// looks for its updates there. GitHub builds it (.github/workflows/android.yml), and the watchman runs this every five minutes.
+// Puts the newest Android app at the tracker's own address, in frontend/public/app/, and shows the link to it. The page itself has
+// no button for it. The app looks for its updates there. GitHub builds it (.github/workflows/android.yml), and the watchman runs
+// this every five minutes.
 //
 //   npm run newest-app
 
@@ -14,6 +15,9 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FRONTEND = join(ROOT, 'frontend')
 const KEY = join(homedir(), '.expense-tracker', 'app-signing.p12') // the one that signs the app. GitHub has it too, as a secret
 const KEPT = 3 // somebody may be downloading the version before
+
+if (existsSync(join(ROOT, '.env.local'))) process.loadEnvFile(join(ROOT, '.env.local'))
+const linkTo = ({ file }) => `https://${process.env.PUBLIC_ADDRESS ?? '<your public address>'}/app/${file}`
 
 const now = () => new Date().toLocaleString('sv-SE') // 2026-12-28 14:05:00, as in the other logs
 const HIDDEN = { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000, windowsHide: true }
@@ -72,9 +76,9 @@ function update() {
     put(build, folder) // from here every new build of the page takes it along
     const finished = join(FRONTEND, 'dist')
     if (existsSync(finished)) put(build, join(finished, 'app')) // the page that people see now
-    console.log(`${now()}  Version ${build.about.versionName} of the Android app is on the page.`)
+    console.log(`${now()}  Version ${build.about.versionName} of the Android app is there: ${linkTo(build.about)}`)
   } else if (process.stdout.isTTY) {
-    console.log(here ? `Version ${here.versionName} is the newest, and it is on the page.` : 'GitHub has not built an app yet.')
+    console.log(here ? `Version ${here.versionName} is the newest: ${linkTo(here)}` : 'GitHub has not built an app yet.')
   }
 }
 

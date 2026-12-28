@@ -16,7 +16,7 @@ function doorOf(hash) {
 }
 
 /** What somebody sees who is not logged in: the website about the app, and the forms to get in. */
-export default function Visitors({ notice, androidApp, onLogin }) {
+export default function Visitors({ notice, onLogin }) {
   const door = doorOf(useHash())
   const place = useRef(0) // how far down somebody was on the website when they left it for a form
   const [opening, setOpening] = useState(false) // the demo account
@@ -44,7 +44,7 @@ export default function Visitors({ notice, androidApp, onLogin }) {
       <AnimatePresence mode="wait">
         {door
           ? <AuthPage key="door" signingUp={door === 'register'} notice={notice} onLogin={onLogin} />
-          : <Site key="site" place={place} opening={opening} androidApp={androidApp} onDemo={openDemo} />}
+          : <Site key="site" place={place} opening={opening} onDemo={openDemo} />}
       </AnimatePresence>
       <Toast message={message} onGone={() => setMessage(null)} />
     </motion.div>

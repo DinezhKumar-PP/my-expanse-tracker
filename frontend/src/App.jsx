@@ -81,7 +81,7 @@ export default function App() {
               {waiting && 'Waiting for the server to start…'}
             </motion.p>
           ) : user === null ? (
-            <Visitors key="visitors" notice={notice} androidApp={androidApp} onLogin={enter} />
+            <Visitors key="visitors" notice={notice} onLogin={enter} />
           ) : (
             <Dashboard key="ledger" user={user} androidApp={androidApp} onLoggedOut={leave} onSessionEnded={endSession} />
           )}

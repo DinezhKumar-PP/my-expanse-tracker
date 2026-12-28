@@ -258,7 +258,7 @@ function Account({ user, profiles, profile, view, androidApp, onProfile, onNewPr
             <Icon name="options" />Options
           </motion.button>
         )}
-        {androidApp.isOffered && (
+        {androidApp.running && (
           <motion.button
             type="button"
             className={`button wide ${androidApp.isOld ? 'warm' : ''}`}
