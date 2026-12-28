@@ -128,9 +128,9 @@ version goes up by itself, because its last number is the number of the build: 1
 [the watchman](#keep-it-running) puts the newest one on the tracker's page (`npm run newest-app` does it at once), and the app
 offers it the next time you open it. Android asks before it installs an update.
 
-**At GitHub** each build is under **Actions, Android app**, with the `.apk` file under **Artifacts**. **Run workflow** there
-makes a new version without a change. Everybody can download what this project builds, so that file does not know your address:
-it asks for it when you open the app for the first time. The one from your own page knows it.
+**At GitHub** each build is under **Actions, Android app**, with the `.apk` file under **Artifacts** for 90 days. **Run
+workflow** there makes a new version without a change. Everybody can download what this project builds, so that file does not
+know your address: it asks for it when you open the app for the first time. The one from your own page knows it.
 
 **The key.** Phones only take an update that is signed with the same key as the app they have. It is the file
 `.expense-tracker/app-signing.p12` in your user folder, and GitHub has a copy as a secret. Keep it, and give it to nobody. For a
