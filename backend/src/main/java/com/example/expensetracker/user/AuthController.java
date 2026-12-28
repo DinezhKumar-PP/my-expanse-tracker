@@ -71,13 +71,15 @@ class AuthController {
 
     private final UserService users;
     private final FindByIndexNameSessionRepository<?> sessions;
+    private final RememberedLogins logins;
     private final Visitors visitors;
     private final ApplicationEventPublisher events;
 
-    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions, Visitors visitors,
-            ApplicationEventPublisher events) {
+    AuthController(UserService users, FindByIndexNameSessionRepository<?> sessions, RememberedLogins logins,
+            Visitors visitors, ApplicationEventPublisher events) {
         this.users = users;
         this.sessions = sessions;
+        this.logins = logins;
         this.visitors = visitors;
         this.events = events;
     }
@@ -109,5 +111,6 @@ class AuthController {
             .filter(id -> !id.equals(thisSession))
             .forEach(sessions::deleteById);
         http.changeSessionId();
+        logins.remember(http, user.getUsername());
     }
 }

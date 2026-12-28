@@ -229,6 +229,25 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void anAccountStaysLoggedInWhenTheBrowserIsClosed() {
+        Browser browser = loggedInBrowser();
+        assertThat(browser.isRemembered()).isTrue();
+        assertThat(jdbc.queryForObject("select MAX_INACTIVE_INTERVAL from SPRING_SESSION where PRINCIPAL_NAME = ?", Integer.class,
+            browser.email)).isEqualTo(90 * 24 * 60 * 60);
+
+        browser.changePassword(PASSWORD, "battery-staple"); // brings a new cookie
+        assertThat(browser.isRemembered()).isTrue();
+
+        assertThat(browser.send("POST", "/api/auth/logout", null).status()).isEqualTo(204);
+        assertThat(browser.cookie("EXPENSE_SESSION")).isNull();
+    }
+
+    @Test
+    void theDemoEndsWithTheBrowser() {
+        assertThat(demoAccount().isRemembered()).isFalse();
+    }
+
+    @Test
     void guessingAPasswordClosesTheLoginForAWhile() {
         String email = newEmail();
         Browser stranger = new Browser();
@@ -2200,6 +2219,11 @@ class ExpenseTrackerApiTests {
         HttpCookie cookie(String name) {
             return cookies.getCookieStore().getCookies().stream()
                 .filter(cookie -> cookie.getName().equals(name)).findFirst().orElse(null);
+        }
+
+        /** Whether the login is still there after the browser was closed and opened again. */
+        boolean isRemembered() {
+            return cookie("EXPENSE_SESSION").getMaxAge() > 0;
         }
 
         private HttpRequest.Builder request(String path) {

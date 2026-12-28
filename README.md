@@ -57,6 +57,9 @@ there, or press **Open the demo** to see a few years of sample entries. It gets 
 Every account has a username of its own. You can log in with it or with your email. The menu under the round button at
 the top right shows it.
 
+You stay logged in, also after closing the browser or restarting the PC, until you press **Log out** in that menu or stay
+away for 90 days. A new password logs out all your other devices. The demo ends when the browser is closed.
+
 ## Open it from anywhere
 
 While the app runs, a second terminal can give it a public address, through a free Cloudflare tunnel:

@@ -3,6 +3,7 @@ package com.example.expensetracker;
 import java.io.IOException;
 import java.util.Map;
 
+import com.example.expensetracker.user.RememberedLogins;
 import com.example.expensetracker.user.Visitors;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,7 +33,8 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json, Visitors visitors) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json, Visitors visitors,
+            RememberedLogins logins) throws Exception {
         http
             .authorizeHttpRequests(requests -> requests
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
@@ -47,8 +49,10 @@ class SecurityConfig {
             .formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
                 .usernameParameter("login") // an email or a username
-                .successHandler((request, response, user) ->
-                    response.setStatus(HttpStatus.NO_CONTENT.value()))
+                .successHandler((request, response, user) -> {
+                    logins.remember(request, user.getName());
+                    response.setStatus(HttpStatus.NO_CONTENT.value());
+                })
                 .failureHandler((request, response, failure) -> {
                     switch (failure) {
                         case AccountStatusException closed -> refuse(response, json, closed.getMessage()); // LoginGuard says why
