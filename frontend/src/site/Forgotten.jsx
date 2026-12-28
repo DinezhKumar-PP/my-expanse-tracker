@@ -15,7 +15,7 @@ export default function Forgotten() {
   const still = useReducedMotion()
   return (
     <section className="site-part">
-      <p ref={place} className="forgotten">
+      <p ref={place} className="forgotten site-words">
         {WORDS.map(([word, category], index) => (
           <Fragment key={index}>
             <Word word={word} category={category} read={scrollYProgress} index={index} still={still} />{' '}

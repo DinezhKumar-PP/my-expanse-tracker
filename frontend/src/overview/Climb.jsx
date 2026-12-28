@@ -1,16 +1,21 @@
-import { motion, useTransform } from 'motion/react'
-import peakUrl from '../art/peak.webp'
+import { AnimatePresence, motion, useTransform } from 'motion/react'
+import afternoonUrl from '../art/peak-afternoon.webp'
+import eveningUrl from '../art/peak-evening.webp'
+import morningUrl from '../art/peak-morning.webp'
+import nightUrl from '../art/peak-night.webp'
 import { money } from '../format.js'
 import { fullNameOf, nameOf } from '../period.js'
+import { useDaylight } from '../scene/sky.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
 import { useGlide } from '../ui/useGlide.js'
 
+const PEAKS = { morning: morningUrl, afternoon: afternoonUrl, evening: eveningUrl, night: nightUrl }
 const WIDTH = 1600
 const HEIGHT = 726
 
-// Where the ridge runs on the picture, from the clouds to the summit, in percent of its width and height.
+// Where the ridge runs on the pictures, from the clouds to the summit, in percent of its width and height.
 const TRAIL = [
   [28.7, 60.3], [31.3, 57.7], [34, 55.1], [36.7, 51.5], [39.4, 50.7], [42, 47.2], [44.7, 44.4], [47.3, 40.7],
   [49.9, 37.6], [52.5, 34.9], [55.1, 30.7], [57.8, 27.8], [60.4, 24], [62.9, 20.2], [65.5, 15.3], [68, 10.1],
@@ -45,24 +50,35 @@ export default function Climb({ climb, period, finished, withInvestments, onOpen
 }
 
 /**
- * The mountain with the trail to its summit. height is a motion value for where the climber is, from 0 to 1. The lights are on
- * up to what has been reached, and the first of them comes on after so many seconds.
+ * The mountain with the trail to its summit, in the light of the lake. height is a motion value for where the climber is, from 0
+ * to 1. The lights are on up to what has been reached, and the first of them comes on after so many seconds.
  */
 export function Ridge({ height, reached, firstLight = 0 }) {
   const climberX = useTransform(height, (now) => pointAt(now, 0))
   const climberY = useTransform(height, (now) => pointAt(now, 1))
   const lights = Math.round(reached * LAST)
+  const daylight = useDaylight()
 
   return (
     <>
-      <svg className="climb-picture" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <svg className="climb-picture" data-light={daylight} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
         <defs>
           <radialGradient id="climb-glow">
             <stop offset="0" stopColor="#fff" /><stop offset="0.16" stopColor="#ffe2a8" />
             <stop offset="0.34" stopColor="#ff9a3c" stopOpacity="0.62" /><stop offset="1" stopColor="#ff7a1f" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <image href={peakUrl} width={WIDTH} height={HEIGHT} />
+        <AnimatePresence initial={false}>
+          <motion.image
+            key={daylight}
+            href={PEAKS[daylight]}
+            width={WIDTH}
+            height={HEIGHT}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 1.6 } }}
+            exit={{ opacity: 0, transition: { delay: 1.6, duration: 0.2 } }} // the new picture comes up over it
+          />
+        </AnimatePresence>
         <polyline className="climb-trail" points={TRAIL.map((point) => point.join()).join(' ')} />
         {TRAIL.map(([x, y], index) => (
           <g key={x} transform={`translate(${x} ${y})`}>
@@ -86,7 +102,7 @@ export function Ridge({ height, reached, firstLight = 0 }) {
           </>
         )}
       </svg>
-      <div className="climb-mist" aria-hidden="true" />
+      <div className="climb-mist" data-light={daylight} aria-hidden="true" />
     </>
   )
 }

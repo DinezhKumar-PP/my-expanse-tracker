@@ -4,7 +4,7 @@ import { addDays } from './calendar.js'
 import { dateOfDay, dayOfYear, daysIn, daysInMonth, thisYear, today, weekday } from './format.js'
 import {
   brightness, cashToday, categoryOf, climbOf, dataOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
-  monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, spentBy, sumOf, sunHeight, usualMonth,
+  monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, spentBy, sumOf, usualMonth,
 } from './insights.js'
 
 const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) => index + 1)
@@ -77,15 +77,14 @@ test('moving money between cash and investments changes nothing about what was k
   assert.deepEqual(keptSoFar([], -10.25), { opening: -10.25, balance: -10.25, lowest: -10.25 })
 })
 
-test('the sun rises with the share that was kept', () => {
+test('the share that was kept makes the moons brighter', () => {
   const kept = (cameIn, spent) => ({ cameIn, spent, kept: cameIn - spent })
   assert.equal(keptShare(kept(100, 69)), 0.31)
   assert.equal(keptShare(kept(100, 150)), -0.5)
   assert.equal(keptShare(kept(0, 150)), null)
-  assert.deepEqual([kept(0, 0), kept(0, 9), kept(100, 100), kept(100, 200)].map(sunHeight), [0, 0, 0, 0])
+  assert.deepEqual([kept(0, 0), kept(0, 9), kept(100, 100), kept(100, 200)].map(brightness), [0, 0, 0, 0])
   assert.equal(brightness(kept(100, 70)), 0.5)
-  assert.deepEqual([kept(100, 40), kept(100, 0)].map(sunHeight), [1, 1])
-  assert.ok(sunHeight(kept(100, 80)) < sunHeight(kept(100, 70)))
+  assert.deepEqual([kept(100, 40), kept(100, 0)].map(brightness), [1, 1])
 })
 
 test("a month's glass holds its income or, without any, a usual month's spending", () => {

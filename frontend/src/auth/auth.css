@@ -1,9 +1,9 @@
 .auth { position: relative; display: grid; grid-template-columns: 1fr minmax(20rem, 27rem); align-items: center; gap: 3rem; width: min(100% - 6rem, 82rem); min-height: 100dvh; margin-inline: auto; padding-block: 6.2rem 2rem; }
-.auth-cover { position: relative; max-width: 36rem; }
+.auth-cover { justify-self: start; position: relative; max-width: 23rem; }
 .auth-title { font-size: 5.6rem; font-weight: 660; letter-spacing: -0.06em; line-height: 0.98; text-shadow: 0 0.25rem 3rem rgb(6 10 30 / 0.6); }
-.auth-line { margin-top: 1.4rem; font-size: 1.35rem; font-weight: 480; letter-spacing: -0.015em; line-height: 1.42; text-shadow: 0 1px 1rem rgb(6 10 30 / 0.8); text-wrap: pretty; }
+.auth-line { margin-top: 1.4rem; font-size: 1.35rem; font-weight: 480; letter-spacing: -0.015em; line-height: 1.42; text-shadow: 0 1px 0.25rem rgb(6 10 30 / 0.7), 0 1px 1rem rgb(6 10 30 / 0.95); text-wrap: balance; }
 
-.auth-floating { position: fixed; inset: 0; }
+.auth-floating { position: fixed; inset: 0; z-index: 1; } /* above the shade behind the words */
 .auth-floating span { position: absolute; left: var(--left); top: var(--top); width: var(--size); }
 .auth-floating img { width: 100%; filter: drop-shadow(0 1.2rem 1.3rem rgb(3 6 22 / 0.55)); animation: hover-about 7.5s ease-in-out infinite; animation-delay: var(--late); }
 @keyframes hover-about {
@@ -12,7 +12,7 @@
   66% { translate: -0.6rem -0.5rem; rotate: 7deg; }
 }
 
-.auth-card { padding: 1.9rem; }
+.auth-card { z-index: 2; padding: 1.9rem; }
 .auth-card form, .auth-new { display: grid; gap: 1.05rem; }
 .auth-card h1 { margin-bottom: 0.25rem; font-size: 1.9rem; font-weight: 640; letter-spacing: -0.04em; }
 .auth-card .button.warm { margin-top: 0.3rem; min-height: 3.1rem; }
@@ -24,7 +24,8 @@
 
 @media (max-width: 62rem) {
   .auth { grid-template-columns: minmax(0, 28rem); justify-content: center; align-content: center; gap: 1.75rem; width: calc(100% - 2rem); }
-  .auth-cover { text-align: center; }
+  .auth-cover { justify-self: stretch; max-width: none; text-align: center; }
+  .auth-cover::before { display: none; } /* it would dim the sun, which is close to the line here */
   .auth-title { display: none; } /* the bar on top says it */
   .auth-line { margin-top: 0; font-size: 1.05rem; }
   /* there is no room around the card, so a few of them hang in a row above the title */

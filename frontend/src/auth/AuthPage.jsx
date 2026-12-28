@@ -2,15 +2,12 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import * as api from '../api.js'
 import { lookOf } from '../categories.js'
-import { moveSun } from '../scene/sky.js'
 import Card from '../ui/Card.jsx'
 import Field from '../ui/Field.jsx'
 import Icon from '../ui/Icon.jsx'
 import { CARD, DECK, LINES, SOFT } from '../ui/motion.js'
 import { DEMO_EMAIL, DEMO_REFUSED, loginToDemo, NO_ANSWER } from './demo.js'
 import './auth.css'
-
-const FIRST_LIGHT = 0.3 // how high the sun gets once every field is filled in
 
 // Things that float around the page: category, distance from the left and the top in percent, size in rem.
 const FLOATING = [
@@ -25,10 +22,7 @@ export default function AuthPage({ signingUp, notice, onLogin }) {
   const form = useRef(null)
   const errors = refusal?.signingUp === signingUp ? refusal.errors : {}
 
-  useEffect(() => {
-    moveSun(0)
-    scrollTo(0, 0)
-  }, [])
+  useEffect(() => { scrollTo(0, 0) }, []) // in braces, because newer browsers answer with a promise, which React takes for a clean-up
 
   async function attempt(action, refused = 'That login and password don’t match. Check both and try again.') {
     const refuse = (reasons) => setRefusal({ signingUp, errors: reasons })
@@ -62,12 +56,6 @@ export default function AuthPage({ signingUp, notice, onLogin }) {
     await attempt(loginToDemo, DEMO_REFUSED)
   }
 
-  /** The sky gets lighter with every field that is filled in. */
-  function brighten(event) {
-    const fields = [...event.currentTarget.querySelectorAll('input')]
-    moveSun((fields.filter((field) => field.value).length / fields.length) * FIRST_LIGHT)
-  }
-
   return (
     <motion.div className="auth" variants={DECK} initial="hidden" animate="shown" exit="gone">
       <div className="auth-floating" aria-hidden="true">
@@ -83,16 +71,16 @@ export default function AuthPage({ signingUp, notice, onLogin }) {
         ))}
       </div>
 
-      <motion.div className="auth-cover" variants={LINES}>
+      <motion.div className="auth-cover site-words" variants={LINES}>
         <motion.p className="auth-title" variants={CARD}>Expense Tracker</motion.p>
         <motion.p className="auth-line" variants={CARD}>
-          Your money, year by year. The more of it you keep, the higher the sun stands over the lake.
+          Your money, year by year, and a lake that follows your day.
         </motion.p>
       </motion.div>
 
       <Card as="main" className="auth-card">
         {/* a new account is checked by the server, which knows what is wrong with each field */}
-        <form ref={form} onSubmit={submit} onInput={brighten} noValidate={signingUp}>
+        <form ref={form} onSubmit={submit} noValidate={signingUp}>
           <h1>{signingUp ? 'Create your account' : 'Log in'}</h1>
           {notice && !signingUp && <p className="notice" role="status">{notice}</p>}
 

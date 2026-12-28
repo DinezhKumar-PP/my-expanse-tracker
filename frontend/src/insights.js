@@ -178,9 +178,6 @@ export function brightness(flow) {
   return clamp((keptShare(flow) ?? 0) / 0.6)
 }
 
-/** How high the sun stands over the lake: 0 is night and 1 is full day. The first rupees kept lift it fastest. */
-export const sunHeight = (flow) => brightness(flow) ** 0.7
-
 /** What is usually spent in a month: the average of the months in which anything was. */
 export function usualMonth(months) {
   const spending = months.filter(({ spent }) => spent > 0)

@@ -15,10 +15,12 @@ export default function Moons() {
   const still = useReducedMotion()
   return (
     <section className="site-part" aria-labelledby="moons-title">
-      <Rise id="moons-title" text="Every month has its moon." />
-      <p className="site-text">The more of it you kept, the fuller it is. One look tells you how the year is going.</p>
+      <div className="site-words">
+        <Rise id="moons-title" text="Every month has its moon." />
+        <p className="site-text">The more of it you kept, the fuller it is. One look tells you how the year is going.</p>
+      </div>
       <svg width="0" height="0" aria-hidden="true"><clipPath id="moon-edge"><circle r="60" /></clipPath></svg>
-      <ul ref={year} className="moons">
+      <ul ref={year} className="moons site-words">
         {KEPT.map((kept, index) => <Month key={index} index={index} kept={kept} waxing={scrollYProgress} still={still} />)}
       </ul>
     </section>

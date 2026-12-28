@@ -9,7 +9,7 @@
 @media (max-width: 47.5rem) {
   .portfolio { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
 }
-.portfolio-note { grid-column: 1 / -1; text-align: center; text-wrap: balance; text-shadow: 0 1px 0.75rem rgb(6 10 30 / 0.55); }
+.portfolio-note { grid-column: 1 / -1; justify-self: center; padding: 0.3rem 0.95rem; border-radius: 1.1rem; background: rgb(8 14 44 / 0.42); text-align: center; text-wrap: balance; }
 
 /* What there is today */
 

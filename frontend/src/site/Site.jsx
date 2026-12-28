@@ -1,7 +1,7 @@
-import { motion, transform, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { animate, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from 'motion/react'
+import { useEffect, useLayoutEffect } from 'react'
 import { DEMO_EMAIL } from '../auth/demo.js'
-import { holdSun, moveSun } from '../scene/sky.js'
+import { ahead, backToNow, climb } from '../scene/sky.js'
 import Icon from '../ui/Icon.jsx'
 import { SOFT, SPRING } from '../ui/motion.js'
 import Ascent from './Ascent.jsx'
@@ -16,13 +16,9 @@ import Together from './Together.jsx'
 import Tour from './Tour.jsx'
 import TryIt from './TryIt.jsx'
 
-const DAY = 0.92
-const RESTING_SUN = 0.3 // for people who asked for less motion
-
-/** The website about the app. It is one night on the lake: scrolling makes the sun rise. */
+/** The website about the app. It is a day on the lake: it begins as late as it is now, and scrolling lets the hours pass. */
 export default function Site({ place, opening, androidApp, onDemo }) {
-  const main = useRef(null)
-  useSunrise(main)
+  usePassingDay()
 
   // Whoever comes back from the form to log in finds the page where they left it.
   useLayoutEffect(() => {
@@ -63,7 +59,6 @@ export default function Site({ place, opening, androidApp, onDemo }) {
 
   return (
     <motion.main
-      ref={main}
       className="site"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -73,16 +68,11 @@ export default function Site({ place, opening, androidApp, onDemo }) {
       <Hero>{doors}</Hero>
       <TryIt />
       <Forgotten />
-      <Sun height={0.03} />
       <Tour />
       <Moons />
-      <Sun height={0.09} />
       <Ascent />
-      <Sun height={0.4} />
       <Together />
-      <Sun height={0.47} />
       <Brokers />
-      <Sun height={0.6} />
       <Band />
       <Start>
         {doors}
@@ -110,31 +100,17 @@ export default function Site({ place, opening, androidApp, onDemo }) {
   )
 }
 
-/** How high the sun stands when this place on the page is in the middle of the screen. */
-const Sun = ({ height }) => <i className="sun-stop" data-height={height} />
-
-/** Between two of these places the sun is on its way. It starts at 0, and by the end of the page it is day. */
-function useSunrise(page) {
+/** The end of the page is a whole day after its beginning, so there it is as late as at the top. */
+function usePassingDay() {
   const still = useReducedMotion()
-  const heightAt = useRef(() => 0)
-  const { scrollY: scrolled } = useScroll()
-  const read = useSpring(scrolled, { stiffness: 80, damping: 26 })
-  useMotionValueEvent(read, 'change', (now) => { if (!still) holdSun(heightAt.current(now)) })
-
+  const { scrollYProgress } = useScroll()
+  const read = useSpring(scrollYProgress, { stiffness: 80, damping: 26, restDelta: 0.0004 })
+  useMotionValueEvent(read, 'change', (part) => { if (!still) ahead.jump(part * 24) })
   useEffect(() => {
-    if (still) return moveSun(RESTING_SUN)
-    const main = page.current
-    const measure = () => {
-      const end = document.documentElement.scrollHeight - innerHeight
-      const stops = [...main.querySelectorAll('.sun-stop')]
-        .map((stop) => ({ place: stop.offsetTop - innerHeight / 2, height: Number(stop.dataset.height) }))
-        .filter(({ place }) => place > 0 && place < end)
-      heightAt.current = transform([0, ...stops.map(({ place }) => place), end], [0, ...stops.map(({ height }) => height), DAY])
+    animate(climb, 0.7, { duration: 1.6 }) // the headline is in the middle here, so there is more room below it
+    return () => {
+      animate(climb, 1, { duration: 1.6 })
+      backToNow()
     }
-    const sizes = new ResizeObserver(measure)
-    sizes.observe(main)
-    measure()
-    if (scrollY < 50) moveSun(0)
-    return () => sizes.disconnect()
-  }, [page, still])
+  }, [])
 }

@@ -30,7 +30,7 @@ export default function Hero({ children }) {
   return (
     <section ref={place} className="hero" aria-labelledby="hero-title">
       <div className="hero-stage">
-        <motion.div className="hero-words" style={still ? undefined : { y: wordsUp, opacity: words }}>
+        <motion.div className="hero-words site-words" style={still ? undefined : { y: wordsUp, opacity: words }}>
           <Title />
           <motion.p
             className="site-text"
@@ -50,7 +50,7 @@ export default function Hero({ children }) {
           </motion.div>
         </Orbit>
         <motion.p className="hero-hint" style={still ? undefined : { opacity: words }} aria-hidden="true">
-          Scroll, and the sun comes up<Icon name="arrow" />
+          Scroll, and a day goes by<Icon name="arrow" />
         </motion.p>
       </div>
     </section>

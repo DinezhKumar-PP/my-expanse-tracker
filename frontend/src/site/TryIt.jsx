@@ -45,8 +45,10 @@ export default function TryIt() {
 
   return (
     <section className="site-part" id="try" aria-labelledby="try-title">
-      <Rise id="try-title" text="Go on, spend something." />
-      <p className="site-text">{money(CAME_IN)} came in this month. Press whatever you bought.</p>
+      <div className="site-words">
+        <Rise id="try-title" text="Go on, spend something." />
+        <p className="site-text">{money(CAME_IN)} came in this month. Press whatever you bought.</p>
+      </div>
       <Card flat ref={card} className="try" initial="hidden" whileInView="shown" viewport={{ once: true, amount: 0.15 }}>
         <div className="try-glass" ref={glass}>
           <Tumbler share={spent / CAME_IN} />

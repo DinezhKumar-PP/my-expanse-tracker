@@ -86,8 +86,12 @@
 .flag-pole { stroke: #fff; stroke-width: 4; stroke-linecap: round; }
 .flag rect { fill: #ff7d33; animation: wave 1.3s ease-in-out infinite; }
 @keyframes wave { 0%, 100% { transform: translateY(-3px); fill: #ff9f55; } 50% { transform: translateY(4px); fill: #f0601a; } }
-.climb-mist { position: absolute; inset: auto -40% -6% -40%; height: 46%; background: radial-gradient(closest-side, rgb(255 236 238 / 0.42), transparent) 0 0 / 38% 100% repeat-x; filter: blur(0.8rem); animation: drift 26s linear infinite; pointer-events: none; }
+.climb-mist { position: absolute; inset: auto -40% -6% -40%; height: 46%; background: radial-gradient(closest-side, var(--mist, rgb(255 236 238 / 0.42)), transparent) 0 0 / 38% 100% repeat-x; filter: blur(0.8rem); animation: drift 26s linear infinite; pointer-events: none; }
 @keyframes drift { from { transform: translateX(-10%); } to { transform: translateX(11.1%); } }
+.climb-mist[data-light='afternoon'] { --mist: rgb(238 246 255 / 0.36); }
+.climb-mist[data-light='evening'] { --mist: rgb(255 186 170 / 0.34); }
+.climb-mist[data-light='night'] { --mist: rgb(140 162 226 / 0.26); }
+
 .climb-words { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; padding: 1.35rem; border-radius: inherit; padding-right: 9rem; background: radial-gradient(130% 100% at 0% 100%, rgb(16 20 52 / 0.55), transparent 72%), linear-gradient(90deg, rgb(16 20 52 / 0.72), rgb(16 20 52 / 0.52) 35%, rgb(16 20 52 / 0.22) 68%, rgb(16 20 52 / 0.06) 88%, transparent); }
 .climb-goal { margin-top: auto; font-size: 2.35rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.1; }
 .climb .button { margin-top: 0.9rem; }

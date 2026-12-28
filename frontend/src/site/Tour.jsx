@@ -46,7 +46,7 @@ export default function Tour() {
 
   return (
     <section id="tour" aria-labelledby="tour-title">
-      <div className="site-part tour-head">
+      <div className="site-part tour-head site-words">
         <Rise id="tour-title" text="Numbers go in. Pictures come out." />
       </div>
       <div ref={deck} className="tour-deck" style={{ '--stops': STOPS.length }}>

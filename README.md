@@ -1,7 +1,8 @@
 # Expense Tracker
 
 Log in, record what you spend and what comes in, and see how each month and each year is going. Behind the glass cards
-lies a lake: it is night while nothing is kept, and the sun rises as you keep more of what comes in.
+lies a lake, where it is as late as it is for you: it has its own mountains, sky and movement in the morning, in the
+afternoon, in the evening and at night.
 
 The app opens with the current month, and everything on the page belongs to that month. The tabs at the top switch to
 another month of the year, and **All** shows the complete year.
@@ -334,7 +335,7 @@ not need to be running.
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, those for the ledger's balance beside it in `ledger`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/src/site` | The website for those who are not logged in. `Visitors.jsx` shows it, or the form to log in (`#login`) or register (`#register`). `Site.jsx` puts its parts together, and `samples.js` has the made-up amounts in them. |
 | `frontend/public` | The app's icons, `sw.js`, which shows the notifications while the app is closed, and the newest Android app in `app`. |
-| `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
+| `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `day.js` knows the four parts of the day, where the sun and the moon stand and how full the moon is. `sky.js` has the moment that the lake shows and the rings on its water, and `lamps.js` the lamps and fireflies. |
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
@@ -348,8 +349,17 @@ Glass, water and the lake are drawn on the graphics card, at the full speed of t
 at about 30 frames a second while it is calm. On a slow computer the lake gets softer instead of slower. Without
 WebGL a still picture stands in, and people who set their system to reduce motion get the same app standing still.
 
-The website goes from night to day while it is scrolled. The lake then takes its 30 frames a second, so that the page
-itself stays smooth.
+The lake goes by the clock of the device. Its light changes slowly from one part of the day to the next:
+
+| Part | Hours | What is there |
+|---|---|---|
+| Morning | 5 to 12 | A golden sun over a rose-coloured sky, mist, calm water, a flock of birds |
+| Afternoon | 12 to 17 | A blue sky with white clouds, glitter on the water, two circling eagles |
+| Evening | 17 to 20 | A large orange sun, long red clouds, birds on their way home, lamps on the water after sunset |
+| Night | 20 to 5 | The moon as full as it really is, stars, northern lights, a shooting star now and then, fireflies |
+
+When the page opens, or is looked at again after ten minutes, the hours before run by in a few seconds. On the website a
+whole day passes while it is scrolled. The lake then takes its 30 frames a second, so that the page itself stays smooth.
 
 ## Before putting it online
 

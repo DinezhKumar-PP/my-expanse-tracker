@@ -6,7 +6,7 @@ import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
 import { dayOf, fullDate, money, monthOf, shortDate, thisMonth, thisYear, today, yearOf } from './format.js'
 import Header from './Header.jsx'
-import { cashToday, dataOf, monthOfYear, pastYears, periodFlow, sumOf, sunHeight } from './insights.js'
+import { cashToday, dataOf, monthOfYear, pastYears, periodFlow, sumOf } from './insights.js'
 import { NO_FILTERS, titleOf } from './ledger.js'
 import { CorrectForm, OpeningForm } from './ledger/BalanceForms.jsx'
 import Ledger from './ledger/Ledger.jsx'
@@ -30,7 +30,8 @@ import EndProfile from './profiles/EndProfile.jsx'
 import Invitations from './profiles/Invitations.jsx'
 import NameForm from './profiles/NameForm.jsx'
 import People from './profiles/People.jsx'
-import { moveSun, touchWater } from './scene/sky.js'
+import { partNow } from './scene/day.js'
+import { touchWater } from './scene/sky.js'
 import Spending from './spending/Spending.jsx'
 import { now, pastTargetsOf, portfolioOf, progressOf, worthIn } from './targets.js'
 import { throwCoins } from './ui/coins.js'
@@ -54,6 +55,8 @@ const PROFILE_TITLES = {
   rename: ({ name }) => `Rename ${name}`,
   end: ({ name, owner }, user) => `${owner === user.username ? 'Delete' : 'Leave'} ${name}?`,
 }
+
+const GREETINGS = { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Good evening' }
 
 /** For visitors, who only get to look at the demo account. */
 const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
@@ -145,7 +148,6 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
   const paid = useMemo(() => data && paidMonths(data.monthly), [data])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
   const flow = useMemo(() => shown && periodFlow(shown), [shown])
-  useEffect(() => { if (flow) moveSun(sunHeight(flow)) }, [flow])
   const reader = people?.includes(person) ? person : null
   const report = useMemo(() => {
     if (!data || !reader) return { shown, flow }
@@ -351,7 +353,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
   }
 
   const period = hasPeriod(view) ? { year, month } : { year: thisYear(), month: null }
-  let headline = { amount: null, words: `Hello, ${user.name.split(' ')[0]}.` }
+  let headline = { amount: null, words: `${GREETINGS[partNow()]}, ${user.name.split(' ')[0]}.` }
   if (data && view === 'spending') headline = headlineFor(view, report.shown.summary, report.flow, reader)
   else if (data && view === 'ledger') headline = headlineOfLedger(shown, flow)
   else if (data && hasPeriod(view)) headline = headlineFor(view, shown.summary, flow)
