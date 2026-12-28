@@ -93,6 +93,7 @@ html:has(.site) { scroll-behavior: smooth; }
 .hero-ring { position: absolute; top: 50%; left: 50%; z-index: 2; height: min(94%, 31rem); aspect-ratio: 1; will-change: transform; }
 .hero-ring::before { content: ''; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(closest-side, rgb(13 17 48 / 0.66) 60%, transparent); opacity: var(--shade); }
 .hero-ring .kept-ring, .try-kept .kept-ring, .goal-ring .kept-ring { height: 100%; margin: 0; }
+:is(.hero-ring, .goal-ring) .kept-ring.unpainted { width: 100%; }
 .hero-kept { display: grid; place-self: center; font-size: 25cqmin; font-weight: 640; letter-spacing: -0.06em; line-height: 0.95; text-shadow: 0 0 2rem rgb(255 150 70 / 0.5); }
 .hero-kept > span:last-child:not(.counter) { font-size: 7.5cqmin; font-weight: 560; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink-soft); }
 .hero-hint { position: absolute; inset: auto 0 1rem; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 0.95rem; font-weight: 540; text-shadow: 0 1px 0.8rem rgb(6 10 30 / 0.9); }
