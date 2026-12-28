@@ -1,5 +1,7 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
+import AndroidApp from './android/AndroidApp.jsx'
+import { useAndroidApp } from './android/useAndroidApp.js'
 import * as api from './api.js'
 import Dashboard from './Dashboard.jsx'
 import ring from './overview/ring.glsl?raw'
@@ -8,6 +10,7 @@ import vial from './overview/vial.glsl?raw'
 import Scene from './scene/Scene.jsx'
 import Visitors from './site/Visitors.jsx'
 import wheel from './spending/wheel.glsl?raw'
+import Modal from './ui/Modal.jsx'
 import Safety from './ui/Safety.jsx'
 import { prepare } from './ui/workshop.js'
 import { isView } from './views.js'
@@ -21,6 +24,7 @@ export default function App() {
   const [user, setUser] = useState(undefined) // undefined: not known yet, null: logged out
   const [waiting, setWaiting] = useState(false)
   const [notice, setNotice] = useState('')
+  const androidApp = useAndroidApp()
 
   // Ask who is logged in. Keep asking while the backend is still starting up.
   useEffect(() => {
@@ -77,9 +81,16 @@ export default function App() {
               {waiting && 'Waiting for the server to start…'}
             </motion.p>
           ) : user === null ? (
-            <Visitors key="visitors" notice={notice} onLogin={enter} />
+            <Visitors key="visitors" notice={notice} androidApp={androidApp} onLogin={enter} />
           ) : (
-            <Dashboard key="ledger" user={user} onLoggedOut={leave} onSessionEnded={endSession} />
+            <Dashboard key="ledger" user={user} androidApp={androidApp} onLoggedOut={leave} onSessionEnded={endSession} />
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {androidApp.isOpen && (
+            <Modal title="Android app" onClose={androidApp.close}>
+              <AndroidApp app={androidApp} onClose={androidApp.close} />
+            </Modal>
           )}
         </AnimatePresence>
       </Safety>

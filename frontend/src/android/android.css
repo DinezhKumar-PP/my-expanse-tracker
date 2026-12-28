@@ -1,0 +1,13 @@
+.android-app { display: grid; justify-items: center; gap: 0.9rem; text-align: center; }
+.android-app p { display: grid; gap: 0.2rem; }
+.android-app strong { font-size: 1.15rem; font-weight: 620; letter-spacing: -0.02em; }
+.android-app .modal-actions { justify-self: stretch; }
+
+.android-app .phone { position: relative; display: grid; place-items: center; width: 6.2rem; height: 9.6rem; border-radius: 1.35rem; background: linear-gradient(#0c1536, #24366b 62%, #101b40 63%, #0a1230); box-shadow: 0 0 0 0.28rem rgb(255 255 255 / 0.22), 0 0 0 0.34rem rgb(255 255 255 / 0.5), 0 1.2rem 2.4rem -0.8rem rgb(3 6 22 / 0.8); }
+.android-app .phone img { width: 3.3rem; height: 3.3rem; border-radius: 0.95rem; box-shadow: 0 0.5rem 1.2rem -0.3rem rgb(3 6 22 / 0.8); }
+/* a reminder at the top of its screen */
+.android-app .phone span { position: absolute; inset: 0.55rem 0.55rem auto; height: 1.3rem; border-radius: 0.6rem; background: radial-gradient(circle at 0.7rem 50%, #ff9d4a 0.24rem, transparent 0.28rem), linear-gradient(rgb(255 255 255 / 0.55) 0 0) 1.3rem 50% / 2.6rem 0.18rem no-repeat, rgb(255 255 255 / 0.2); }
+
+.android-app ol { display: grid; gap: 0.55rem; margin: 0; padding: 0; counter-reset: step; text-align: left; }
+.android-app li { counter-increment: step; display: grid; grid-template-columns: 1.7rem minmax(0, 1fr); gap: 0.7rem; align-items: start; }
+.android-app li::before { content: counter(step); display: grid; place-items: center; height: 1.7rem; border-radius: 50%; background: rgb(255 255 255 / 0.16); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.4); font-size: 0.86rem; font-weight: 640; }

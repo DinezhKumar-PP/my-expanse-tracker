@@ -28,6 +28,9 @@ target/
 node_modules/
 dist/
 
+# The Android app, which scripts/newest-app.mjs gets from GitHub
+frontend/public/app/
+
 # Old copy of the database, from when this project ran its own MySQL server
 db/data*/
 

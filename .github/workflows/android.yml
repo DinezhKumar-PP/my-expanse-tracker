@@ -1,0 +1,80 @@
+# Builds the Android app after every push to main that changes something in android/, or by hand with "Run workflow".
+# The finished app is on the page of the run, under Artifacts: a plain .apk that a phone can install.
+#
+# The number of the run is the last part of the version, so run 7 makes version 1.0.7. This file has to keep its name: under a
+# new one GitHub starts to count at 1 again, and a phone does not go back to an older version.
+#
+# Everybody can download what a public repository builds. So the app under Artifacts does not know where the tracker is, and asks
+# for the address once. A second one has it built in. It is encrypted, and scripts/newest-app.mjs puts it on the tracker's own page.
+#
+# The secrets: ANDROID_KEY is the key that signs the app, a PKCS12 file in base64. TRACKER_HOST is the address without https://
+name: Android app
+run-name: Version 1.0.${{ github.run_number }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Unpack the key
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          if [ -z "$ANDROID_KEY" ]; then
+            echo '::error::The secret ANDROID_KEY is missing. Phones refuse an update that is signed with another key.'
+            exit 1
+          fi
+          base64 -d <<< "$ANDROID_KEY" > "$RUNNER_TEMP/signing.p12"
+          echo "SIGNING_KEY=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
+          mkdir artifacts tracker
+
+      - name: Test and build
+        working-directory: android
+        run: |
+          ./gradlew test lintRelease assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "../artifacts/expense-tracker-$VERSION.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: artifacts/expense-tracker-${{ env.VERSION }}.apk
+          archive: false
+
+      - name: Build the one for the tracker's own page
+        working-directory: android
+        env:
+          TRACKER_HOST: ${{ secrets.TRACKER_HOST }}
+        run: |
+          ./gradlew assembleRelease
+          app=app/build/outputs/apk/release/app-release.apk
+          jq -n --argjson code "$GITHUB_RUN_NUMBER" --arg name "$VERSION" --argjson size "$(stat -c %s $app)" \
+            --arg sum "$(sha256sum $app | cut -d ' ' -f 1)" \
+            '{versionCode: $code, versionName: $name, file: "expense-tracker-\($name).apk", size: $size, sha256: $sum}' \
+            > ../tracker/latest.json
+          openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -pass "pass:$(sha256sum "$SIGNING_KEY" | cut -d ' ' -f 1)" \
+            -in $app -out ../tracker/app.enc
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: for-the-tracker
+          path: tracker/

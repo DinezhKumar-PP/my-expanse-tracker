@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.expenses.tracker",
+      "sha256_cert_fingerprints": [
+        "EF:CB:BF:C4:E3:44:94:ED:DB:3A:47:AE:DC:B1:7D:74:92:DF:88:46:88:7E:8D:99:23:96:A3:55:76:F0:AC:DB"
+      ]
+    }
+  }
+]

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Expenses</string>
+
+    <string name="where_title">Where is your tracker?</string>
+    <string name="where_text">Type the address that you open it with in the browser.</string>
+    <string name="address_example">money.example.com</string>
+    <string name="open">Open</string>
+    <string name="paste">Paste</string>
+    <string name="not_an_address">That isn’t an address. One looks like this: money.example.com</string>
+    <string name="not_a_tracker">There is no expense tracker at this address.</string>
+    <string name="no_answer">Nobody answers there. Check the address, and whether the computer with the tracker is on.</string>
+
+    <string name="away_title">Your tracker isn’t answering</string>
+    <string name="away_text">The computer that it runs on may be off, or this phone has no internet. It opens as soon as there is an answer.</string>
+    <string name="another_address">Another address</string>
+
+    <string name="update_title">Getting the new version</string>
+    <string name="update_text">Android asks you in a moment whether to install it. You stay logged in.</string>
+    <string name="newest_title">You have the newest version</string>
+    <string name="newest_text">There is nothing to install.</string>
+    <string name="failed_title">That didn’t work</string>
+    <string name="failed_text">The new version didn’t arrive. Nothing has changed, and you can go on with this one.</string>
+    <string name="try_again">Try again</string>
+    <string name="back">Back</string>
+</resources>

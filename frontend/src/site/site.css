@@ -243,6 +243,7 @@ html:has(.site) { scroll-behavior: smooth; }
 .start-orbit { position: absolute; inset: 4rem 0 0; width: min(100%, 92rem); margin-inline: auto; }
 .start-words { position: relative; z-index: 2; display: grid; justify-items: center; }
 .start .site-title { font-size: clamp(3rem, 7.4vw, 7.8rem); }
+.start-app { margin-top: 0.8rem; background-color: rgb(14 20 48 / 0.42); backdrop-filter: blur(0.9rem) saturate(1.5); }
 .site-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: min(100% - 3rem, 80rem); margin-inline: auto; padding-block: 1.2rem calc(1.4rem + env(safe-area-inset-bottom)); font-weight: 540; text-shadow: 0 1px 0.8rem rgb(6 10 30 / 0.9); }
 .site-foot p:last-child { display: flex; gap: 1.3rem; }
 .site-foot .link { padding-block: 0.6rem; }

@@ -11,7 +11,7 @@ const isPossible = () => 'serviceWorker' in navigator && 'PushManager' in window
 
 /** iPads say that they are Macs, but those have no touchscreen. */
 const isTouchMac = ({ userAgent, maxTouchPoints }) => /Macintosh/.test(userAgent) && maxTouchPoints > 1
-const isIPhone = (browser) => /iPhone|iPad/.test(browser.userAgent) || isTouchMac(browser)
+export const isIPhone = (browser) => /iPhone|iPad/.test(browser.userAgent) || isTouchMac(browser)
 
 /** What the app is open on: 'phone', 'tablet' or 'computer'. */
 export function deviceOf(browser) {

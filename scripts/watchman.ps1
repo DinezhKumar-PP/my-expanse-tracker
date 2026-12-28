@@ -11,6 +11,9 @@
     Public address  port 4174 and its Cloudflare tunnel, if .env.local has a fixed address (see README.md).
                     It shows the last finished build, so a restart never puts half-finished work online.
 
+  With a public address, it also asks GitHub every five minutes for a new version of the Android app, and puts it on
+  the tracker's page (see newest-app.mjs).
+
   A part counts as down when it is gone at two looks in a row, so that you can restart one by hand. It counts as
   stuck when it runs but does not answer three times, a minute apart. The public address is not to blame while the
   rest of the internet is away too. A part that needs a sixth start within ten minutes gets a rest of five minutes first.
@@ -57,6 +60,7 @@ $AskEverySec = 60
 $MostMisses = 3
 $MostStarts = 5
 $RestMin = 5
+$AskGitHubEveryMin = 5
 
 $Root = Split-Path -Parent $PSScriptRoot
 $Logs = Join-Path $Root 'logs'
@@ -155,6 +159,11 @@ function Stop-Watchman {
 
 # --- Starting and stopping a part
 
+# Starts a program without a window. What it prints goes into a file of its own
+function Start-Hidden($command, $folder, $log) {
+  Start-Process cmd.exe "/c $command >> `"$log`" 2>&1" -WorkingDirectory $folder -WindowStyle Hidden -PassThru
+}
+
 # Stops what is left of a part
 function Stop-Part($part) {
   $ids = @()
@@ -169,8 +178,7 @@ function Start-Part($part) {
   Stop-Part $part
   $log = Join-Path $Logs $part.Log
   try { Limit-Log $log 5MB; Add-Content $log "--- $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -Encoding utf8 } catch {}
-  $part.Process = Start-Process cmd.exe "/c $($part.Command) >> `"$log`" 2>&1" -WorkingDirectory $part.Folder `
-    -WindowStyle Hidden -PassThru
+  $part.Process = Start-Hidden $part.Command $part.Folder $log
   $part.StartedAt = Get-Date
   $part.Misses = 0
   $part.AskAgain = (Get-Date).AddSeconds($AskEverySec)
@@ -229,6 +237,16 @@ function Watch-Part($part) {
   Start-Part $part
 }
 
+# --- The Android app
+
+# Nobody waits for it: an answer from GitHub can take a while, and the parts need their looks
+function Get-NewestApp {
+  if ($script:download -and -not $script:download.HasExited) { return }
+  $log = Join-Path $Logs 'android-app.log'
+  try { Limit-Log $log 1MB } catch {}
+  $script:download = Start-Hidden "node `"$Root\scripts\newest-app.mjs`"" $Root $log
+}
+
 # --- What to do
 
 if ($Status) {
@@ -242,6 +260,10 @@ if ($Status) {
     elseif ($part.Address -and -not (Test-Address $part.Address)) { 'no answer' }
     else { 'up' }
     '  {0,-15} {1,-10} {2}' -f $part.Name, $state, $part.Address
+  }
+  $newest = Join-Path $Root 'frontend\public\app\latest.json'
+  if (Test-Path $newest) {
+    '  {0,-15} {1,-10} {2}' -f 'Android app', (Get-Content $newest -Raw | ConvertFrom-Json).versionName, 'is on the page'
   }
   if (Test-Path $LogFile) { 'The last lines of logs\watchman.log:'; Get-Content $LogFile -Tail 8 | ForEach-Object { "  $_" } }
   return
@@ -308,12 +330,17 @@ try {
   Set-Content $PidFile $PID, (Get-Process -Id $PID).StartTime.ToFileTimeUtc()
   Remove-Item $PauseFile -ErrorAction SilentlyContinue # a pause ends with the next sign-in at the latest
   Write-Log "The watchman is on duty for: $($Parts.Name -join ', ')."
+  $askGitHub = Get-Date
   while ($true) {
     if (Test-Path $PauseFile) { foreach ($part in $Parts) { $part.LooksDown = 0 } }
     else {
       foreach ($part in $Parts) {
         try { Watch-Part $part } catch { Write-News $part "the watchman has a problem with it ($($_.Exception.Message))" }
       }
+    }
+    if ($fixed -and (Get-Date) -ge $askGitHub) {
+      $askGitHub = (Get-Date).AddMinutes($AskGitHubEveryMin)
+      try { Get-NewestApp } catch { Write-Log "The watchman can't look for a new Android app ($($_.Exception.Message))." }
     }
     Start-Sleep -Seconds $LookEverySec
   }

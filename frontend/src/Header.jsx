@@ -11,8 +11,8 @@ import { hasPeriod, VIEWS } from './views.js'
 
 /** The date, what the month or the year on screen comes down to, and the way to everything else. */
 export default function Header({
-  user, profiles, profile, period, years, view, headline, dueCount, onYear, onMonth, onAdd, onNotifications, onProfile,
-  onNewProfile, onPeople, onMonthly, onOptions, onLogout,
+  user, profiles, profile, period, years, view, headline, dueCount, androidApp, onYear, onMonth, onAdd, onNotifications,
+  onProfile, onNewProfile, onPeople, onMonthly, onOptions, onLogout,
 }) {
   return (
     <header className="top-bar">
@@ -51,6 +51,7 @@ export default function Header({
           profiles={profiles}
           profile={profile}
           view={view}
+          androidApp={androidApp}
           onProfile={onProfile}
           onNewProfile={onNewProfile}
           onMonthly={onMonthly}
@@ -194,7 +195,7 @@ function Bell({ count, onClick }) {
 }
 
 /** Who is logged in, with a menu for what is not needed every day, such as opening another ledger. */
-function Account({ user, profiles, profile, view, onProfile, onNewProfile, onMonthly, onOptions, onLogout }) {
+function Account({ user, profiles, profile, view, androidApp, onProfile, onNewProfile, onMonthly, onOptions, onLogout }) {
   const id = useId()
   const menu = useRef(null)
   const inPast = view === 'past'
@@ -255,6 +256,17 @@ function Account({ user, profiles, profile, view, onProfile, onNewProfile, onMon
         {!user.lookOnly && (
           <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={closing(onOptions)}>
             <Icon name="options" />Options
+          </motion.button>
+        )}
+        {androidApp.isOffered && (
+          <motion.button
+            type="button"
+            className={`button wide ${androidApp.isOld ? 'warm' : ''}`}
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING}
+            onClick={closing(androidApp.open)}
+          >
+            <Icon name="phone" />{androidApp.isOld ? 'Update the app' : 'Android app'}
           </motion.button>
         )}
         <motion.button type="button" className="button wide" whileTap={{ scale: 0.97 }} transition={SPRING} onClick={onLogout}>

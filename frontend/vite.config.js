@@ -15,8 +15,17 @@ const onlyHttps = {
   },
 }
 
+/** Phones offer to install a file only if the server says that it is an app. */
+const sayWhatIsAnApp = ({ middlewares }) => {
+  middlewares.use((request, response, next) => {
+    if (/\.apk(\?|$)/.test(request.url)) response.setHeader('Content-Type', 'application/vnd.android.package-archive')
+    next()
+  })
+}
+const androidApps = { name: 'android-apps', configureServer: sayWhatIsAnApp, configurePreviewServer: sayWhatIsAnApp }
+
 export default defineConfig({
-  plugins: [react(), onlyHttps],
+  plugins: [react(), onlyHttps, androidApps],
   server: {
     port: 5174,
     proxy: { '/api': backend },

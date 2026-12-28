@@ -23,6 +23,7 @@ another month of the year, and **All** shows the complete year.
 - **Monthly payments**, in the same menu, are what comes back every month, such as your rent. Go through the months to see
   what is paid, what is not, and what to expect.
 - **Options**, in the same menu, is where you change your password and connect your brokers.
+- **Android app**, there as well, puts the tracker on the home screen of your phone: see [The Android app](#the-android-app).
 - The **bell** beside it has a number as soon as something has to be paid within three days. Press it to see what, and to
   have your phone tell you: see [Notifications](#notifications).
 - **Joint profiles** are ledgers that several people keep together. The menu switches between them and your own.
@@ -112,6 +113,38 @@ down or no longer answers.
 
 The folder `logs` has what it did, in `watchman.log`, and what each part printed. The public address shows the last
 finished build, even after a restart. `npx vite build --mode development` in `frontend` makes a new one.
+
+## The Android app
+
+The tracker is an app for Android phones too, with its own icon and the whole screen for itself. It shows the page from your
+[public address](#open-it-from-anywhere), so it needs one that stays. A change to the page is in the app at once. Reminders come
+from the app itself, once you have [turned them on](#notifications) in it.
+
+To get it, open the tracker on your phone and press **Android app**, in the menu under the round button or at the end of the
+website. Android asks once whether your browser may install apps.
+
+**Versions.** GitHub builds the app after every push or merge to `main` that changes something in the folder `android`. The
+version goes up by itself, because its last number is the number of the build: 1.0.1, 1.0.2, 1.0.3. Within five minutes
+[the watchman](#keep-it-running) puts the newest one on the tracker's page (`npm run newest-app` does it at once), and the app
+offers it the next time you open it. Android asks before it installs an update.
+
+**At GitHub** each build is under **Actions, Android app**, with the `.apk` file under **Artifacts**. **Run workflow** there
+makes a new version without a change. Everybody can download what this project builds, so that file does not know your address:
+it asks for it when you open the app for the first time. The one from your own page knows it.
+
+**The key.** Phones only take an update that is signed with the same key as the app they have. It is the file
+`.expense-tracker/app-signing.p12` in your user folder, and GitHub has a copy as a secret. Keep it, and give it to nobody. For a
+copy of this project with an address of its own, make another one:
+
+```powershell
+keytool -genkeypair -storetype PKCS12 -keystore "$HOME\.expense-tracker\app-signing.p12" -alias expense-tracker -storepass expense-tracker -keyalg RSA -validity 10950 -dname "CN=Expense Tracker"
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.expense-tracker\app-signing.p12")) | gh secret set ANDROID_KEY
+gh secret set TRACKER_HOST --body expenses.example.com
+keytool -list -v -keystore "$HOME\.expense-tracker\app-signing.p12" -storepass expense-tracker | Select-String SHA256:
+```
+
+The last command shows the fingerprint of the key. It belongs into `frontend/public/.well-known/assetlinks.json`, which tells
+phones that the app may show your tracker without an address bar.
 
 ## Spent, invested and kept
 
@@ -300,12 +333,14 @@ not need to be running.
 | `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, and `brokers.js` reads the brokers. |
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, those for the ledger's balance beside it in `ledger`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/src/site` | The website for those who are not logged in. `Visitors.jsx` shows it, or the form to log in (`#login`) or register (`#register`). `Site.jsx` puts its parts together, and `samples.js` has the made-up amounts in them. |
-| `frontend/public` | The app's icons, and `sw.js`, which shows the notifications while the app is closed. |
+| `frontend/public` | The app's icons, `sw.js`, which shows the notifications while the app is closed, and the newest Android app in `app`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `sky.js` moves the sun and makes rings on the water. |
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
-| `scripts` | `share.mjs` opens the tunnel for a public address, and `watchman.ps1` keeps everything running. |
+| `android` | The Android app. `OpenActivity.java` opens the page, `UpdateActivity.java` gets a new version. `frontend/src/android` has the window that offers it. |
+| `.github/workflows` | `android.yml` builds the Android app and gives it its version. |
+| `scripts` | `share.mjs` opens the tunnel for a public address, `watchman.ps1` keeps everything running, and `newest-app.mjs` gets the Android app from GitHub. |
 
 ## Animation
 

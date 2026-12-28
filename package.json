@@ -10,6 +10,7 @@
     "web": "npm run dev --workspace frontend",
     "web:after-api": "node scripts/wait-for-port.mjs 8080 && npm run web",
     "share": "node scripts/share.mjs",
+    "newest-app": "node scripts/newest-app.mjs",
     "test": "npm test --workspace frontend && mvn -q -f backend/pom.xml test"
   },
   "devDependencies": {

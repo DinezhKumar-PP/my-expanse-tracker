@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+
+// GitHub counts its builds. That number is the last part of the version, so the version goes up by itself, and every new
+// build installs over the one before it.
+def number = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+
+// The address that is built into the app, without https://. An app without one asks for it when it is opened for the first time.
+def host = System.getenv('TRACKER_HOST') ?: ''
+
+// Phones only take an update that is signed with the same key. The file is the secret, so its password can be read here.
+// Without the file, the app gets the key that this computer signs all its trials with.
+def key = file(System.getenv('SIGNING_KEY') ?: 'none')
+
+android {
+    namespace = 'app.expenses.tracker'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'app.expenses.tracker'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = number
+        versionName = "1.0.$number"
+        resValue 'string', 'host', host
+        manifestPlaceholders = [host: host ?: 'unknown.invalid']
+    }
+
+    signingConfigs {
+        release {
+            storeFile = key
+            storeType = 'PKCS12'
+            storePassword = 'expense-tracker'
+            keyAlias = 'expense-tracker'
+            keyPassword = 'expense-tracker'
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = key.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' // shows a website full screen, in the phone's browser
+    implementation 'androidx.core:core:1.17.0'
+    testImplementation 'junit:junit:4.13.2'
+}

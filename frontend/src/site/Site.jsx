@@ -20,7 +20,7 @@ const DAY = 0.92
 const RESTING_SUN = 0.3 // for people who asked for less motion
 
 /** The website about the app. It is one night on the lake: scrolling makes the sun rise. */
-export default function Site({ place, opening, onDemo }) {
+export default function Site({ place, opening, androidApp, onDemo }) {
   const main = useRef(null)
   useSunrise(main)
 
@@ -84,10 +84,27 @@ export default function Site({ place, opening, onDemo }) {
       <Brokers />
       <Sun height={0.6} />
       <Band />
-      <Start>{doors}</Start>
+      <Start>
+        {doors}
+        {androidApp.isOffered && !androidApp.running && (
+          <motion.button
+            type="button"
+            className="button start-app"
+            whileTap={{ scale: 0.95 }}
+            transition={SPRING}
+            onClick={androidApp.open}
+          >
+            <Icon name="phone" />Get the Android app
+          </motion.button>
+        )}
+      </Start>
       <footer className="site-foot">
         <p>Expense Tracker</p>
-        <p><a className="link" href="#login">Login</a><a className="link" href="#register">Register</a></p>
+        <p>
+          {androidApp.isOffered && <button type="button" className="link" onClick={androidApp.open}>Android app</button>}
+          <a className="link" href="#login">Login</a>
+          <a className="link" href="#register">Register</a>
+        </p>
       </footer>
     </motion.main>
   )

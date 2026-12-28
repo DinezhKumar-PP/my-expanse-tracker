@@ -62,7 +62,7 @@ const UPDATED = { text: 'This is the new version of the app.', icon: 'refresh' }
 /** What MonthlyDialogs shows for a notification: the payment it is about, or all of the month if it is about more than one. */
 const dialogFor = ({ month, payment }) => (payment ? { action: 'payment', id: payment, month, isFromList: true } : { action: 'list', month })
 
-export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
+export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnded }) {
   const view = useView()
   const [viewBefore, setViewBefore] = useState(view)
   const [place] = useState(placeBefore) // { year, month }, if the page was only loaded again for a new version
@@ -387,6 +387,7 @@ export default function Dashboard({ user, onLoggedOut, onSessionEnded }) {
         view={view}
         headline={headline}
         dueCount={soon.length}
+        androidApp={androidApp}
         onYear={(chosen) => {
           setYear(chosen)
           setMonth(firstShown(chosen))

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ring of frontend/public/favicon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="23"
+    android:viewportHeight="23">
+    <path
+        android:pathData="M11.5,2.5a9,9 0 0 1 0,18a9,9 0 0 1 0,-18"
+        android:strokeWidth="5"
+        android:strokeColor="@color/track" />
+    <path
+        android:pathData="M11.5,2.5a9,9 0 0 1 0,18a9,9 0 0 1 0,-18"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:trimPathEnd="0.69">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endColor="@color/ring_end"
+                android:endX="2.5"
+                android:endY="20.5"
+                android:startColor="@color/ring_start"
+                android:startX="20.5"
+                android:startY="2.5"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+</vector>
