@@ -1,13 +1,17 @@
 package com.example.expensetracker.reminder;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import com.example.expensetracker.reminder.ReminderService.News;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -59,6 +64,13 @@ class ReminderController {
     @GetMapping
     RemindersResponse mine(@AuthenticationPrincipal LoggedInUser user) {
         return new RemindersResponse(key.forBrowsers(), reminders.devicesOf(user.getId()));
+    }
+
+    /** For the Android app. Without a day it gets only the first message, that reminders are on. */
+    @GetMapping("/news")
+    News news(@RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate since,
+            @AuthenticationPrincipal LoggedInUser user) {
+        return reminders.newsFor(user.getId(), since);
     }
 
     @PutMapping("/devices")

@@ -317,6 +317,7 @@ class ExpenseTrackerApiTests {
                 demo.connectWithKey("a.key", "its-secret"),
                 demo.get("/api/reminders"),
                 demo.turnOn(PUSH_SERVICE.newPhone()),
+                demo.get("/api/reminders/news"),
                 demo.send("DELETE", "/api/reminders/devices/any", null))) {
             assertThat(refused.status()).isEqualTo(403);
             assertThat(refused.fieldError("form")).startsWith("This demo is only to look at.");
@@ -1068,6 +1069,39 @@ class ExpenseTrackerApiTests {
         phones.forEach(phone -> phone.messages.clear());
         assertThat(remindedOn("2026-03-16", phones.get(1))).containsExactly("own: Gym 1200 on 2026-03-16 (1, 1200)");
         assertThat(heard(phones.get(0))).containsExactly(rent);
+    }
+
+    @Test
+    void theAndroidAppAsksForItsReminders() {
+        Browser browser = loggedInBrowser();
+        String none = "welcome | Reminders are on | One comes three days before a payment is due, and again on the day. | /";
+        assertThat(newsOn("2026-03-10", null, browser)).containsExactly(none);
+
+        browser.addMonthly("House rent", "HOUSING", "124000", "2026-03-13", null);
+        long rent = browser.idOfMonthly("House rent");
+        assertThat(newsOn("2026-03-10", null, browser)).containsExactly(
+            "welcome | Reminders are on | Next: House rent is due on 13 Mar, ₹1,24,000 | /");
+        assertThat(newsOn("2026-03-10", "2026-03-10", browser)).isEmpty(); // it has asked today
+        String about = " | ₹1,24,000 | /?profile=&month=2026-03&payment=" + rent + "#overview";
+        assertThat(newsOn("2026-03-12", "2026-03-09", browser)).containsExactly("profile  | House rent is due tomorrow" + about);
+        assertThat(newsOn("2026-03-13", "2026-03-12", browser)).containsExactly("profile  | House rent is due today" + about);
+        assertThat(newsOn("2026-03-14", "2026-03-13", browser)).containsExactly("profile  | House rent was due on 13 Mar" + about);
+        assertThat(newsOn("2026-03-15", "2026-03-14", browser)).isEmpty();
+        assertThat(newsOn("2026-03-15", "0001-01-01", browser)).hasSize(1); // however long ago that was
+
+        now = Instant.parse("2026-03-10T06:00:00Z");
+        browser.createProfile("Home");
+        for (int day = 11; day <= 16; day++) {
+            browser.addMonthly("Bill of the " + day, "BILLS", "240.50", "2026-03-" + day, null);
+        }
+        assertThat(newsOn("2026-03-13", "2026-03-11", browser)).containsExactly("profile  | House rent is due today" + about,
+            "profile " + browser.profile + " | Home: 6 payments, ₹1,443 in all | Bill of the 11 was due on 11 Mar, ₹240.50\n"
+                + "Bill of the 12 was due on 12 Mar, ₹240.50\nBill of the 13 is due today, ₹240.50\nBill of the 14 is due tomorrow, "
+                + "₹240.50\nBill of the 15 is due on 15 Mar, ₹240.50\nand 1 more | /?profile=" + browser.profile
+                + "&month=2026-03&payment=#overview");
+
+        assertThat(browser.get("/api/reminders/news?since=yesterday").status()).isEqualTo(400);
+        assertThat(new Browser().get("/api/reminders/news").status()).isEqualTo(401);
     }
 
     @Test
@@ -1915,6 +1949,17 @@ class ExpenseTrackerApiTests {
                     .map(month -> month.get("month").asString() + " " + plain(month.get("amount"))
                         + (month.get("paidOn").isNull() ? "" : " paid " + month.get("paidOn").asString()))
                     .collect(Collectors.joining(", ", ": ", "")))
+            .toList();
+    }
+
+    /** What the Android app shows on a day, if the last day that it has asked on is another one. */
+    private List<String> newsOn(String day, String last, Browser browser) {
+        now = Instant.parse(day + "T06:00:00Z");
+        JsonNode news = browser.get("/api/reminders/news" + (last == null ? "" : "?since=" + last)).body();
+        assertThat(news.get("day").asString()).isEqualTo(day);
+        return news.get("notes").valueStream()
+            .map(note -> Stream.of("topic", "title", "text", "path").map(part -> note.get(part).asString())
+                .collect(Collectors.joining(" | ")))
             .toList();
     }
 

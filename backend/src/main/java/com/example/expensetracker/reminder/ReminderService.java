@@ -34,6 +34,7 @@ public class ReminderService {
     private static final int[] REMINDERS = { -DAYS_BEFORE, 0, 1 }; // in days after it is due
     private static final int MOST_DEVICES = 10; // of one person
     private static final int MOST_PAYMENTS = 5; // that one message names. There is no room for much more.
+    private static final int MONTHS_BACK = 6; // for the Android app, if it could not ask any sooner
 
     /**
      * What a device gets. It finds the words itself (frontend/public/sw.js), because only it knows whether something is due
@@ -46,6 +47,10 @@ public class ReminderService {
      * @param count how many there are in all
      */
     record Message(boolean welcome, Long profile, String name, List<OpenPayment> payments, int count, BigDecimal total) {
+    }
+
+    /** @param day the one to ask from the next time */
+    record News(LocalDate day, List<Note> notes) {
     }
 
     private final DeviceRepository devices;
@@ -80,7 +85,7 @@ public class ReminderService {
         }
         LocalDate today = LocalDate.now(clock);
         Device device = new Device(userId, address, publicKey, secret, today);
-        Answer answer = send(new Message(true, null, null, nextPayment(userId, today), 0, BigDecimal.ZERO), device);
+        Answer answer = send(welcome(userId, today), device);
         if (answer == Answer.SILENT) {
             throw ApiErrors.forField(HttpStatus.SERVICE_UNAVAILABLE, "form",
                 "The notification service of this browser does not answer. Try again in a moment.");
@@ -108,12 +113,26 @@ public class ReminderService {
         devices.deleteByUserIdAndPublicKeyNot(change.userId(), change.device() == null ? "" : change.device());
     }
 
+    /**
+     * What the Android app shows. No push service reaches it, so it asks once a day.
+     *
+     * @param last the last day whose reminders it has, or null right after someone has turned them on
+     */
+    News newsFor(Long userId, LocalDate last) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate longAgo = today.minusMonths(MONTHS_BACK);
+        List<Message> messages = last == null
+            ? List.of(welcome(userId, today))
+            : messagesFor(userId, last.isBefore(longAgo) ? longAgo : last, today);
+        return new News(today, messages.stream().map(message -> Note.of(message, today)).toList());
+    }
+
     /** Whoever gets nothing now, because this computer is off or the push service does not answer, gets it the next time. */
     @Scheduled(cron = "${app.push.schedule}")
     public void remind() {
         LocalDate today = LocalDate.now(clock);
         for (Device device : devices.findByRemindedOnBefore(today)) {
-            Answer answer = messagesFor(device, today).stream()
+            Answer answer = messagesFor(device.getUserId(), device.getRemindedOn(), today).stream()
                 .map(message -> send(message, device))
                 .filter(one -> one == Answer.GONE || one == Answer.SILENT) // the rest would fare no better
                 .findFirst().orElse(Answer.ACCEPTED);
@@ -127,10 +146,9 @@ public class ReminderService {
     }
 
     /** One for each profile where a payment has reached a day for reminders since the last time. */
-    private List<Message> messagesFor(Device device, LocalDate today) {
-        LocalDate last = device.getRemindedOn();
+    private List<Message> messagesFor(Long userId, LocalDate last, LocalDate today) {
         List<Message> messages = new ArrayList<>();
-        profiles.openTo(device.getUserId()).forEach((profile, name) -> {
+        profiles.openTo(userId).forEach((profile, name) -> {
             List<OpenPayment> payments = monthlyExpenses.openPayments(profile, last, today.plusDays(DAYS_BEFORE));
             boolean isTime = payments.stream()
                 .flatMap(payment -> IntStream.of(REMINDERS).mapToObj(payment.dueOn()::plusDays))
@@ -144,10 +162,12 @@ public class ReminderService {
         return messages;
     }
 
-    private List<OpenPayment> nextPayment(Long userId, LocalDate today) {
-        return profiles.openTo(userId).keySet().stream()
+    /** The first one, with the next payment as an example. */
+    private Message welcome(Long userId, LocalDate today) {
+        List<OpenPayment> next = profiles.openTo(userId).keySet().stream()
             .flatMap(profile -> monthlyExpenses.openPayments(profile, today, today.plusMonths(1)).stream())
             .min(Comparator.comparing(OpenPayment::dueOn)).stream().toList();
+        return new Message(true, null, null, next, 0, BigDecimal.ZERO);
     }
 
     private Answer send(Message message, Device device) {
