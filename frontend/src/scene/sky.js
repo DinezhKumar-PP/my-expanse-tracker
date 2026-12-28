@@ -2,6 +2,7 @@
 
 import { animate, motionValue } from 'motion/react'
 import { useSyncExternalStore } from 'react'
+import { screenHeight } from '../android/keyboard.js'
 import { hourOf, strongestAt } from './day.js'
 
 const HOUR = 3_600_000 // milliseconds
@@ -24,7 +25,7 @@ export const useDaylight = () => useSyncExternalStore((tell) => daylight.on('cha
 export const rings = []
 
 /** How much of the screen the water takes up. */
-export const shore = () => (innerWidth < innerHeight ? 0.26 : 0.31)
+export const shore = () => (innerWidth < screenHeight() ? 0.26 : 0.31)
 
 export const prefersStillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 

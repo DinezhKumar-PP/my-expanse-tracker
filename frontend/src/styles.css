@@ -436,6 +436,7 @@ h2 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
   .views .pill > span:last-child { flex-direction: column; gap: 0.1rem; font-size: 0.72rem; }
   .views .icon { width: 1.35rem; height: 1.35rem; }
   .in-bar { display: grid; flex: none; order: 0; margin: 0.15rem 0.3rem; }
+  [data-keyboard] .views { display: none; } /* it would take the little room that is left above the keyboard */
 
   /* cards rise into place while the page scrolls */
   .card { animation: arrive linear both; animation-timeline: view(block 0 5rem); animation-range: entry 0% entry min(100%, 14rem); }

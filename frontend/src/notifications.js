@@ -1,7 +1,9 @@
 // Reminders that reach this device as notifications, also while the app is closed. The browser signs up at the push service of its
-// maker, the backend sends them there, and public/sw.js puts them on the screen.
+// maker, the backend sends them there, and public/sw.js puts them on the screen. The Android app has no push service. It asks the
+// backend by itself (see Reminders.java), and this page only tells it whether to do so.
 
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { isInApp, listenToApp, tellApp } from './android/channel.js'
 import * as api from './api.js'
 
 const PATIENCE = 60_000 // in ms. A browser that signs up for the first time may need half of it.
@@ -90,8 +92,14 @@ async function clearScreen() {
   shown.forEach((notification) => notification.close())
 }
 
-/** Whatever is still sent to this browser is not shown any more. */
+/** A reminder that was pressed is open now, and does not come back when the page is loaded again. */
+function cleanAddress() {
+  if (reminderIn(location.search)) history.replaceState(history.state, '', location.pathname + location.hash)
+}
+
+/** Whatever is still sent to this device is not shown any more. */
 export async function signOff() {
+  if (isInApp) return tellApp('off')
   try {
     await clearScreen()
     const registration = await navigator.serviceWorker?.getRegistration()
@@ -102,18 +110,15 @@ export async function signOff() {
   }
 }
 
+const NOT_NOW = 'That didn’t work. Try again in a moment.'
+
 function problemOf(error) {
   if (error.errors?.form) return error.errors.form
   if (error instanceof DOMException) return 'This browser can’t receive notifications. Try Chrome, Edge or Firefox.'
-  return 'That didn’t work. Try again in a moment.'
+  return NOT_NOW
 }
 
-/**
- * Whether this device shows the reminders of whoever is logged in. The state is 'on' or 'off', 'blocked' if the browser was told
- * to show no notifications from here, 'unsupported' if it has none, or null for a moment until it has signed up again. onOpen
- * gets what was pressed while the app is open.
- */
-export function useNotifications(user, onOpen, onSessionEnded) {
+function useBrowserNotifications(user, onOpen, onSessionEnded) {
   const [{ state, name }, setStatus] = useState(() => ({ state: stateFor(user) })) // the name only while they are on
   const { username } = user
 
@@ -137,7 +142,7 @@ export function useNotifications(user, onOpen, onSessionEnded) {
     const comeBack = () => { if (!document.hidden) clearScreen() }
     navigator.serviceWorker?.addEventListener('message', open)
     document.addEventListener('visibilitychange', comeBack)
-    if (reminderIn(location.search)) history.replaceState(history.state, '', location.pathname + location.hash)
+    cleanAddress()
     return () => {
       if (permission) permission.onchange = null
       navigator.serviceWorker?.removeEventListener('message', open)
@@ -183,3 +188,56 @@ export function useNotifications(user, onOpen, onSessionEnded) {
     turnOff,
   }
 }
+
+function useAppNotifications({ username, lookOnly }, onOpen) {
+  const [state, setState] = useState(null)
+  const waiting = useRef(null) // gets the app's answer
+
+  const hear = useEffectEvent((words) => {
+    const pressed = reminderIn(words)
+    if (pressed) return onOpen(pressed)
+    setState(words === 'on' || words === 'blocked' ? words : 'off')
+    waiting.current?.(words)
+  })
+
+  useEffect(() => {
+    const stop = listenToApp(hear)
+    // If this person didn't want any here, they may still be on for someone else, whose login has run out
+    tellApp(!lookOnly && areWanted(username) ? 'again' : 'off')
+    cleanAddress()
+    return stop
+  }, [username, lookOnly])
+
+  const ask = (words) => new Promise((done) => {
+    waiting.current = done
+    tellApp(words)
+  })
+
+  async function turnOn() {
+    const answer = await ask('on')
+    if (answer === 'on') remember(username, true)
+    if (answer === 'refused') return 'Press Allow when Android asks you, or nothing can be shown.'
+    return answer === 'failed' ? NOT_NOW : null
+  }
+
+  async function turnOff() {
+    await ask('off')
+    remember(username, false)
+    return null
+  }
+
+  return {
+    state: lookOnly ? 'off' : state,
+    device: deviceOf(navigator),
+    turnOn,
+    turnOff,
+    openSettings: () => tellApp('settings'),
+  }
+}
+
+/**
+ * Whether this device shows the reminders of whoever is logged in. The state is 'on' or 'off', 'blocked' if the browser or Android
+ * was told to show no notifications from here, 'unsupported' if there are none, or null for a moment until that is known. onOpen
+ * gets what was pressed while the app is open. turnOn and turnOff return what went wrong, or null.
+ */
+export const useNotifications = isInApp ? useAppNotifications : useBrowserNotifications

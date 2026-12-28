@@ -1,12 +1,17 @@
 import { motion } from 'motion/react'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, SPRING } from '../ui/motion.js'
+import { isNewer } from './versions.js'
 import './android.css'
 
 const UPDATE = 'intent://update#Intent;scheme=expense-tracker;package=app.expenses.tracker;end' // opens UpdateActivity.java
+const NEEDS_NO_BROWSER = '1.0.3' // the first version with a window of its own. Before that, the browser had the login
 
 /** Which version of the Android app this is, and the way to the next one. */
 export default function AndroidApp({ app: { running, newest, isOld }, onClose }) {
+  const hint = isNewer(NEEDS_NO_BROWSER, running)
+    ? 'It needs no browser any more, and keeps your login by itself. So log in once more after the update.'
+    : 'It takes a moment, and you stay logged in.'
   return (
     <div className="android-app">
       <div className="phone" aria-hidden="true">
@@ -22,7 +27,7 @@ export default function AndroidApp({ app: { running, newest, isOld }, onClose })
       <p role="status">
         <strong>{isOld ? `Version ${newest.versionName} is here` : `Version ${running}`}</strong>
         <span className="hint">
-          {isOld ? `You have ${running}. It takes a moment, and you stay logged in.` : 'This is the newest one.'}
+          {isOld ? `You have ${running}. ${hint}` : 'This is the newest one.'}
         </span>
       </p>
       <div className="modal-actions">

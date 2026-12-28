@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { tellApp } from '../android/channel.js'
+import { isKeyboardUp, screenHeight } from '../android/keyboard.js'
 import moonUrl from '../art/moon.webp'
 import pinesUrl from '../art/pines.webp'
 import afternoonUrl from '../art/range-afternoon.webp'
@@ -45,7 +47,9 @@ function followLight() {
     shown = now
     document.documentElement.style.setProperty('--glass-light', mixed(light, GLASS).toFixed(3))
     const sky = [0, 1, 2].map((at) => Math.round(Object.entries(light).reduce((sum, [name, share]) => sum + share * SKY[name][at], 0)))
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `rgb(${sky.join()})`)
+    const color = `#${sky.map((part) => part.toString(16).padStart(2, '0')).join('')}`
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
+    tellApp(`sky ${color}`)
   }
   look()
   const stop = ahead.on('change', look)
@@ -104,12 +108,16 @@ function startLake(host) {
   load().catch(() => host.classList.add('still'))
 
   function resize() {
-    const { innerWidth, innerHeight, devicePixelRatio } = window
+    const { innerWidth, devicePixelRatio } = window
+    const innerHeight = screenHeight()
+    host.style.height = isKeyboardUp() ? `${innerHeight}px` : ''
     const screen = innerWidth * innerHeight * devicePixelRatio ** 2
     const most = innerWidth < innerHeight ? MOST_PIXELS.upright : MOST_PIXELS.wide
     const scale = devicePixelRatio * Math.min(1, Math.sqrt(most / screen)) * quality
-    canvas.width = Math.round(innerWidth * scale)
-    canvas.height = Math.round(innerHeight * scale)
+    const [width, height] = [innerWidth, innerHeight].map((length) => Math.round(length * scale))
+    if (width === canvas.width && height === canvas.height) return // setting them again would clear the picture
+    canvas.width = width
+    canvas.height = height
     lastDrawn = 0
   }
 
@@ -138,7 +146,8 @@ function startLake(host) {
     look.y += (pointer.y - look.y) * step
     while (rings.length > 0 && now - rings[0].start > RING_SECONDS * 1000) rings.shift()
 
-    const halfWidth = innerWidth / innerHeight / 2
+    const shape = innerWidth / screenHeight()
+    const halfWidth = shape / 2
     const ringValues = new Float32Array(32)
     rings.forEach((ring, index) =>
       ringValues.set([ring.x * halfWidth, ring.depth, (now - ring.start) / 1000, ring.strength], index * 4))
@@ -146,7 +155,7 @@ function startLake(host) {
     const shown = moment()
     const hour = hourOf(shown)
     const light = lightAt(hour)
-    const upright = uprightness(innerWidth / innerHeight)
+    const upright = uprightness(shape)
     const seconds = still ? 40 : now / 1000
     const [sun, moon] = [sunAt, moonAt].map((place) => place(hour, upright, climb.get()))
 

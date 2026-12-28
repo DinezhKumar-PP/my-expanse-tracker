@@ -1,3 +1,4 @@
+import { screenHeight } from '../android/keyboard.js'
 import coinUrl from '../art/income.webp'
 import { prefersStillness, shore, touchWater } from '../scene/sky.js'
 
@@ -9,7 +10,7 @@ export function dropCoin(x = innerWidth * (0.06 + 0.88 * Math.random()), from = 
   const lake = document.querySelector('.scene')
   if (!lake || prefersStillness()) return
   const depth = 0.12 + Math.random() * 0.62 // 0 is the far shore
-  const water = innerHeight * (1 - shore() * (1 - depth))
+  const water = screenHeight() * (1 - shore() * (1 - depth))
   const start = Math.min(from, water - 60)
   const size = 1 + depth * 0.8
 

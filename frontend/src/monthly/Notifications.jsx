@@ -8,7 +8,6 @@ import './monthly.css'
 const STATES = {
   on: 'Reminders are on',
   off: 'Reminders are off',
-  blocked: 'Your browser blocks notifications from this app',
   unsupported: 'This browser can’t show notifications',
 }
 const EXAMPLES = [
@@ -22,7 +21,7 @@ const EXAMPLES = [
  * screen of the device that shows this. As long as there are none, examples stand in their place.
  */
 export default function Notifications({ payments, labels, withNames, notifications, lookOnly, onOpen, onClose }) {
-  const { state, device, needsHomeScreen, turnOn, turnOff } = notifications
+  const { state, device, needsHomeScreen, turnOn, turnOff, openSettings } = notifications // the last one only in the Android app
   const [problem, setProblem] = useState(null)
   const [busy, setBusy] = useState(false)
   const isOn = state === 'on'
@@ -47,12 +46,18 @@ export default function Notifications({ payments, labels, withNames, notificatio
       )}
       <div className="this-device">
         <span className="bell-tile" aria-hidden="true"><Icon name="bell" /></span>
-        <p role="status"><strong>This {device}</strong><span className="hint">{STATES[state] ?? 'One moment…'}</span></p>
+        <p role="status">
+          <strong>This {device}</strong>
+          <span className="hint">
+            {state === 'blocked' ? `${openSettings ? 'Android' : 'Your browser'} blocks notifications from this app` : STATES[state] ?? 'One moment…'}
+          </span>
+        </p>
       </div>
       {state === 'blocked' && (
         <p className="hint">
-          To allow them, press the icon to the left of the address, then Permissions, then Notifications. On a phone, its own settings
-          have to allow notifications from the browser as well.
+          {openSettings
+            ? 'Open the settings, allow the notifications of this app there, and come back.'
+            : 'To allow them, press the icon to the left of the address, then Permissions, then Notifications. On a phone, its own settings have to allow notifications from the browser as well.'}
         </p>
       )}
       {state === 'unsupported' && (
@@ -97,6 +102,11 @@ export default function Notifications({ payments, labels, withNames, notificatio
             onClick={change}
           >
             <Icon name="bell" />{busy ? 'One moment…' : isOn ? 'Turn off' : 'Turn on'}
+          </motion.button>
+        )}
+        {state === 'blocked' && openSettings && (
+          <motion.button type="button" className="button warm" whileTap={{ scale: 0.95 }} onClick={openSettings}>
+            <Icon name="bell" />Open settings
           </motion.button>
         )}
       </div>
