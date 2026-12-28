@@ -1,6 +1,5 @@
 package app.expenses.tracker;
 
-import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -23,8 +22,10 @@ public final class RingView extends View {
     private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF circle = new RectF();
     private final ValueAnimator filling = new ValueAnimator();
-    private final ObjectAnimator turning = ObjectAnimator.ofFloat(this, View.ROTATION, 0, 360);
+    private final ValueAnimator turning = ValueAnimator.ofFloat(0, 360);
+    private final ValueAnimator stopping = new ValueAnimator();
     private float filled = FILLED;
+    private float angle;
 
     public RingView(Context context, AttributeSet attributes) {
         super(context, attributes);
@@ -36,6 +37,13 @@ public final class RingView extends View {
             filled = (float) animator.getAnimatedValue();
             invalidate();
         });
+        // Not setRotation: that would tell a screen reader about every single step
+        ValueAnimator.AnimatorUpdateListener rotate = (animator) -> {
+            angle = (float) animator.getAnimatedValue();
+            invalidate();
+        };
+        turning.addUpdateListener(rotate);
+        stopping.addUpdateListener(rotate);
         turning.setDuration(1_500);
         turning.setInterpolator(new LinearInterpolator());
         turning.setRepeatCount(ValueAnimator.INFINITE);
@@ -48,10 +56,15 @@ public final class RingView extends View {
     }
 
     void turn(boolean on) {
-        if (on && !turning.isStarted()) turning.start();
-        if (on || !turning.isStarted()) return;
-        turning.cancel();
-        animate().rotation(getRotation() < 180 ? 0 : 360).withEndAction(() -> setRotation(0));
+        if (on == turning.isStarted()) return;
+        if (on) {
+            stopping.cancel();
+            turning.start();
+        } else {
+            turning.cancel();
+            stopping.setFloatValues(angle, angle < 180 ? 0 : 360);
+            stopping.start();
+        }
     }
 
     @Override
@@ -70,6 +83,7 @@ public final class RingView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         canvas.drawOval(circle, track);
+        canvas.rotate(angle, circle.centerX(), circle.centerY());
         if (filled > 0) canvas.drawArc(circle, -90, filled * 360, false, arc);
     }
 
@@ -77,6 +91,7 @@ public final class RingView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         turning.cancel();
+        stopping.cancel();
         filling.cancel();
     }
 }
