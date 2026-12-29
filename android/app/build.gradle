@@ -55,7 +55,7 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' // shows a website full screen, in the phone's browser
     implementation 'androidx.core:core:1.17.0'
+    implementation 'androidx.webkit:webkit:1.16.0' // lets the page and the app talk to each other
     testImplementation 'junit:junit:4.13.2'
 }

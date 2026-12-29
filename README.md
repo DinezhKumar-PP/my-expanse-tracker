@@ -58,7 +58,7 @@ Every account has a username of its own. You can log in with it or with your ema
 the top right shows it.
 
 You stay logged in, also after closing the browser or restarting the PC, until you press **Log out** in that menu or stay
-away for 90 days. A new password logs out all your other devices. The demo ends when the browser is closed.
+away for 90 days. A new password logs out all your other devices. The demo ends when the browser or the app is closed.
 
 ## Open it from anywhere
 
@@ -121,11 +121,15 @@ finished build, even after a restart. `npx vite build --mode development` in `fr
 ## The Android app
 
 The tracker is an app for Android phones too, with its own icon and the whole screen for itself. It shows the page from your
-[public address](#open-it-from-anywhere), so it needs one that stays. A change to the page is in the app at once. Reminders come
-from the app itself, once you have [turned them on](#notifications) in it.
+[public address](#open-it-from-anywhere) in a window of its own, so it needs an address that stays, but no browser. A change to
+the page is in the app at once. The app remembers your login by itself: log in once, also if you are logged in in the browser of
+your phone. Links to other places, such as your broker, open in that browser.
 
 The page has no button to download it. `npm run newest-app` shows the link, which is your public address with `/app/` and the
 name of the newest version. Open it on your phone. Android asks once whether your browser may install apps.
+
+If the PC with the tracker is off, the app says so, and opens by itself as soon as the PC is back. Its reminders need no browser
+either, once you have [turned them on](#notifications) in it.
 
 **Versions.** GitHub builds the app after every push or merge to `main` that changes something in the folder `android`. The
 version goes up by itself, because its last number is the number of the build: 1.0.1, 1.0.2, 1.0.3. Within five minutes
@@ -148,7 +152,8 @@ keytool -list -v -keystore "$HOME\.expense-tracker\app-signing.p12" -storepass e
 ```
 
 The last command shows the fingerprint of the key. It belongs into `frontend/public/.well-known/assetlinks.json`, which tells
-phones that the app may show your tracker without an address bar.
+phones that the app belongs to your tracker. Then links to it open in the app, and a password that your phone has saved for the
+page can be filled in there.
 
 ## Spent, invested and kept
 
@@ -210,8 +215,8 @@ no end. An expense that you have in the ledger already can come back every month
 ## Notifications
 
 Your phone or computer can tell you about payments, also while the app is closed. Press the **bell** at the top of the page on
-it, then **Turn on**, and allow notifications when the browser asks. Each device is turned on by itself, and a first message shows
-that it works.
+it, then **Turn on**, and allow notifications when the browser or Android asks. Each device is turned on by itself, and a first
+message shows that it works.
 
 - One comes three days before a payment is due, one on the day, and one more on the day after if it is still not paid. Each
   lists everything that is due by then. Press it to open the payment and mark it as paid.
@@ -220,11 +225,14 @@ that it works.
 - They need an address that starts with `https`, such as the one from `npm run share`, or `localhost` on this PC.
 - On an iPhone or iPad, add the app to the Home Screen first (**Share, Add to Home Screen**) and turn them on from there.
 - Logging out stops them on that device until you log in again. A new password stops them on all others in the same way.
-- They travel through the push service of the browser's maker, such as Google's for Chrome. What is in them is encrypted, so
-  only your device can read it. It shows the name and the amount, on the lock screen as well, unless you change that in the
-  settings of your phone.
-- The key that signs them is a file outside this folder, `.expense-tracker/push.key` in your user folder. Without that file,
-  each device signs up again the next time you open the app on it.
+- They show the name and the amount, on the lock screen as well, unless you change that in the settings of your phone.
+- To a browser they travel through the push service of its maker, such as Google's for Chrome. What is in them is encrypted, so
+  only your device can read it. The key that signs them is a file outside this folder, `.expense-tracker/push.key` in your user
+  folder. Without that file, each browser signs up again the next time you open the tracker in it.
+- The [Android app](#the-android-app) uses no push service. It asks your tracker by itself, once a day after 9 in the morning, and
+  if there is no answer, again every hour until 9 in the evening. When exactly is up to Android: apps on a phone that lies around
+  asleep have no network, so there the reminder comes when somebody takes it. Some phones, such as those by Xiaomi, Oppo, Vivo
+  and Realme, also stop apps in the background. There, allow the app to start by itself, in their settings under **Autostart**.
 
 ## Joint profiles
 
@@ -342,7 +350,7 @@ not need to be running.
 | `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
-| `android` | The Android app. `OpenActivity.java` opens the page, `UpdateActivity.java` gets a new version. `frontend/src/android` has the window inside of the app that offers it. |
+| `android` | The Android app. `OpenActivity.java` opens the page in the window of `Page.java`, `Reminders.java` asks for the reminders and shows them, `UpdateActivity.java` gets a new version. In `frontend/src/android`, `channel.js` has what the page and the app say to each other, and `AndroidApp.jsx` offers a new version. |
 | `.github/workflows` | `android.yml` builds the Android app and gives it its version. |
 | `scripts` | `share.mjs` opens the tunnel for a public address, `watchman.ps1` keeps everything running, and `newest-app.mjs` gets the Android app from GitHub. |
 

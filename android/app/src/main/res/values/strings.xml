@@ -15,6 +15,19 @@
     <string name="away_text">The computer that it runs on may be off, or this phone has no internet. It opens as soon as there is an answer.</string>
     <string name="another_address">Another address</string>
 
+    <string name="stopped_title">The page has stopped</string>
+    <string name="stopped_text">This happens now and then, for example when a phone runs out of memory. Everything that you saved is there.</string>
+    <string name="open_again">Open it again</string>
+    <string name="no_page_title">This phone can’t show the page</string>
+    <string name="no_page_text">A part of Android is switched off. In the phone’s settings, look under Apps for “Android System WebView” and switch it on. Then open this app again.</string>
+
+    <string name="old_page_title">One update is missing</string>
+    <string name="old_page_text">The part of Android that shows the page is too old, and some buttons would do nothing. The Play Store has the new one. Then come back here.</string>
+    <string name="open_store">Open the Play Store</string>
+    <string name="open_anyway">Open anyway</string>
+
+    <string name="reminders">Payments that are due</string>
+
     <string name="update_title">Getting the new version</string>
     <string name="update_text">Android asks you in a moment whether to install it. You stay logged in.</string>
     <string name="newest_title">You have the newest version</string>

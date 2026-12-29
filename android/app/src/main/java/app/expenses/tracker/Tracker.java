@@ -62,7 +62,7 @@ final class Tracker {
             HttpURLConnection connection = connect(address + "/.well-known/assetlinks.json");
             try {
                 int status = connection.getResponseCode();
-                // Cloudflare may let nobody but a browser in, and that is what opens the page
+                // Cloudflare may let nobody but a browser in, and the page opens in what is one to it
                 if ("challenge".equals(connection.getHeaderField("cf-mitigated"))) return Answer.YES;
                 if (status >= 500) return Answer.NOTHING; // from somebody on the way, because the computer is off
                 return status == 200 && read(connection).contains(BuildConfig.APPLICATION_ID) ? Answer.YES : Answer.NO;
