@@ -63,7 +63,7 @@
 .calendar-day[data-outside] { color: rgb(255 255 255 / 0.55); }
 .calendar-day[aria-current] { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.65); }
 .calendar-day:has(.thumb), .calendar-months .pill:has(.thumb) { color: #2b1002; font-weight: 700; }
-.calendar .thumb { background: linear-gradient(#ffc27d, #ff9443 55%, #ff8131); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.8), 0 0 1.5rem -0.1rem rgb(255 130 50 / 0.95); }
+.calendar .thumb { background: linear-gradient(#ffc27d, #ff9443 55%, #ff8131); box-shadow: inset 0 1px rgb(255 255 255 / 0.8), 0 0 1.5rem -0.1rem rgb(255 130 50 / 0.95); }
 
 .calendar-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; height: 100%; padding-block: 0.4rem; }
 .calendar-months .pill { height: auto; background: rgb(255 255 255 / 0.08); font-weight: 580; }
