@@ -3,6 +3,7 @@
 
 import { addDays, addMonths } from './calendar.js'
 import { daysInMonth, shortDate, today, yearOf } from './format.js'
+import { sumOf } from './insights.js'
 import { fullNameOf, timeOf } from './period.js'
 
 const DAYS_BEFORE = 3 // when the first notification comes, see ReminderService in the backend
@@ -51,8 +52,8 @@ export const paymentsIn = (items, month) => items.map((item) => paymentIn(item, 
 export const areIn = (items, year) => items.some(({ firstMonth, lastMonth }) =>
   firstMonth <= `${year}-12` && (!lastMonth || lastMonth >= `${year}-01`))
 
-/** What is not paid yet in the months from one to another, the earliest first. */
-function openIn(items, from, to) {
+/** What all of them come to in the months from one to another, the earliest first. */
+function paymentsFrom(items, from, to) {
   return items
     .flatMap((item) => {
       const payments = []
@@ -61,9 +62,15 @@ function openIn(items, from, to) {
       }
       return payments
     })
-    .filter((payment) => payment && payment.state !== 'paid' && payment.state !== 'nothing')
+    .filter(Boolean)
     .sort((a, b) => a.date.localeCompare(b.date))
 }
+
+const isOpen = ({ state }) => state !== 'paid' && state !== 'nothing'
+const openIn = (items, from, to) => paymentsFrom(items, from, to).filter(isOpen)
+
+/** The first and the last month of a period. */
+const endsOf = ({ year, month }) => [monthOf({ year, month: month ?? 1 }), monthOf({ year, month: month ?? 12 })]
 
 /**
  * What still has to be paid in a month or a year. While that is the current one, it goes up to this month and includes what
@@ -71,7 +78,26 @@ function openIn(items, from, to) {
  */
 export function remindersFor(items, period) {
   if (timeOf(period) === 'now') return openIn(items, '', thisMonth())
-  return openIn(items, monthOf({ year: period.year, month: period.month ?? 1 }), monthOf({ year: period.year, month: period.month ?? 12 }))
+  return openIn(items, ...endsOf(period))
+}
+
+/**
+ * What comes back every month within a month or a year. next has the first payment of each that is not paid yet, the earliest
+ * first. The others are sums: what is paid, what is still open and, of that, what is due soon. That is in `month`, the current
+ * one or, in a year ahead, the first with something to pay.
+ */
+export function comingIn(items, period) {
+  const payments = paymentsFrom(items, ...endsOf(period))
+  const open = payments.filter(isOpen)
+  const month = timeOf(period) === 'now' ? thisMonth() : open[0]?.month
+  const sum = (some) => sumOf(some.map(({ amount }) => amount))
+  return {
+    next: open.filter(({ item }, index) => open.findIndex((other) => other.item === item) === index),
+    month,
+    paid: sum(payments.filter(({ state }) => state === 'paid')),
+    open: sum(open),
+    soon: sum(open.filter((payment) => payment.month === month)),
+  }
 }
 
 /** What has to be paid about now, whatever is on screen: all that is overdue, and what is due within the next days. */

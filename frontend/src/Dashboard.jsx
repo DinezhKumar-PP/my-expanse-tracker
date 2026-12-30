@@ -11,7 +11,7 @@ import { cashToday, dataOf, monthOfYear, pastYears, periodFlow, sumOf } from './
 import { NO_FILTERS, titleOf } from './ledger.js'
 import { CorrectForm, OpeningForm } from './ledger/BalanceForms.jsx'
 import Ledger from './ledger/Ledger.jsx'
-import { areIn, dueSoon, paidMonths, periodOf, remindersFor } from './monthly.js'
+import { areIn, dueSoon, nameOfMonth, paidMonths, periodOf, remindersFor } from './monthly.js'
 import MonthlyDialogs from './monthly/MonthlyDialogs.jsx'
 import Notifications from './monthly/Notifications.jsx'
 import Reminders from './monthly/Reminders.jsx'
@@ -294,6 +294,9 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     touchWater()
   }
 
+  const adjust = ({ item, month: due }) => setMonthly({ action: 'payment', id: item.id, month: due })
+  const showMonths = () => setMonthly({ action: 'list', month: nearestDay(period).slice(0, 7) })
+
   /** Marks a month as paid, straight from its reminder. Tells whether that worked. */
   async function pay({ item, month: due, amount }) {
     try {
@@ -304,7 +307,8 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
       if (error.status === 404) reload() // someone else has stopped it
       return false
     }
-    handleMonthChanged({ text: `Paid ${titleOf(item, labels)}, ${money(amount)}` })
+    const when = due === today().slice(0, 7) ? '' : ` for ${nameOfMonth(due)}`
+    handleMonthChanged({ text: `Paid ${titleOf(item, labels)}${when}, ${money(amount)}` })
     return true
   }
 
@@ -416,15 +420,15 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
   const profileInDialog = circle && known.profiles.find(({ id }) => id === circle.id)
   const isAlone = !people || people.length === 1
   const soon = data ? dueSoon(data.monthly) : []
-  const reminders = shown && (
+  const reminders = shown ? remindersFor(data.monthly, shown.summary) : []
+  const remindersOf = (payments) => (
     <Reminders
-      period={shown.summary}
-      payments={remindersFor(data.monthly, shown.summary)}
+      payments={payments}
       labels={labels}
       withNames={!isAlone}
       onPay={pay}
-      onAdjust={({ item, month: due }) => setMonthly({ action: 'payment', id: item.id, month: due })}
-      onAllMonths={() => setMonthly({ action: 'list', month: nearestDay(period).slice(0, 7) })}
+      onAdjust={adjust}
+      onAllMonths={showMonths}
     />
   )
 
@@ -486,6 +490,9 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               onAdd={add}
               onEdit={edit}
               onDelete={remove}
+              onPay={pay}
+              onAdjust={adjust}
+              onAllMonths={showMonths}
               onSpending={openSpending}
               onLedger={openLedger}
               brokers={brokers}
@@ -497,7 +504,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               isAlone={isAlone}
               onPeople={() => setCircle({ action: 'people', id: profile.id })}
             >
-              {reminders}
+              {remindersOf(timeOf(shown.summary) === 'ahead' ? [] : reminders) /* what is ahead stands in the card Where it went */}
             </Overview>
           )}
           {data && view === 'spending' && (
@@ -535,7 +542,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               onDelete={remove}
               onAdd={add}
             >
-              {reminders}
+              {remindersOf(reminders)}
             </Ledger>
           )}
           {data && view === 'past' && (

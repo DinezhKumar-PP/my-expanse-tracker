@@ -8,7 +8,8 @@ The app opens with the current month, and everything on the page belongs to that
 another month of the year, and **All** shows the complete year.
 
 - **Overview** has the share you kept and how much of it is invested, what you spent as a glass that fills up, a dial
-  with your cash, the climb to your next round sum, the latest entries, and what happened on every day. When more was
+  with your cash, the climb to your next round sum, and what happened on every day. **Where it went** has the largest
+  categories, your [monthly expenses](#monthly-expenses) with what they come to, and the latest entries. When more was
   spent than came in, the ring of what you kept fills with red, the other way round. Turning the dial with a mouse
   switches the month as well. It also shows what you have at Groww, INDmoney and Dhan. For any other month or year, that
   card shows what you put into investments then. What you still have to pay this month stands above it all.
@@ -206,8 +207,11 @@ no end. An expense that you have in the ledger already can come back every month
   [Notifications](#notifications).
 - Only what is paid is an expense, so a reminder does not count as spent. The expense has the day it was due, or today if
   you pay it earlier in that month.
+- On the overview, the card **Where it went** has the next payment of each expense, with **Adjust** and **Mark as paid**.
+  Below them stands what is paid and what is still to come in the month or the year you have open.
 - The months ahead have estimates, which start with the amount you entered. Press **Adjust** to change a single month, or
-  that month and all those after it. An amount of 0 means that there is nothing to pay in a month.
+  that month and all those after it. An amount of 0 means that there is nothing to pay in a month. You can pay a month ahead,
+  too. The expense then has the day it is due.
 - A month that is paid can't be edited or deleted, not in the ledger either. To change it, mark it as not paid first.
 - **Stop** ends it, beginning with the month you have open. What was paid stays in the ledger.
 - In a joint profile, all of you get the reminders, and any of you can mark them as paid. The expense belongs to the person

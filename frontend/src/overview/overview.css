@@ -7,8 +7,9 @@
     'kept climb climb invested recent'
     'strip strip strip strip strip';
   grid-template-columns: minmax(0, 1.18fr) repeat(3, minmax(0, 0.86fr)) minmax(0, 1.2fr);
-  grid-template-rows: minmax(19.5rem, 1.2fr) minmax(15rem, 1fr) auto;
+  grid-template-rows: minmax(min-content, 1.2fr) minmax(min-content, 1fr) auto;
   gap: var(--gap);
+  min-height: min-content;
   max-height: 60rem;
 }
 
@@ -34,6 +35,7 @@
 
 .kept, .tumbler, .dial { display: flex; flex-direction: column; min-height: 0; }
 .tumbler, .dial { text-align: center; }
+.tumbler { min-height: 19.5rem; }
 .tumbler h2, .dial h2 { text-align: left; }
 .art { flex: 1 1 0px; width: 100%; min-height: 0; margin-block: 0.3rem 0.5rem; }
 .tumbler .value, .dial .value { overflow-wrap: anywhere; text-wrap: balance; }
@@ -206,6 +208,7 @@
 
 /* On wider ones a joint profile has more in the same place, whatever the number of people is */
 @media (min-width: 68.001rem) {
+  .recent .coming ~ .latest-box { min-height: 9.7rem; } /* and so has a month with something to pay */
   .joint .latest-box { min-height: 10.5rem; }
   .joint .shares { max-height: 11.5rem; }
   .joint .vials { min-height: 8rem; }

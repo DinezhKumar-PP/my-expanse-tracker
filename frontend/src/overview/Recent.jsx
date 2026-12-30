@@ -4,7 +4,9 @@ import { lookOf } from '../categories.js'
 import EntryButton from '../entry/EntryButton.jsx'
 import { money, shortDate } from '../format.js'
 import { titleOf } from '../ledger.js'
-import { fullNameOf } from '../period.js'
+import { comingIn } from '../monthly.js'
+import Coming from '../monthly/Coming.jsx'
+import { fullNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import EditMenu from '../ui/EditMenu.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -13,12 +15,18 @@ import { LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
 const TOP = 3
 const MOST_LATEST = 9
 const GAP = 2
+const COMING = 3 // as many monthly payments have room
+const COMING_BELOW = 2 // when there are several categories above them
 
 const keyOf = (entry) => `${entry.type}-${entry.id}`
 
-/** The largest categories and the newest entries of a month or a year, with whose they are where several people add some. */
+/**
+ * The largest categories of a month or a year, what comes back in it because it does so every month, and its newest entries, with
+ * whose they are where several people add some.
+ */
 export default function Recent({
-  summary, entries, labels, withNames, isPayment, onCategory, onShowSpending, onEdit, onDelete, onAdd,
+  summary, entries, monthly, labels, withNames, isPayment, onCategory, onShowSpending, onPay, onAdjust, onAllMonths, onEdit, onDelete,
+  onAdd,
 }) {
   const menuId = useId()
   const chosen = useRef(null) // the entry that the menu is for
@@ -26,6 +34,10 @@ export default function Recent({
   const rows = useRef(new Map())
   const [room, setRoom] = useState(4)
   const latest = useMemo(() => entries.slice(-MOST_LATEST).reverse(), [entries])
+  const coming = useMemo(() => comingIn(monthly, summary), [monthly, summary])
+  const hasSpent = summary.total > 0
+  const isComing = coming.next.length > 0 || (coming.paid > 0 && timeOf(summary) !== 'past')
+  const allMonths = isComing && <button type="button" className="link" onClick={onAllMonths}>All months</button>
 
   // Shows as many of the newest entries as there is room for. A long name takes more than one line,
   // so all of them are laid out and measured, and those that do not fit stay hidden.
@@ -47,9 +59,9 @@ export default function Recent({
     <Card className="recent" aria-labelledby="top-heading">
       <div className="card-heading">
         <h2 id="top-heading">Where it went</h2>
-        {summary.total > 0 && <button type="button" className="link" onClick={onShowSpending}>See all</button>}
+        {hasSpent ? <button type="button" className="link" onClick={onShowSpending}>See all</button> : allMonths}
       </div>
-      {summary.total > 0 ? (
+      {hasSpent && (
         <motion.ol className="top" variants={LINES}>
           {summary.categories.slice(0, TOP).map(({ category, total }) => (
             <motion.li key={category} variants={LINE} layout transition={SPRING}>
@@ -68,8 +80,24 @@ export default function Recent({
             </motion.li>
           ))}
         </motion.ol>
-      ) : (
-        <p className="nothing">The first expense starts this list.</p>
+      )}
+      {!hasSpent && !isComing && <p className="nothing">The first expense starts this list.</p>}
+      {hasSpent && isComing && (
+        <div className="card-heading">
+          <h2>Monthly payments</h2>
+          {allMonths}
+        </div>
+      )}
+      {isComing && (
+        <Coming
+          coming={coming}
+          period={summary}
+          labels={labels}
+          withNames={withNames}
+          atFirst={summary.categories.length > 1 ? COMING_BELOW : COMING}
+          onPay={onPay}
+          onAdjust={onAdjust}
+        />
       )}
 
       <div className="card-heading">

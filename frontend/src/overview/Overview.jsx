@@ -20,8 +20,8 @@ import './overview.css'
  * children, which are the reminders, come first.
  */
 export default function Overview({
-  data, shown, flow, labels, isPayment, onMonth, onAdd, onEdit, onDelete, onSpending, onLedger, brokers, onRefresh, onConnect, together,
-  onShare, profile, isAlone, onPeople, children,
+  data, shown, flow, labels, isPayment, onMonth, onAdd, onEdit, onDelete, onPay, onAdjust, onAllMonths, onSpending, onLedger, brokers,
+  onRefresh, onConnect, together, onShare, profile, isAlone, onPeople, children,
 }) {
   const { summary, entries } = shown
   const time = timeOf(summary)
@@ -78,11 +78,15 @@ export default function Overview({
         <Recent
           summary={summary}
           entries={entries}
+          monthly={data.monthly}
           labels={labels}
           withNames={!isAlone}
           isPayment={isPayment}
           onCategory={(category) => onSpending(category)}
           onShowSpending={() => onSpending(null)}
+          onPay={onPay}
+          onAdjust={onAdjust}
+          onAllMonths={onAllMonths}
           onEdit={onEdit}
           onDelete={onDelete}
           onAdd={onAdd}
