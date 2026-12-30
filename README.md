@@ -244,6 +244,9 @@ private.
   their username wherever you see the profile, and they see nothing of what is in it. You get a message once they answer.
 - Everyone who has accepted can add, change and delete everything in it: expenses, income, investments and targets. What
   the others change appears by itself within about 20 seconds.
+- The form for a new entry asks whether it is for the joint profile or for your own ledger. **Joint** is selected first,
+  whichever ledger is open. If several joint profiles are in force, you can pick which one. When the entry goes into a ledger
+  that is not on screen, the message about it has a button that opens it.
 - Each entry has the username of the person who spent, invested or received the money. That is you, unless you pick
   somebody else in the form.
 - For a report of one person, press their name under **Who spent what** on the overview, or pick it in **Spending**. The

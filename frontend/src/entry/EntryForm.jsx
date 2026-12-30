@@ -5,12 +5,15 @@ import * as api from '../api.js'
 import { lookOf } from '../categories.js'
 import { amountFrom } from '../format.js'
 import { nameOfMonth, startOf } from '../monthly.js'
+import { isJoint, membersOf } from '../profiles.js'
 import DatePicker, { MonthPicker } from '../ui/DatePicker.jsx'
 import DropDown from '../ui/DropDown.jsx'
 import Field, { Note } from '../ui/Field.jsx'
+import Folding from '../ui/Folding.jsx'
 import Icon from '../ui/Icon.jsx'
-import { BOUNCY, SOFT } from '../ui/motion.js'
+import { BOUNCY } from '../ui/motion.js'
 import Pills from '../ui/Pills.jsx'
+import LedgerPicker from './LedgerPicker.jsx'
 import './entry.css'
 
 const INCOME = { value: 'income', label: 'Came in' }
@@ -31,13 +34,15 @@ const MEANINGS = {
 }
 
 /**
- * Adds an entry, which starts with the given date, or edits the one it is given. In a joint profile it can be anyone's who is
- * in it. An expense can come back every month, which isMonthly has chosen already. The backend decides what is valid.
+ * Adds an entry, which starts with the given date, or edits the one it is given. It goes into the profile, and if there are
+ * several ledgers for a new one, the form asks for which. In a joint profile it can be anyone's who is in it. An expense can
+ * come back every month, which isMonthly has chosen already. The backend decides what is valid.
  */
 export default function EntryForm({
-  profile, people, username, type, entry, date, isMonthly = false, categories, onType, onSaved, onDelete, onGone, onCancel,
-  onSessionEnded,
+  profile, ledgers = [], username, type, entry, date, isMonthly = false, categories, onProfile, onType, onSaved, onDelete,
+  onGone, onCancel, onSessionEnded,
 }) {
+  const [joint, setJoint] = useState(profile) // the joint profile that was chosen last, or the only ledger there is
   const [category, setCategory] = useState(entry?.type === 'expense' ? entry.category : null)
   const [by, setBy] = useState(entry?.by ?? username)
   const [day, setDay] = useState(entry?.date ?? date)
@@ -49,8 +54,11 @@ export default function EntryForm({
   const isOther = type === 'expense' && category === 'OTHER'
   const isMove = type === 'investment' || type === 'withdrawal'
   const dateField = api.DATE_FIELDS[type]
-  const choices = people.includes(by) ? people : [by, ...people] // someone who left keeps their entries
+  const people = membersOf(joint)
+  const person = entry || people.includes(by) ? by : username // there are other people in another joint profile
+  const choices = people.includes(person) ? people : [person, ...people] // someone who left keeps their entries
   const isShared = choices.length > 1
+  const isJustMine = profile.id !== joint.id
 
   async function submit(event) {
     event.preventDefault()
@@ -60,7 +68,7 @@ export default function EntryForm({
     const comesBack = type === 'expense' && monthly
     if (type === 'expense') details.category = category
     if (comesBack) Object.assign(details, { monthly, until })
-    if (isShared) details.by = by
+    if (isShared && !isJustMine) details.by = person
 
     setErrors({})
     setBusy(true)
@@ -84,6 +92,12 @@ export default function EntryForm({
     onType(next)
   }
 
+  function chooseLedger(next) {
+    setErrors({ ...errors, by: undefined, form: undefined })
+    if (isJoint(next)) setJoint(next)
+    onProfile(next)
+  }
+
   function chooseDay(next) {
     setDay(next)
     if (until && until < next.slice(0, 7)) setUntil(null)
@@ -96,6 +110,7 @@ export default function EntryForm({
 
   return (
     <form className="entry-form" onSubmit={submit} noValidate>
+      {ledgers.length > 1 && <LedgerPicker ledgers={ledgers} joint={joint} chosen={profile} onChoose={chooseLedger} />}
       {/* Income is kept apart from the rest, so an entry that is there already can't become income, or stop being it. */}
       {entry?.type !== 'income' && (
         <Pills
@@ -118,7 +133,7 @@ export default function EntryForm({
         data-autofocus
         error={errors.amount}
       />
-      <div className={isShared ? `field-row shared ${choices.some((name) => name.length > LONG_NAME) ? 'long' : ''}` : 'field-row'}>
+      <div className={`field-row ${isShared ? 'shared' : ''} ${isJustMine ? 'just-mine' : ''}`}>
         <Field
           label={type === 'expense' && !isOther ? 'Description (optional)' : 'Description'}
           name="description"
@@ -129,13 +144,13 @@ export default function EntryForm({
           error={errors.description}
         />
         {isShared && (
-          <div className="field">
+          <div className={`field by-whom ${choices.some((name) => name.length > LONG_NAME) ? 'long' : ''}`} inert={isJustMine}>
             <label htmlFor={personId}>{PERSON[type]}</label>
             <DropDown
               id={personId}
               label={PERSON[type]}
               options={choices.map((name) => ({ value: name, label: name }))}
-              value={by}
+              value={person}
               onChoose={setBy}
             />
             <Note error={errors.by} />
@@ -198,21 +213,6 @@ function whatFollows(day, until) {
     ? `${nameOfMonth(first)} counts as paid.`
     : `${nameOfMonth(first)} to ${nameOfMonth(paidUntil)} count as paid.`
   return next ? `${paid} ${reminders}` : paid
-}
-
-/** A part of the form that only one kind of entry has. */
-function Folding({ children }) {
-  return (
-    <motion.div
-      className="folding"
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={SOFT}
-    >
-      {children}
-    </motion.div>
-  )
 }
 
 function CategoryPicker({ categories, chosen, onChoose, error }) {

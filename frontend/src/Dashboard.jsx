@@ -25,7 +25,9 @@ import DeletePastYear from './portfolio/DeletePastYear.jsx'
 import PastYearForm from './portfolio/PastYearForm.jsx'
 import Portfolio from './portfolio/Portfolio.jsx'
 import TargetForm from './portfolio/TargetForm.jsx'
-import { isJoint, lastOpened, membersOf, newsOf, peopleOf, rememberOpened, useRegularLook } from './profiles.js'
+import {
+  isJoint, lastOpened, ledgersFor, newsOf, peopleOf, rememberOpened, titleOf as nameOf, useRegularLook,
+} from './profiles.js'
 import EndProfile from './profiles/EndProfile.jsx'
 import Invitations from './profiles/Invitations.jsx'
 import NameForm from './profiles/NameForm.jsx'
@@ -82,8 +84,9 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
   const [person, setPerson] = useState(null) // whose spending it shows. Null for everyone's
   const [filters, setFilters] = useState(NO_FILTERS)
   const [openMonths, setOpenMonths] = useState({}) // the ledger's months that were opened or closed: { '2026-12': true }
-  // Forms keep the profile they were opened in, so that nothing is ever written into another one
-  const [dialog, setDialog] = useState(null) // { action: 'add' | 'edit' | 'delete', type, entry, profile, isMonthly, date }
+  // Forms keep the profile they were opened in, so that nothing is ever written into another one. A new entry can be for any of
+  // the ledgers: { action: 'add' | 'edit' | 'delete', type, entry, profile, ledgers, isMonthly, date }
+  const [dialog, setDialog] = useState(null)
   const [monthly, setMonthly] = useState(reminder && dialogFor(reminder)) // what MonthlyDialogs shows
   const [balance, setBalance] = useState(null) // the one that is being set: { action: 'opening' | 'correct', profile }
   // The target that is being set: { action: 'set', target: { year, amount } | null, isLater, profile }, or for a year that is
@@ -157,8 +160,14 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
 
   const reload = () => setReloads((count) => count + 1)
   const closeDialog = () => setDialog(null)
-  const open = (action, type, entry, more) => { if (profile) setDialog({ action, type, entry, profile, ...more }) }
-  const add = () => open('add', 'expense') // from wherever it is, since most entries are
+  const open = (action, type, entry) => { if (profile) setDialog({ action, type, entry, profile }) }
+  /** A new entry is an expense, since most are, and for a joint profile if there is one, until the form is told otherwise. */
+  function start(more) {
+    if (!profile) return
+    const ledgers = ledgersFor(known.profiles, profile)
+    setDialog({ action: 'add', type: 'expense', profile: ledgers[0], ledgers, ...more })
+  }
+  const add = () => start()
   /** What was paid for a month opens as that, because it can't be changed. */
   function edit(entry) {
     const payment = isPayment(entry) && paid.get(entry.id)
@@ -239,14 +248,30 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     if (month || !saved.id) setMonth(monthOf(saved)) // without an id it is not in the ledger yet, but a reminder in its month
   }
 
+  /** Opens another ledger on an entry that was just written into it. */
+  function showIn(ledger, entry) {
+    openProfile(isJoint(ledger) ? ledger.id : null)
+    setYear(yearOf(entry))
+    setMonth(monthOf(entry))
+    setOpenMonths({ [entry.date.slice(0, 7)]: true })
+    openView('ledger')
+  }
+
   function handleSaved(saved, comesBack) {
     const isNew = dialog.action === 'add'
-    if (isNew) setFilters(NO_FILTERS) // so the new entry is not filtered out of view
+    const ledger = dialog.profile
     const day = yearOf(saved) === thisYear() ? shortDate(saved) : fullDate(saved)
     const when = comesBack ? ' every month' : saved.date === today() ? '' : ` on ${day}`
-    setMessage({ text: `${isNew ? 'Added' : 'Saved'} ${titleOf(saved, labels)}, ${money(saved.amount)}${when}` })
+    const what = `${titleOf(saved, labels)}, ${money(saved.amount)}${when}`
     closeDialog()
-    show(saved)
+    if (ledger.id === profile.id) {
+      setMessage({ text: `${isNew ? 'Added' : 'Saved'} ${what}` })
+      if (isNew) setFilters(NO_FILTERS) // so the new entry is not filtered out of view
+      show(saved)
+    } else {
+      const where = isJoint(ledger) ? nameOf(ledger, known.profiles) : 'your own ledger'
+      setMessage({ text: `Added to ${where}: ${what}`, action: { label: 'Show', onPress: () => showIn(ledger, saved) } })
+    }
     if (isNew && (saved.type === 'income' || saved.type === 'investment')) throwCoins()
     else touchWater()
   }
@@ -535,13 +560,14 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
             ) : (
               <EntryForm
                 profile={dialog.profile}
-                people={membersOf(dialog.profile)}
+                ledgers={dialog.ledgers}
                 username={user.username}
                 type={dialog.type}
                 entry={dialog.entry}
                 date={dialog.date ?? nearestDay(period)}
                 isMonthly={dialog.isMonthly}
                 categories={data?.categories ?? []}
+                onProfile={(ledger) => setDialog({ ...dialog, profile: ledger })}
                 onType={(type) => setDialog({ ...dialog, type })}
                 onSaved={handleSaved}
                 onDelete={dialog.entry && (() => setDialog({ ...dialog, action: 'delete', type: dialog.entry.type }))}
@@ -564,7 +590,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
         onChanged={handleMonthChanged}
         onAdd={(wanted) => {
           setMonthly(null)
-          open('add', 'expense', undefined, { isMonthly: true, date: nearestDay(periodOf(wanted)) })
+          start({ isMonthly: true, date: nearestDay(periodOf(wanted)) })
         }}
         onSessionEnded={onSessionEnded}
       />

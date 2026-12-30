@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  awaitedIn, isAwaiting, isJoint, lastOpened, membersOf, newsOf, peopleOf, rememberOpened, sharedWith, titleOf,
+  awaitedIn, isAwaiting, isJoint, lastOpened, ledgersFor, membersOf, newsOf, peopleOf, rememberOpened, sharedWith, titleOf,
 } from './profiles.js'
 
 const profile = (id, name, owner, ...others) => ({
@@ -33,6 +33,20 @@ test('a joint profile is awaiting the others until one of them has accepted', ()
   assert.deepEqual(says(awaiting(HOME, 'mira')), ['With ravi', false])
   assert.deepEqual(says(HOME, 'ravi'), ['With asha', false])
   assert.deepEqual(says(profile(2, 'Home', 'asha', 'ravi', 'mira')), ['With 2 others', false])
+})
+
+test('a new entry is for a joint profile first, and for one’s own ledger if it is chosen', () => {
+  const TRIP = profile(3, 'Goa trip', 'mira', 'asha')
+  const idsFor = (profiles, opened) => ledgersFor(profiles, opened).map(({ id }) => id)
+  assert.deepEqual(idsFor([OWN], OWN), [1]) // there is nothing to ask
+  assert.deepEqual(idsFor([OWN, HOME], HOME), [2, 1])
+  assert.deepEqual(idsFor([OWN, HOME], OWN), [2, 1]) // also while one’s own is open
+  assert.deepEqual([OWN, HOME, TRIP].map((opened) => idsFor([OWN, HOME, TRIP], opened)), [[2, 3, 1], [2, 3, 1], [3, 2, 1]])
+
+  const waiting = awaiting(profile(4, 'Office', 'asha'), 'ravi') // is not in force before ravi accepts
+  assert.deepEqual(idsFor([OWN, waiting], OWN), [1])
+  assert.deepEqual(idsFor([OWN, waiting, HOME], OWN), [2, 1])
+  assert.deepEqual(idsFor([OWN, HOME, waiting], waiting), [4, 2, 1]) // but whoever has it open writes in it
 })
 
 test('a page tells what the others did about invitations', () => {

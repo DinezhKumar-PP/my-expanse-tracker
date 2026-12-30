@@ -55,6 +55,16 @@ export const isAwaiting = (profile) => membersOf(profile).length === 1 && awaite
 /** The same, and of those who left but still have some of these entries. */
 export const peopleOf = (profile, entries) => [...new Set([...membersOf(profile), ...entries.map(({ by }) => by)])]
 
+/**
+ * The ledgers that a new entry can be for, the likeliest first: the joint profile that is open, then the other joint ones, and
+ * one's own at the end. One that nobody else has joined is not in force yet, so it is only among them while it is open.
+ */
+export function ledgersFor(profiles, opened) {
+  const isOpen = ({ id }) => id === opened.id
+  const joint = profiles.filter((item) => isJoint(item) && (isOpen(item) || membersOf(item).length > 1))
+  return [...joint.filter(isOpen), ...joint.filter((item) => !isOpen(item)), profiles.find((item) => !isJoint(item))]
+}
+
 /** What others did about invitations and joint profiles, in words. Null if they did nothing. */
 export function newsOf(before, after) {
   if (before.profiles.length === 0) return null // the page has only just been opened

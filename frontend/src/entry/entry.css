@@ -1,9 +1,25 @@
 .entry-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.05rem; }
 .entry-types { justify-self: stretch; }
 .entry-types .pill { flex: 1; }
+.for-whom { border-radius: 1.55rem; }
+.for-whom :is(.pill, .thumb) { border-radius: 1.28rem; }
+.for-whom .pill { flex-basis: 0; min-height: 2.9rem; padding-block: 0.3rem; line-height: 1.2; text-align: left; white-space: normal; }
+.for-whom .pill > span:last-child { min-width: 0; gap: 0.6rem; overflow-wrap: anywhere; }
+.for-whom .icon { flex: none; }
+.for-whom small { display: block; font-size: 0.8rem; font-weight: 460; letter-spacing: 0; opacity: 0.87; }
+.which-joint { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.9rem; padding-top: 0.8rem; }
 .meaning { margin-top: 0.6rem; text-align: center; text-wrap: balance; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr) 13.2rem; gap: 0.9rem; align-items: start; }
-.field-row.shared > :first-child { grid-column: 1 / -1; }
+
+/* The date takes the place of the person as well when an entry is only for oneself. What is in there keeps its width meanwhile,
+   because names that wrap would make the form higher for a moment. */
+.field-row.shared { --between: 0.9rem; --date: 13.2rem; display: flex; flex-wrap: wrap; column-gap: var(--between); container-type: inline-size; interpolate-size: allow-keywords; }
+.field-row.shared > * { flex: 1 0 100%; transition: flex-grow 0.4s, height 0.4s, margin 0.4s, opacity 0.25s, visibility 0.4s; }
+.field-row.shared > .by-whom { flex: 1 1 0; }
+.field-row.shared > .by-whom > * { width: calc(100cqi - var(--date) - var(--between)); }
+.field-row.shared > :last-child { flex: 0 0 var(--date); }
+.field-row.just-mine > .by-whom { flex-grow: 0; height: 0; margin-right: calc(-1 * var(--between)); overflow: clip; opacity: 0; visibility: hidden; }
+.field-row.just-mine > :last-child { flex-grow: 1; }
 .field-row .drop-down { overflow-wrap: anywhere; white-space: normal; } /* a username can be long */
 
 .amount-field { justify-items: center; }
@@ -18,7 +34,7 @@
 .category-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.45rem; margin-block: 0.45rem 0.25rem; }
 .category-choices label { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.15rem; padding: 0.6rem 0.15rem 0.5rem; border-radius: 1.1rem; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 1px rgb(255 255 255 / 0.2); font-size: 0.74rem; font-weight: 520; letter-spacing: -0.025em; line-height: 1.2; text-align: center; cursor: pointer; transition: background 0.25s, box-shadow 0.25s; }
 .category-choices label:hover { background: rgb(255 255 255 / 0.17); }
-.category-choices img { width: 3rem; transition: transform 0.5s cubic-bezier(0.2, 2, 0.4, 1); }
+.category-choices img { width: 3rem; aspect-ratio: 1; transition: transform 0.5s cubic-bezier(0.2, 2, 0.4, 1); }
 .category-choices label:hover img { transform: translateY(-0.15rem) scale(1.08); }
 .category-choices input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .category-choices label:has(:checked) { background: linear-gradient(rgb(255 178 102 / 0.55), rgb(255 122 46 / 0.4)); box-shadow: inset 0 0 0 2px #ffc48a, 0 0 1.7rem -0.3rem rgb(255 130 50 / 0.9); font-weight: 640; }
@@ -42,12 +58,21 @@
   .category-choices label { font-size: min(0.74rem, 3vw); } /* so that Entertainment fits on the narrowest */
   .category-choices img { width: 2.6rem; }
   .field-row { grid-template-columns: 1fr; }
-  .field-row.shared:not(.long) { grid-template-columns: minmax(0, 1fr) 12.2rem; column-gap: 0.6rem; }
+  .field-row.shared { --between: 0.6rem; --date: 12.2rem; }
+  .field-row.shared > .long { flex-basis: 100%; }
+  .field-row.shared > .long > * { width: 100cqi; }
+  .field-row.shared > .long + :last-child { flex-grow: 1; }
+  .field-row.just-mine > .long { margin-bottom: -0.9rem; }
   .entry-types .pill { padding-inline: 0.45rem; }
   .modal-actions .button { flex: 1; padding-inline: 0.7rem; }
   .modal-actions .delete { flex: none; }
 }
 @media (max-width: 22.4rem) {
+  /* there is no room for the date beside a person, however short the name is */
+  .field-row.shared > .by-whom { flex-basis: 100%; }
+  .field-row.shared > .by-whom > * { width: 100cqi; }
+  .field-row.shared > :last-child { flex-grow: 1; }
+  .field-row.just-mine > .by-whom { margin-bottom: -0.9rem; }
   .modal-actions .delete { width: 2.75rem; }
   .modal-actions .delete span { position: absolute; clip-path: inset(50%); }
 }
