@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.example.expensetracker.ApiErrors;
+import com.example.expensetracker.profile.OpenProfile;
+import com.example.expensetracker.profile.ProfileService;
 import com.example.expensetracker.user.LoggedInUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -65,15 +67,19 @@ class BrokerController {
 
     private final BrokerAccountRepository accounts;
     private final BrokerKeyRepository keys;
+    private final ContributionRepository contributions;
+    private final ProfileService profiles;
     private final Map<Broker, BrokerReader> readers = new EnumMap<>(Broker.class);
     private final GrowwTokens growwTokens;
     private final TokenVault vault;
     private final Clock clock;
 
-    BrokerController(BrokerAccountRepository accounts, BrokerKeyRepository keys, List<BrokerReader> readers,
-            GrowwTokens growwTokens, TokenVault vault, Clock clock) {
+    BrokerController(BrokerAccountRepository accounts, BrokerKeyRepository keys, ContributionRepository contributions,
+            ProfileService profiles, List<BrokerReader> readers, GrowwTokens growwTokens, TokenVault vault, Clock clock) {
         this.accounts = accounts;
         this.keys = keys;
+        this.contributions = contributions;
+        this.profiles = profiles;
         readers.forEach(reader -> this.readers.put(reader.broker(), reader));
         this.growwTokens = growwTokens;
         this.vault = vault;
@@ -106,7 +112,9 @@ class BrokerController {
                 broker.getLabel() + " isn’t answering. Try again in a moment");
         }
         account.setLockedToken(vault.lock(token));
-        return response(accounts.save(account), user);
+        account = accounts.save(account);
+        tellTheOthers(user);
+        return response(account, user);
     }
 
     /**
@@ -161,6 +169,7 @@ class BrokerController {
             account.setLockedToken(reading.lockedToken());
             account.setMoney(reading.money(), clock.instant());
             account = accounts.save(account);
+            tellTheOthers(user);
         }
         else if (lockedToken != null) {
             account.setLockedToken(null);
@@ -203,7 +212,13 @@ class BrokerController {
     BrokerResponse remove(@PathVariable Broker broker, @AuthenticationPrincipal LoggedInUser user) {
         accounts.findByUserIdAndBroker(user.getId(), broker).ifPresent(accounts::delete);
         keys.findByUserIdAndBroker(user.getId(), broker).ifPresent(keys::delete);
+        tellTheOthers(user);
         return response(accountAt(broker, user), user);
+    }
+
+    /** The amounts are part of the joint profiles to which someone added them, so there it counts as a change. */
+    private void tellTheOthers(LoggedInUser user) {
+        contributions.profilesOf(user.getId()).forEach(id -> profiles.changed(new OpenProfile(id, user.getId())));
     }
 
     /** With an API key it counts as connected until reading has shown otherwise. */

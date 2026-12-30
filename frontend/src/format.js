@@ -75,9 +75,10 @@ export function today() {
 /** When something happened, from "2026-12-25T11:42:08Z": "5:12 pm" if that was today, "24 Dec" if it was not. */
 export function timeOrDay(happenedAt) {
   const moment = new Date(happenedAt)
-  const date = dateAt(moment)
-  return date === today() ? timeAt(moment) : shortDate({ date })
+  return isFromToday(happenedAt) ? timeAt(moment) : shortDate({ date: dateAt(moment) })
 }
+
+export const isFromToday = (happenedAt) => dateAt(new Date(happenedAt)) === today()
 
 /** { day: '25 Dec 2026', time: '5:12 pm' } from "2026-12-25T11:42:08Z". Only the year may go to another line. */
 export function dayAndTime(happenedAt) {

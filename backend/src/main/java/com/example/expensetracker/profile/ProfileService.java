@@ -107,6 +107,11 @@ public class ProfileService {
         return members.existsByProfileIdAndUserIdAndJoinedAtIsNotNull(profile.id(), userId);
     }
 
+    /** False for one's own, which nobody else can open. */
+    public boolean isJoint(OpenProfile profile) {
+        return profiles.findById(profile.id()).orElseThrow(ProfileService::notFound).isJoint();
+    }
+
     /** Belongs to every change of the ledger, so that the others find out about it. */
     public void changed(OpenProfile profile) {
         profiles.raiseRevision(profile.id());
@@ -194,7 +199,8 @@ public class ProfileService {
 
     /**
      * Takes someone out of a joint profile, or an invitation back. Everyone can do that for themselves, and the owner for the
-     * others. The entries stay, and keep the username of whom they belong to.
+     * others. The entries stay, and keep the username of whom they belong to. The money at their brokers goes with them, if they
+     * had added it.
      */
     void remove(Long userId, Long id, String username) {
         UserAccount person = accounts.findByUsername(normalize(username)).orElseThrow(ProfileService::notFound);
@@ -205,6 +211,7 @@ public class ProfileService {
             throw notFound();
         }
         members.delete(members.findByProfileIdAndUserId(id, person.getId()).orElseThrow(ProfileService::notFound));
+        profiles.raiseRevision(id);
     }
 
     /** Its owner is in it from the start. */

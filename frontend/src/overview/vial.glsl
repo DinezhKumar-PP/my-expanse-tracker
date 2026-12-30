@@ -1,8 +1,11 @@
 // A test tube, seen slightly from above. uFill is how full it is.
 
+const int MOST = 10;
+
 uniform vec2 uSize;
 uniform float uTime, uFill, uStir;   // uStir: sloshing
-uniform vec3 uColor;
+uniform float uEnds[MOST];   // where each of its layers ends, as a share of the gel, from the bottom up. Above 1 for the last one
+uniform vec3 uColors[MOST];  // and their colours
 
 const float FLAT = .24;    // how flat the circles around it look from here
 const float INNER = .85;   // half the width inside the glass. Outside it is 1.
@@ -12,6 +15,13 @@ void over(inout vec4 sum, vec3 c, float a) { sum = sum * (1. - a) + vec4(c, 1.) 
 
 /** How far the edge of a circle around the tube is from its middle, at x. */
 float edge(float x, float r) { return FLAT * sqrt(max(0., r * r - x * x)); }
+
+/** The colour at a height, from 0 at the bottom of the gel to 1 at its surface. */
+vec3 tint(float at, float blur) {
+  vec3 c = uColors[0];
+  for (int i = 1; i < MOST; i++) c = mix(c, uColors[i], smoothstep(-blur, blur, at - uEnds[i - 1]));
+  return c;
+}
 
 /** Distance to a circle around the tube, as it looks from here. */
 float circle(vec2 p, float r) {
@@ -27,13 +37,12 @@ void main() {
   float across = length(vec2(p.x, max(low - p.y, 0.)));
   float inGlass = smoothstep(soft, -soft, max(across - 1., p.y - top - edge(p.x, 1.)));
   float bottom = low - INNER, level = mix(bottom, top - .5, clamp(uFill, 0., 1.));
-  float has = smoothstep(0., .03, uFill);
-  vec3 deep = uColor * .40, pale = mix(uColor, vec3(1.), .45);
+  float has = smoothstep(0., .03, uFill), deep = max(level - bottom, .001);
 
   // light from the gel, on the glass behind it
   vec4 sum = vec4(0);
   float reach = max(across - .8, p.y > level ? length(vec2(max(across - .8, 0.), p.y - level)) : 0.);
-  over(sum, uColor, .34 * has * exp(-max(reach, 0.) * 3.4));
+  over(sum, tint(clamp((p.y - bottom) / deep, 0., 1.), .16), .34 * has * exp(-max(reach, 0.) * 3.4));
   over(sum, vec3(.03, .05, .12), .30 * inGlass);
 
   // the gel
@@ -44,7 +53,10 @@ void main() {
   float inner = smoothstep(soft, -soft, across - INNER);
   float below = smoothstep(soft, -soft, p.y - surface + edge(p.x, r));
   float height = clamp((p.y - bottom) / max(level - bottom, .4), 0., 1.);
-  vec3 gel = mix(deep, uColor, .42 + .50 * height);
+  float ripple = .016 * sin(p.x * 5. - uTime * 1.3) + .3 * wave * height;
+  float wall = p.y + edge(p.x, r) - ripple;   // the height at which the eye looks through the front of the glass
+  vec3 own = tint((wall - bottom) / deep, soft / deep), pale = mix(own, vec3(1.), .45);
+  vec3 gel = mix(own * .40, own, .42 + .50 * height);
   gel += pale * (.10 * smoothstep(.2, 1., sin(p.x * 5. + sin(p.y * 3. - uTime * .8) * 1.8) * sin(p.y * 4. + uTime * .5 + p.x * 3.)));
   gel += pale * (.50 * exp(-pow((nx + .56) / .17, 2.)) + .20 * exp(-pow((nx - .66) / .12, 2.)) + .55 * exp(-(p.y - bottom) * 2.4));
   gel *= 1. - .42 * smoothstep(.70, 1., abs(nx));
@@ -54,9 +66,20 @@ void main() {
     float ring = length(p - at) - (.035 + .055 * hash(k + 20.));
     gel += pale * (.60 * smoothstep(soft * 1.6, 0., abs(ring)) + .15 * smoothstep(soft, -soft, ring)) * smoothstep(.1, .3, uFill);
   }
+  // where one layer lies on another: the top of the lower one shines through the upper one, and its front edge catches light
+  for (int i = 0; i < MOST - 1; i++) {
+    if (uEnds[i] > 1.) break;
+    float at = bottom + uEnds[i] * deep;
+    float round = sqrt(max(INNER * INNER - pow(max(low - at, 0.), 2.), .0001));
+    float disc = length(vec2(p.x / round, (p.y - ripple - at) / (round * FLAT)));
+    vec3 light = mix(uColors[i], vec3(1.), .30);
+    gel = mix(gel, light, .62 * smoothstep(1.04, .90, disc));
+    gel += light * .55 * smoothstep(soft * 1.8, 0., abs(wall - at)) * step(abs(p.x), round);
+  }
   over(sum, min(gel, 1.), .94 * inner * below * has);
 
   // its surface
+  pale = mix(tint(1., .001), vec3(1.), .45);
   vec2 e = vec2(p.x / r, (p.y - surface) / (r * FLAT));
   float inSurface = smoothstep(soft * 5., -soft * 5., (length(e) - 1.) * r * FLAT * 3.);
   vec3 lid = mix(pale, vec3(1.), .18 + .30 * smoothstep(-.6, 1., e.y) + .35 * uStir * sin(length(e) * 12. - uTime * 5.));

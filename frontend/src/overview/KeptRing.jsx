@@ -3,6 +3,7 @@ import { investedPart, keptShare } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
+import { useLayers } from '../ui/layers.js'
 import Painting from '../ui/Painting.jsx'
 import { useGlide } from '../ui/useGlide.js'
 import ring from './ring.glsl?raw'
@@ -10,6 +11,8 @@ import './overview.css'
 
 /** The lowest percentage to show. Below it hardly anything came in, and the number stops making sense. */
 const LEAST = -999
+const SPRING = { stiffness: 32, damping: 9 }
+const NOBODY = []
 
 export default function KeptRing({ flow, onAdd }) {
   return (
@@ -36,17 +39,24 @@ export function Ring({ flow }) {
   )
 }
 
-/** A ring of glass, filled up to a share of its way round. Another share, of the liquid, is green. Both are from 0 to 1. */
-export function LiquidRing({ fill: share, green: greenShare, children }) {
-  const fill = useGlide(share, { stiffness: 32, damping: 9 })
+/**
+ * A ring of glass, filled up to a share of its way round. Another share, of the liquid, is green. Both are from 0 to 1. If the
+ * liquid belongs to several people, parts: [{ color, amount }] says who has how much of it, and nothing is green.
+ */
+export function LiquidRing({ fill: share, green: greenShare = 0, parts = NOBODY, children }) {
+  const fill = useGlide(share, SPRING)
   const green = useGlide(greenShare, { stiffness: 32, damping: 12 }, greenShare === 1 ? 1 : 0)
+  const layers = useLayers(parts, share, SPRING)
   const stir = useRef(0)
 
   function values() {
-    stir.current = Math.min(1, Math.max(stir.current * 0.975, Math.abs(fill.getVelocity()) * 1.6))
+    const isLayered = parts.some(({ amount }) => amount > 0)
+    stir.current = Math.min(1, Math.max(stir.current * 0.975, (isLayered ? layers.speed() : Math.abs(fill.getVelocity())) * 1.6))
     return {
-      uFill: Math.max(0, fill.get()),
       uGreen: Math.min(1, Math.max(0, green.get())),
+      ...layers.uniforms(),
+      ...(!isLayered && { uFill: Math.max(0, fill.get()) }),
+      uLayered: isLayered ? 1 : 0,
       uStir: stir.current < 0.004 ? 0 : stir.current,
     }
   }

@@ -109,8 +109,8 @@ CREATE TABLE IF NOT EXISTS income (
     INDEX ix_income_profile_date (profile_id, received_on)
 );
 
--- Accounts at brokers, which are nobody else's business, so they belong to no profile. The token is encrypted, and goes once the
--- broker refuses it; the amounts stay as last read.
+-- Accounts at brokers, which are nobody else's business, so they belong to no profile. The table after the next one says who added
+-- the amounts to one. The token is encrypted, and goes once the broker refuses it; the amounts stay as last read.
 CREATE TABLE IF NOT EXISTS broker_accounts (
     id           BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id      BIGINT         NOT NULL,
@@ -133,6 +133,17 @@ CREATE TABLE IF NOT EXISTS broker_keys (
     created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_broker_keys_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT uk_broker_keys_broker UNIQUE (user_id, broker)
+);
+
+-- Who added the money at their brokers to a joint profile, so that the others in it see the amounts, too. Only that person puts a
+-- line here. It goes when they take the money out again, and when they are no longer in the profile.
+CREATE TABLE IF NOT EXISTS contributions (
+    id         BIGINT    NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    profile_id BIGINT    NOT NULL,
+    user_id    BIGINT    NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_contributions_member FOREIGN KEY (profile_id, user_id) REFERENCES profile_members (profile_id, user_id) ON DELETE CASCADE,
+    CONSTRAINT uk_contributions_member UNIQUE (profile_id, user_id)
 );
 
 -- Browsers that show someone's reminders as notifications, as they signed up for them at their push service.

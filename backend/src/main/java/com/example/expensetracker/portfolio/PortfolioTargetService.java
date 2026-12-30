@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
+import com.example.expensetracker.portfolio.PortfolioResultRepository.Worth;
 import com.example.expensetracker.portfolio.TargetChange.Status;
 import com.example.expensetracker.profile.OpenProfile;
 import com.example.expensetracker.profile.ProfileService;
@@ -143,12 +145,26 @@ public class PortfolioTargetService {
             return;
         }
         Instant nextDay = LocalDate.of(year + 1, 1, 2).atStartOfDay(clock.getZone()).toInstant();
-        for (PortfolioResultRepository.Worth worth : results.atTheBrokers(nextDay)) {
-            if (results.findByProfileIdAndResultYear(worth.profileId(), year).isEmpty()) {
-                results.save(new PortfolioResult(worth.profileId(), year, worth.amount()));
-            }
+        for (Worth worth : results.atTheBrokers(nextDay)) {
+            keep(worth, year);
+        }
+        // In a joint profile, those who did not add the money at their brokers count with what they put in according to the ledger
+        List<Worth> together = results.addedTogether(nextDay);
+        Map<Long, BigDecimal> inTheLedger = results
+            .inTheLedger(together.stream().map(Worth::profileId).toList(), LocalDate.of(year, 12, 31), nextDay).stream()
+            .collect(Collectors.toMap(Worth::profileId, Worth::amount));
+        for (Worth worth : together) {
+            BigDecimal others = inTheLedger.getOrDefault(worth.profileId(), BigDecimal.ZERO);
+            keep(new Worth(worth.profileId(), worth.amount().add(others)), year);
         }
         keptUntil = year;
+    }
+
+    /** Someone may have entered it already. */
+    private void keep(Worth worth, int year) {
+        if (results.findByProfileIdAndResultYear(worth.profileId(), year).isEmpty()) {
+            results.save(new PortfolioResult(worth.profileId(), year, worth.amount().max(BigDecimal.ZERO)));
+        }
     }
 
     private void write(OpenProfile profile, Instant when, Status status, Integer oldYear, BigDecimal oldAmount, Integer newYear,

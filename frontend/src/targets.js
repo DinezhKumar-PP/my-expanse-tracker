@@ -12,13 +12,16 @@ export const now = () => ({ year: thisYear(), month: thisMonth(), day: dayOf({ d
 
 /**
  * What the targets are measured by. worth: the money at the brokers or, as long as none was read, what was put in according
- * to the ledger. read: the brokers that were read. pace: not known until the entries of this year are there.
+ * to the ledger. In a joint profile it is what everyone has together, which is known already. read: the brokers that were read.
+ * pace: not known until the entries of this year are there.
  */
-export function portfolioOf(data, brokers, { year, month }) {
-  const read = brokers.filter(({ readAt }) => readAt)
+export function portfolioOf(data, brokers, { year, month }, together) {
+  const read = together ? [] : brokers.filter(({ readAt }) => readAt)
+  const alone = read.length > 0 ? sumOf(read.flatMap(({ shares, cash }) => [shares, cash])) : putIn(data.years, year)
   return {
     read,
-    worth: read.length > 0 ? sumOf(read.flatMap(({ shares, cash }) => [shares, cash])) : putIn(data.years, year),
+    together,
+    worth: together ? together.total : alone,
     pace: data.summary.year === year ? paceOf(data, month) : { usual: 0, soFar: 0, isUnknown: true },
   }
 }

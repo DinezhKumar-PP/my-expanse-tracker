@@ -15,6 +15,9 @@
 
 .worth { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 2rem; }
 .worth > div { flex: 1 1 18rem; }
+@media (min-width: 47.501rem) { .worth:has(.parts) > div { max-width: 25rem; } } /* so that a name and its amount stay together */
+.worth > .vials { flex: 1 1 20rem; align-self: stretch; max-width: 44rem; min-height: 11.5rem; margin: 0; }
+.worth .button.wide { max-width: 24rem; margin-top: 0.8rem; }
 .worth-total { font-size: 2.35rem; font-weight: 640; letter-spacing: -0.05em; line-height: 1.15; }
 
 /* A target: its ring stands next to the rest or, where there is no room for that, next to its year */
@@ -38,11 +41,16 @@
 .verdict:is([data-verdict='On track'], [data-verdict='Reached']) { --dot: #2fd08a; }
 .verdict[data-verdict='Ahead'] { --dot: #62c1ff; }
 .target-title .verdict { margin-top: 0.4rem; }
-.target-amount { grid-area: amount; margin-top: 0.7rem; font-size: 1.75rem; font-weight: 640; letter-spacing: -0.04em; line-height: 1.2; }
-.target-amount span:last-child { white-space: nowrap; }
-.target-amount > span:last-child { font-size: 0.72em; font-weight: 520; letter-spacing: -0.02em; color: var(--ink-soft); }
+.target-amount { grid-area: amount; margin-top: 0.7rem; }
+.target-amount > p { font-size: 1.75rem; font-weight: 640; letter-spacing: -0.04em; line-height: 1.2; }
+.target-amount > p span:last-child { white-space: nowrap; }
+.target-amount > p > span:last-child { font-size: 0.72em; font-weight: 520; letter-spacing: -0.02em; color: var(--ink-soft); }
+.target-amount .parts { display: flex; flex-wrap: wrap; gap: 0 1.1rem; margin: 0.25rem 0 0; padding: 0; font-size: 0.86rem; }
+.target-amount .parts li { flex-wrap: nowrap; min-height: 1.55rem; }
+.target-amount .part-name { flex-basis: auto; }
 .target-outlook { grid-area: outlook; margin-bottom: 1.1rem; text-wrap: balance; }
 .target .kept-share { text-shadow: 0 0 2rem rgb(50 220 140 / 0.55); }
+.target:has(.parts) .kept-share { text-shadow: 0 0 2rem rgb(140 185 255 / 0.5); }
 
 .target-lights { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: #d8ffe9; filter: drop-shadow(0 0 2px rgb(120 255 190 / 0.9)); }
 .target-lights circle { transform-box: fill-box; transform-origin: center; }

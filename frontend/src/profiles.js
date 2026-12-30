@@ -6,6 +6,11 @@ import * as api from './api.js'
 const LOOK_EVERY_MS = 20_000
 const UNUSED_MS = 15 * 60_000
 
+// One for each of the ten people that a joint profile has room for. Next to each other they stay easy to tell apart, for
+// colour-blind people too, above all the first two. Check again when changing one.
+const COLORS = ['#3a9ff0', '#d68a26', '#d9588f', '#97a022', '#23a5c0', '#e2653a', '#d65fc0', '#55a83a', '#8f7ff5', '#12a98a']
+const NO_LONGER_IN_IT = '#8e9abb'
+
 const keyOf = (username) => `profile of ${username}`
 
 /** The id of the joint profile that someone had open the last time in this browser. Null for their own. */
@@ -40,6 +45,11 @@ export const membersOf = ({ members }) => members.filter(({ joined }) => joined)
 
 /** The usernames of those who were invited, but have not accepted yet. Until then they see nothing of it. */
 export const awaitedIn = ({ members }) => members.filter(({ joined }) => !joined).map(({ username }) => username)
+
+/** Someone's colour in a joint profile. It goes by who was invited first, so that everyone sees the same one, wherever it is. */
+export function colorOf({ members }, username) {
+  return COLORS[members.findIndex((member) => member.username === username)] ?? NO_LONGER_IN_IT
+}
 
 /** Whom someone shares a joint profile with. As long as nobody has accepted, it is still awaiting them. */
 export function sharedWith(profile, username) {

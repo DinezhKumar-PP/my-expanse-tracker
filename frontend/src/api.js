@@ -77,6 +77,14 @@ export const connectWithKey = (code, key, secret) => request('PUT', `/brokers/${
 export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
+// What everyone in a joint profile has invested. Every call answers with { added, ledger } as they are afterwards.
+// added: [{ username, brokers: [{ code, label, shares, cash, readAt }] }], only those who added the money at their brokers, which
+// everyone can do for nobody but themselves. ledger: [{ by, year, invested }], what each person put into savings and investments
+// in the joint ledger, less what they took out again
+export const contributions = (profile) => request('GET', within(profile, '/contributions'))
+export const addMyBrokers = (profile) => request('PUT', within(profile, '/contributions/mine'))
+export const takeMyBrokersOut = (profile) => request('DELETE', within(profile, '/contributions/mine'))
+
 // What comes back every month. It begins as an entry, with { monthly: true, until } among the details of saveEntry, where until
 // is the last month such as "2027-06", or null if there is no end. monthly answers with [{ id, description, category, amount,
 // dueDay, firstMonth, lastMonth, by, months }]. In months are only those that are paid or have an amount of their own:

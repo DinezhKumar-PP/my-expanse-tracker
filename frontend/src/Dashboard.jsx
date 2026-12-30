@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import * as api from './api.js'
 import { useBrokers } from './brokers.js'
+import { togetherOf } from './contributions.js'
 import DeleteEntry from './entry/DeleteEntry.jsx'
 import EntryForm from './entry/EntryForm.jsx'
 import { dayOf, fullDate, money, monthOf, shortDate, thisMonth, thisYear, today, yearOf } from './format.js'
@@ -112,15 +113,15 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     async function load() {
       const asking = api.profiles()
       if (opened) await asking // first, so that what the others write down meanwhile is seen as a change of this revision
-      const [latest, categories, years, summary, previous, entries, entriesBefore, targets, items] = await Promise.all([
+      const [latest, categories, years, summary, previous, entries, entriesBefore, targets, items, contributions] = await Promise.all([
         asking, api.categories(), api.years(opened), api.yearSummary(opened, year), api.yearSummary(opened, year - 1),
         api.entries(opened, year), api.entries(opened, year - 1), api.targets(opened),
-        api.monthly(opened),
+        api.monthly(opened), opened && api.contributions(opened),
       ])
       if (outdated) return
       const profile = latest.profiles.find(({ id }) => id === opened) ?? latest.profiles[0]
       onLoaded(latest)
-      setData({ profile, categories, years, summary, previous, entries, entriesBefore, ...targets, monthly: items })
+      setData({ profile, categories, years, summary, previous, entries, entriesBefore, ...targets, monthly: items, contributions })
       setFailed(false)
     }
     load().catch((error) => {
@@ -145,8 +146,12 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     const [next, withEntries] = [thisYear() + 1, (data?.years ?? []).map((item) => item.year)]
     return data && areIn(data.monthly, next) ? [...withEntries, next] : withEntries
   }, [data])
-  // What someone has at brokers is nobody else's business, so a joint profile only counts what is in its ledger
-  const portfolio = useMemo(() => data && portfolioOf(data, joint ? [] : brokers.list ?? [], now()), [data, joint, brokers.list])
+  // Nobody's brokers count in a joint profile before they were added to it, because the others see how much is there
+  const together = useMemo(() => {
+    const mine = { username: user.username, brokers: brokers.list, areSamples: brokers.areSamples }
+    return joint ? togetherOf(profile, data.contributions, mine, thisYear()) : undefined
+  }, [joint, profile, data, user, brokers.list, brokers.areSamples])
+  const portfolio = useMemo(() => data && portfolioOf(data, brokers.list ?? [], now(), together), [data, brokers.list, together])
   const pastTargets = useMemo(() => data && pastTargetsOf(data), [data])
   const paid = useMemo(() => data && paidMonths(data.monthly), [data])
   const shown = useMemo(() => data && partOf(data, month), [data, month])
@@ -310,6 +315,26 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     touchWater()
   }
 
+  /** Adds the money that the user has at brokers to the joint profile, or takes it out again. */
+  async function share(isIn) {
+    const { id, name } = profile
+    try {
+      const contributions = await (isIn ? api.addMyBrokers(id) : api.takeMyBrokersOut(id))
+      setData((loaded) => (loaded.profile.id === id ? { ...loaded, contributions } : loaded))
+    } catch (error) {
+      if (error.status === 401) onSessionEnded()
+      else setMessage({ text: 'That didn’t work. Try again in a moment.', icon: 'close' })
+      return
+    }
+    if (isIn) {
+      setMessage({ text: `Added your investments. Everyone in ${name} sees them now.` })
+      throwCoins()
+    } else {
+      setMessage({ text: 'Took your investments out. Only you see them now.', icon: 'person' })
+      touchWater()
+    }
+  }
+
   function handleTargetSaved(targets, message) {
     setData((loaded) => (loaded.profile.id === aim.profile.id ? { ...loaded, ...targets } : loaded))
     setMessage(message)
@@ -464,7 +489,10 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               onSpending={openSpending}
               onLedger={openLedger}
               brokers={brokers}
+              onRefresh={() => brokers.ask()}
               onConnect={() => setOptions('investments')}
+              together={together}
+              onShare={share}
               profile={profile}
               isAlone={isAlone}
               onPeople={() => setCircle({ action: 'people', id: profile.id })}
@@ -534,7 +562,9 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               history={data.targetHistory}
               portfolio={portfolio}
               brokers={brokers}
-              joint={joint}
+              onRefresh={() => brokers.ask()}
+              onShare={share}
+              profile={profile}
               isAlone={isAlone}
               onSet={(wanted) => setAim({ action: 'set', ...wanted, profile })}
               onPast={(wanted) => setAim({ action: 'past', past: wanted, profile })}

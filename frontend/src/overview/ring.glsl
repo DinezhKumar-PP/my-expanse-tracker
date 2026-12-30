@@ -1,8 +1,13 @@
 // A ring of glass tube, seen from the front, with glowing liquid in it up to uFill (0 to 1, clockwise from the top).
 
+const int MOST = 10;
+
 uniform vec2 uSize;
 uniform float uTime, uFill;
 uniform float uGreen, uStir;   // how much of the liquid is green, from its beginning on, and how much it sloshes, 0 to 1
+uniform float uLayered;        // 1 if it is made of parts instead, with colours of their own:
+uniform float uEnds[MOST];     // where each of them ends, as a share of the liquid. Above 1 for the last one
+uniform vec3 uColors[MOST];
 
 const float TAU = 6.2831853;
 const float RADIUS = .755, GLASS = .165, LIQUID = .112;
@@ -57,14 +62,27 @@ void main() {
   green = mix(green, max(allGreen, smoothstep(-.006, .006, side)), smoothstep(.93, .95, end) * smoothstep(.02, .01, abs(side)));
   green *= step(.002, uGreen);
   hot = mix(hot, mix(vec3(.13, .80, .47), vec3(.03, .58, .34), smoothstep(0., .4, along)), green);
+  vec3 pale = mix(vec3(1., .72, .32), vec3(.40, .95, .66), green), foam = mix(vec3(1., .85, .6), vec3(.7, 1., .85), green);
+  float seam = 0.;   // bright where one part ends and the next begins
+  if (uLayered > .5) {
+    float at = along + .003 * sin(across * 38. + uTime * .9);
+    hot = uColors[0];
+    for (int i = 0; i < MOST - 1; i++) {
+      if (uEnds[i] > 1.) break;
+      hot = mix(hot, uColors[i + 1], smoothstep(-.004, .004, at - uEnds[i] * end));
+      seam += smoothstep(.007, 0., abs(at - uEnds[i] * end));
+    }
+    pale = mix(hot, vec3(1.), .42);
+    foam = mix(hot, vec3(1.), .62);
+  }
   float stream = sin(turn * 5. * TAU - uTime * 1.1 + 2.6 * sin(across * 22. + uTime * .6)) * .5 + .5;
-  vec3 liquid = hot * (.42 + .62 * high) + mix(vec3(1., .72, .32), vec3(.40, .95, .66), green) * pow(high, 3.) * (.20 + .22 * stream);
-  liquid += vec3(1., .9, .7) * smoothstep(.55, .95, dot(vec3(outward * across / LIQUID, high), normalize(vec3(-.5, .62, .62)))) * .55;
+  vec3 liquid = hot * (.42 + .62 * high) + pale * pow(high, 3.) * (.20 + .22 * stream) + foam * seam * (.15 + .45 * high);
+  liquid += mix(vec3(1., .9, .7), foam, uLayered) * smoothstep(.55, .95, dot(vec3(outward * across / LIQUID, high), normalize(vec3(-.5, .62, .62)))) * .55;
   for (int i = 0; i < 14; i++) {      // bubbles drifting along
     float k = float(i), at = fract(hash(k) + uTime * (.006 + .012 * hash(k + 30.))) * end;
     float off = (hash(k + 60.) - .5) * LIQUID * 1.2;
     float r = length(p - (RADIUS + off) * vec2(sin(at * TAU), cos(at * TAU))) - (.009 + .014 * hash(k + 90.));
-    liquid += mix(vec3(1., .85, .6), vec3(.7, 1., .85), green) * (.55 * smoothstep(soft * 1.4, 0., abs(r)) + .16 * smoothstep(soft, -soft, r));
+    liquid += foam * (.55 * smoothstep(soft * 1.4, 0., abs(r)) + .16 * smoothstep(soft, -soft, r));
   }
   sum = sum * (1. - inLiquid) + vec4(liquid, 1.) * inLiquid;
 

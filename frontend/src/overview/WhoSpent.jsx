@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { spentBy, sumOf } from '../insights.js'
+import { colorOf } from '../profiles.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -9,7 +10,7 @@ import { LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
  * What everyone in a joint profile spent in a month or a year. Each name opens the report on that person. Those who have not
  * accepted their invitation yet are still awaited.
  */
-export default function WhoSpent({ entries, people, awaited, onOpen, onPeople }) {
+export default function WhoSpent({ profile, entries, people, awaited, onOpen, onPeople }) {
   const shares = spentBy(entries, people)
   const total = sumOf(shares.map(({ spent }) => spent))
   return (
@@ -21,7 +22,7 @@ export default function WhoSpent({ entries, people, awaited, onOpen, onPeople })
             <button type="button" className="share" onClick={() => onOpen(name)}>
               <span className="share-name">{name}</span>
               <span className="share-amount"><Counter value={Math.round(spent)} /></span>
-              <span className="tube">
+              <span className="tube" style={{ '--gel': colorOf(profile, name) }}>
                 <motion.span
                   initial={{ width: 0 }}
                   animate={{ width: total > 0 ? `${(spent / total) * 100}%` : 0, opacity: spent > 0 ? 1 : 0 }}

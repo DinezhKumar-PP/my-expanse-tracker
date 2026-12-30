@@ -31,6 +31,10 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     record CategoryTotal(Category category, BigDecimal total, long count) implements PartTotal {
     }
 
+    /** What the person with this username put into savings and investments in a year, less what they took out again. */
+    record YearInvested(String by, int year, BigDecimal invested) {
+    }
+
     Optional<Expense> findByIdAndProfileId(Long id, Long profileId);
 
     Optional<Expense> findFirstByProfileIdAndDescriptionOrderBySpentOnDesc(Long profileId, String description);
@@ -64,4 +68,12 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
         group by e.category
         order by sum(e.amount) desc""")
     List<CategoryTotal> totalsByCategory(Long profileId, LocalDate from, LocalDate to);
+
+    @Query("""
+        select u.username, year(e.spentOn), sum(case when e.category = SAVINGS then e.amount else -e.amount end)
+        from Expense e join UserAccount u on u.id = e.userId
+        where e.profileId = :profileId and e.category in (SAVINGS, SAVINGS_OUT)
+        group by u.username, year(e.spentOn)
+        order by year(e.spentOn), u.username""")
+    List<YearInvested> investedByYear(Long profileId);
 }

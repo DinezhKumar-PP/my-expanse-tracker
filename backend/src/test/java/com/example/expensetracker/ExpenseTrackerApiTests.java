@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -151,6 +152,7 @@ class ExpenseTrackerApiTests {
         assertThat(visitor.createProfile("Home").status()).isEqualTo(401);
         assertThat(visitor.get("/api/brokers").status()).isEqualTo(401);
         assertThat(visitor.connect("GROWW", BROKERS.newToken()).status()).isEqualTo(401);
+        assertThat(visitor.get("/api/contributions").status()).isEqualTo(401);
         assertThat(visitor.changePassword(PASSWORD, "battery-staple").status()).isEqualTo(401);
     }
 
@@ -292,6 +294,7 @@ class ExpenseTrackerApiTests {
         }
         demo.open("Home");
         assertThat(entries(demo, 2026)).containsExactly("2026-12-01 Rent 18500");
+        assertThat(added(demo.get("/api/contributions"))).isEmpty();
         for (Response refused : List.of(
                 demo.addExpense("Tea", "EATING_OUT", "20", "2026-12-02"),
                 demo.addIncome("Salary", "100", "2026-12-02"),
@@ -310,6 +313,8 @@ class ExpenseTrackerApiTests {
                 demo.send("PUT", "/api/profiles/" + demo.profile, Map.of("name", "Mine")),
                 demo.send("DELETE", "/api/profiles/" + demo.profile, null),
                 demo.invite("somebody"),
+                demo.addMine(),
+                demo.takeMineOut(),
                 demo.changePassword(PASSWORD, "another " + PASSWORD),
                 demo.get("/api/brokers"),
                 demo.get("/api/%62rokers"),
@@ -672,6 +677,72 @@ class ExpenseTrackerApiTests {
         JsonNode removed = asha.send("DELETE", "/api/brokers/GROWW", null).body();
         assertThat(removed.get("shares").isNull()).isTrue();
         assertThat(asha.get("/api/brokers").body().get(0)).isEqualTo(removed);
+    }
+
+    @Test
+    void theOthersInAJointProfileSeeTheMoneyAtBrokersOnceItIsAdded() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser meera = loggedInBrowser("meera");
+        String token = BROKERS.newToken();
+        asha.connect("INDMONEY", BROKERS.newToken());
+        asha.connect("DHAN", token);
+        ravi.connect("GROWW", BROKERS.newToken());
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        asha.invite(meera.username);
+        String join = "/api/profiles/" + asha.profile + "/join";
+        ravi.send("POST", join, null);
+        ravi.open("Home");
+        meera.profile = asha.profile; // she has not said yes
+
+        String ashas = "asha: INDmoney 5223.00 + 2983.47, Dhan 2901.50 + 24287.03";
+        String ravis = "ravi: Groww 14605.00 + 1500.25";
+        assertThat(added(asha.get("/api/contributions"))).isEmpty();
+        assertThat(added(ravi.get("/api/contributions"))).isEmpty();
+        assertThat(added(asha.addMine())).containsExactly(ashas);
+        Response seen = ravi.get("/api/contributions");
+        assertThat(added(seen)).containsExactly(ashas); // and still nothing of his own, which he did not add
+        assertThat(seen.body().toString()).doesNotContainIgnoringCase("token").doesNotContainIgnoringCase("key").doesNotContain(token);
+        assertThat(added(ravi.addMine())).containsExactly(ashas, ravis);
+        assertThat(added(ravi.addMine())).containsExactly(ashas, ravis); // once is enough
+        assertThat(ravi.get("/api/brokers").body().get(2).get("shares").isNull()).isTrue(); // among his own there is nothing of hers
+
+        long before = revision(ravi);
+        BROKERS.priceOfReliance = "1600";
+        asha.send("POST", "/api/brokers/DHAN/read", null);
+        assertThat(revision(ravi)).isEqualTo(before + 1); // so his page looks again
+        ashas = "asha: INDmoney 5223.00 + 2983.47, Dhan 3300.50 + 24287.03";
+        assertThat(added(ravi.get("/api/contributions"))).containsExactly(ashas, ravis);
+        asha.send("DELETE", "/api/brokers/INDMONEY", null);
+        ashas = "asha: Dhan 3300.50 + 24287.03";
+        assertThat(added(ravi.get("/api/contributions"))).containsExactly(ashas, ravis);
+        assertThat(revision(ravi)).isEqualTo(before + 2);
+
+        for (Long somewhereElse : Arrays.asList(asha.profile, null)) { // in a ledger of one's own there is nobody to show it to
+            meera.profile = somewhereElse;
+            for (Response refused : List.of(meera.get("/api/contributions"), meera.addMine(), meera.takeMineOut())) {
+                assertThat(refused.status()).isEqualTo(404);
+            }
+        }
+
+        assertThat(added(asha.takeMineOut())).containsExactly(ravis);
+        assertThat(added(ravi.get("/api/contributions"))).containsExactly(ravis);
+        assertThat(revision(ravi)).isEqualTo(before + 3);
+        asha.send("POST", "/api/brokers/DHAN/read", null); // that is only her business again
+        assertThat(revision(ravi)).isEqualTo(before + 3);
+
+        asha.addMine();
+        assertThat(added(ravi.get("/api/contributions"))).containsExactly(ravis, ashas);
+        ravi.send("DELETE", ravi.memberPath(ravi.username), null); // he leaves, and comes back without it
+        assertThat(added(asha.get("/api/contributions"))).containsExactly(ashas);
+        assertThat(revision(asha)).isEqualTo(before + 5);
+        asha.invite(ravi.username);
+        ravi.send("POST", join, null);
+        assertThat(added(ravi.get("/api/contributions"))).containsExactly(ashas);
+
+        asha.send("DELETE", "/api/brokers/DHAN", null);
+        assertThat(added(ravi.get("/api/contributions"))).containsExactly("asha: ");
     }
 
     @Test
@@ -1408,6 +1479,27 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void aJointProfileKnowsWhoPutHowMuchIntoSavings() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        ravi.send("POST", "/api/profiles/" + asha.profile + "/join", null);
+        ravi.open("Home");
+        asha.addExpense("Index fund SIP", "SAVINGS", "200.50", "2025-01-03");
+        ravi.addExpense("Fixed deposit", "SAVINGS", "100", "2025-02-01");
+        asha.addExpense("Sold some of the fund", "SAVINGS_OUT", "40", "2025-02-02");
+        ravi.addExpense("Food", "GROCERIES", "900", "2025-02-03");
+        asha.addExpense("Index fund SIP", "SAVINGS", "50", "2026-01-03");
+        asha.profile = null;
+        asha.addExpense("Only mine", "SAVINGS", "5", "2025-01-03");
+
+        assertThat(ravi.get("/api/contributions").body().get("ledger").valueStream()
+            .map(line -> line.get("year").asInt() + " " + nameOf(line.get("by")) + " " + plain(line.get("invested"))))
+            .containsExactly("2025 asha 160.5", "2025 ravi 100", "2026 asha 50");
+    }
+
+    @Test
     void oneTargetIsForThisYearAndOneForALaterYear() {
         Browser browser = loggedInBrowser();
         assertThat(targets(browser.get("/api/targets"))).isEmpty();
@@ -1531,6 +1623,33 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void whatEveryoneInAJointProfileHadWhenAYearEndedIsKept() {
+        PortfolioTargetService service = context.getBean(PortfolioTargetService.class);
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        ravi.send("POST", "/api/profiles/" + asha.profile + "/join", null);
+        ravi.open("Home");
+        now = Instant.parse("2026-12-29T18:00:00Z");
+        service.keepResults();
+        asha.setTarget(2026, "25000");
+        asha.connect("DHAN", BROKERS.newToken());
+        asha.addMine();
+        ravi.connect("GROWW", BROKERS.newToken()); // he does not add it, so it does not count
+        asha.addExpense("To Dhan", "SAVINGS", "500", "2026-12-20"); // it is in there already
+        ravi.addExpense("Fixed deposit", "SAVINGS", "1000", "2026-12-20");
+        ravi.addExpense("Needed some of it", "SAVINGS_OUT", "100", "2026-12-31");
+        ravi.addExpense("Fixed deposit", "SAVINGS", "70", "2027-01-01");
+
+        now = Instant.parse("2027-01-01T00:00:01Z");
+        service.keepResults();
+        assertThat(pastTargets(ravi.get("/api/targets"))).containsExactly("2026: 28088.53 of 25000.00");
+        asha.profile = null;
+        assertThat(pastTargets(asha.get("/api/targets"))).containsExactly("2026: 27188.53 of -");
+    }
+
+    @Test
     void rejectsInvalidTargets() {
         Browser browser = loggedInBrowser();
         for (int year : List.of(2025, 2101)) {
@@ -1641,6 +1760,7 @@ class ExpenseTrackerApiTests {
                     ravi.send("PUT", salary, income("Mine now", "1", "2025-04-01")), ravi.send("DELETE", salary, null),
                     ravi.setTarget(2026, "5"), ravi.setPastTarget(2025, "5", "5"),
                     ravi.send("DELETE", "/api/targets/2026", null),
+                    ravi.get("/api/contributions"), ravi.addMine(), ravi.takeMineOut(),
                     ravi.invite(newUsername()), ravi.send("DELETE", ravi.memberPath(meera.username), null),
                     ravi.send("PUT", "/api/profiles/" + asha.profile, Map.of("name", "Mine")),
                     ravi.send("DELETE", "/api/profiles/" + asha.profile, null))) {
@@ -1828,6 +1948,12 @@ class ExpenseTrackerApiTests {
         assertThat(revision(asha)).isEqualTo(before + 7);
         asha.send("DELETE", "/api/targets/2026", null);
         assertThat(revision(asha)).isEqualTo(before + 8);
+        asha.addMine();
+        asha.addMine(); // the second time changes nothing
+        assertThat(revision(asha)).isEqualTo(before + 9);
+        asha.takeMineOut();
+        asha.takeMineOut();
+        assertThat(revision(asha)).isEqualTo(before + 10);
     }
 
     @Test
@@ -2031,6 +2157,16 @@ class ExpenseTrackerApiTests {
             .toList();
     }
 
+    /** Those who added the money at their brokers, such as "asha: Groww 14605.00 + 1500.25", with the shares before the cash. */
+    private static List<String> added(Response response) {
+        assertThat(response.status()).isEqualTo(200);
+        return response.body().get("added").valueStream()
+            .map(person -> nameOf(person.get("username")) + ": " + person.get("brokers").valueStream()
+                .map(broker -> broker.get("label").asString() + " " + inRupees(broker.get("shares")) + " + " + inRupees(broker.get("cash")))
+                .collect(Collectors.joining(", ")))
+            .toList();
+    }
+
     /** Whom the entries of a year belong to, in the order of {@link #entries}. */
     private static List<String> people(Browser browser, int year) {
         return Stream.of("expenses", "income")
@@ -2224,6 +2360,15 @@ class ExpenseTrackerApiTests {
 
         Response connectWithKey(String key, String secret) {
             return send("PUT", "/api/brokers/GROWW/key", Map.of("key", key, "secret", secret));
+        }
+
+        /** Adds the money at one's own brokers to the joint profile that is open. */
+        Response addMine() {
+            return send("PUT", "/api/contributions/mine", null);
+        }
+
+        Response takeMineOut() {
+            return send("DELETE", "/api/contributions/mine", null);
         }
 
         Response setOpeningBalance(String amount) {

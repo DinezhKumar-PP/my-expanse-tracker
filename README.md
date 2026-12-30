@@ -253,8 +253,12 @@ private.
   ledger can show the entries of one person, too.
 - Only the person who made the profile can invite and remove people, rename it and delete it. The others can leave
   whenever they want. What they entered stays, with their username.
-- The money at your own brokers is on its overview as well, but only you see it there, and it is not counted in it. Nobody
-  else gets to see that money or your tokens.
+- **Investments** on its overview is what all of you have together. Everyone has a colour, which is their part of each test
+  tube. Press a tube, or point at it, to see who has how much in it. The targets go by the same total.
+- The money at your own brokers is only in there once you press **Add mine**. The others then see how much you have at
+  which broker, but never your tokens. The three dots beside your name have **Take mine out**.
+- As long as you have not added any, you count with what you put into savings and investments according to this ledger.
+  Nobody counts with both, because most of what goes to a broker is written down as well.
 - There is room for 10 people in a joint profile, and you can make 10 of them.
 
 The demo account keeps one, **Home**, together with the sample user `priya.demo`.
@@ -274,6 +278,7 @@ the overview, each time you open the page or press **Refresh**.
   the balance it calls available. Mutual funds and US stocks are not counted. Shares you buy today are listed by the
   brokers from the next day, and a share without a price counts at what you paid for it.
 - These are investments, not income or spending: the ledger and what you kept stay as they are.
+- Nobody else sees any of it, unless you add it to a [joint profile](#joint-profiles).
 - When a broker does not answer, or its token has expired, the last known amount stays and counts as before, with the time
   it is from. The page tries again by itself, first after 20 seconds and then with longer and longer pauses.
 - Groww wants you to approve its API key every day, on the page where you made it. The overview has a link to it. When you
@@ -289,13 +294,14 @@ the overview, each time you open the page or press **Refresh**.
 ## Portfolio targets
 
 - Your portfolio is the money at the brokers you connected. As long as there are none, it is what you put into savings
-  and investments according to the ledger.
+  and investments according to the ledger. In a joint profile it is what all of you have together, and the rings have the
+  colour of each person.
 - A target is a number and a unit from the list next to it, which has thousands, lakhs and crores: 5 and lakhs make
   ₹5,00,000.
 - **Needed a month** is what is still missing, spread over the months that are left, with the current one.
-- **Your pace** is the average you put in per month, over the last 12 full months or since you began. The dots on the
-  ring show where it leads. That gives the verdict: **behind** if it is not enough to get there in time, **on track** if it
-  is, and **ahead** if it leads to a tenth more than the target or the target is reached already.
+- **Your pace** is the average you put in per month according to the ledger, over the last 12 full months or since you
+  began. The dots on the ring show where it leads. That gives the verdict: **behind** if it is not enough to get there in
+  time, **on track** if it is, and **ahead** if it leads to a tenth more than the target or the target is reached already.
 - Gains and losses to come are not counted.
 - There is one target for a future year at a time. On 1 January of that year it becomes the target for this year.
 - **Past years** keep their target and how it ended: **reached** or **missed**. This year's goes there by itself on
@@ -346,12 +352,12 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, and `brokers.js` reads the brokers. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, `brokers.js` reads the brokers, and `contributions.js` adds up what everyone in a joint profile has invested. |
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, those for the ledger's balance beside it in `ledger`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/src/site` | The website for those who are not logged in. `Visitors.jsx` shows it, or the form to log in (`#login`) or register (`#register`). `Site.jsx` puts its parts together, and `samples.js` has the made-up amounts in them. |
 | `frontend/public` | The app's icons, `sw.js`, which shows the notifications while the app is closed, and the newest Android app in `app`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `day.js` knows the four parts of the day, where the sun and the moon stand and how full the moon is. `sky.js` has the moment that the lake shows and the rings on its water, and `lamps.js` the lamps and fireflies. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers and their tokens, and `portfolio/` the targets and the history of their changes. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers, their tokens and what was added to joint profiles, and `portfolio/` the targets and the history of their changes. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
 | `android` | The Android app. `OpenActivity.java` opens the page in the window of `Page.java`, `Reminders.java` asks for the reminders and shows them, `UpdateActivity.java` gets a new version. In `frontend/src/android`, `channel.js` has what the page and the app say to each other, and `AndroidApp.jsx` offers a new version. |
