@@ -159,6 +159,17 @@ CREATE TABLE IF NOT EXISTS contributions (
     CONSTRAINT uk_contributions_member UNIQUE (profile_id, user_id)
 );
 
+-- Who lets a joint profile count with what they invest and keep in an average month, so that the others in it see these averages,
+-- too. They are worked out from that person's own ledger each time. A line comes and goes like those in the table before.
+CREATE TABLE IF NOT EXISTS shared_paces (
+    id         BIGINT    NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    profile_id BIGINT    NOT NULL,
+    user_id    BIGINT    NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_shared_paces_member FOREIGN KEY (profile_id, user_id) REFERENCES profile_members (profile_id, user_id) ON DELETE CASCADE,
+    CONSTRAINT uk_shared_paces_member UNIQUE (profile_id, user_id)
+);
+
 -- Browsers that show someone's reminders as notifications, as they signed up for them at their push service.
 CREATE TABLE IF NOT EXISTS reminder_devices (
     id          BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,

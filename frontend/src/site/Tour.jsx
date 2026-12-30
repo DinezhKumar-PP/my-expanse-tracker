@@ -21,7 +21,7 @@ const STOPS = [
   },
   {
     title: 'Know if you will make it',
-    text: 'Set a target for your investments. The ring shows how far you have come, and whether your pace gets you there.',
+    text: 'Set a target for your investments. The ring shows how far you have come, and your average month says when you get there.',
     Picture: GoalPicture,
   },
 ]

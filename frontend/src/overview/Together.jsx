@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { canBeRead, isInUse, lagOf, totalOf } from '../brokers.js'
 import { isFromToday, money, shortMoney, timeOrDay } from '../format.js'
 import { sumOf } from '../insights.js'
-import { membersOf } from '../profiles.js'
+import { whoSees } from '../profiles.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -37,11 +37,19 @@ export function RefreshMine({ together, brokers, onRefresh }) {
   return <Refresh brokers={brokers.list} areSamples={brokers.areSamples} asking={brokers.asking} onRefresh={onRefresh} />
 }
 
-/** The people with their colours. One's own brokers can be taken out again right here. */
-export function Whose({ together, brokers, onConnect, onShare }) {
+/**
+ * The people with their colours. One's own brokers can be taken out again right here, and so can one's average month.
+ * onTakeAveragesOut: undefined where there is none in the profile
+ */
+export function Whose({ together, brokers, onConnect, onShare, onTakeAveragesOut }) {
   const menuId = useId()
   const menu = useRef(null)
-  const canTakeOut = ({ isMe, hasAdded }) => isMe && hasAdded && !brokers.areSamples
+  const brokersAreIn = ({ isMe, hasAdded }) => isMe && hasAdded && !brokers.areSamples
+  const canTakeOut = (person) => brokersAreIn(person) || (person.isMe && onTakeAveragesOut !== undefined)
+  const choose = (action) => {
+    menu.current.hidePopover()
+    action()
+  }
   const hasNoBroker = brokers.list !== null && !brokers.list.some(isInUse)
   const connect = <button type="button" className="link" onClick={onConnect}>Connect a broker</button>
   return (
@@ -60,9 +68,14 @@ export function Whose({ together, brokers, onConnect, onShare }) {
       />
       {together.people.some(canTakeOut) && (
         <div ref={menu} id={menuId} popover="auto" className="edit-menu glass">
-          <button type="button" onClick={() => { menu.current.hidePopover(); onShare(false) }}>
-            <Icon name="close" />Take mine out
-          </button>
+          {together.people.some(brokersAreIn) && (
+            <button type="button" onClick={() => choose(() => onShare(false))}>
+              <Icon name="close" />Take {onTakeAveragesOut ? 'my investments' : 'mine'} out
+            </button>
+          )}
+          {onTakeAveragesOut && (
+            <button type="button" onClick={() => choose(onTakeAveragesOut)}><Icon name="close" />Take my averages out</button>
+          )}
         </div>
       )}
     </>
@@ -86,10 +99,8 @@ function wordsFor(profile, { people, total }, brokers, onConnect) {
   const me = people.find(({ isMe }) => isMe)
   const mine = brokers.list?.filter(({ readAt }) => readAt) ?? []
   if (me && !me.hasAdded && mine.length > 0) {
-    const others = membersOf(profile).filter((name) => name !== me.name)
-    const who = others.length === 0 ? 'everyone who joins sees' : others.length === 1 ? `${others[0]} sees` : 'the others see'
     const instead = me.putIn === 0 ? '' : `, and it counts instead of your ${money(me.putIn)} from this ledger`
-    return `Your ${money(Math.round(sumOf(mine.map(totalOf))))} is not in here yet. Once you add it, ${who} it, too${instead}.`
+    return `Your ${money(Math.round(sumOf(mine.map(totalOf))))} is not in here yet. Once you add it, ${whoSees(profile, me.name)} it, too${instead}.`
   }
   if (me?.hasAdded && mine.some(lagOf)) return <Details read={mine} onApprove={brokers.askOnReturn} onConnect={onConnect} />
   const keyed = brokers.list?.find(({ hasKey }) => hasKey)

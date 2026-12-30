@@ -42,7 +42,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").permitAll()
                 // All that a visitor in the demo account gets to see. The line after it closes the rest to them.
                 .requestMatchers(HttpMethod.GET, "/api/categories", "/api/years/**", "/api/expenses", "/api/income", "/api/monthly",
-                    "/api/targets", "/api/profiles", "/api/contributions").authenticated()
+                    "/api/targets", "/api/pace", "/api/profiles", "/api/contributions").authenticated()
                 .requestMatchers(visitors::mayOnlyLook).denyAll()
                 .anyRequest().authenticated())
             .csrf(CsrfConfigurer::spa)

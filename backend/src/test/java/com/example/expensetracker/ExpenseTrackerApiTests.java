@@ -153,6 +153,7 @@ class ExpenseTrackerApiTests {
         assertThat(visitor.get("/api/brokers").status()).isEqualTo(401);
         assertThat(visitor.connect("GROWW", BROKERS.newToken()).status()).isEqualTo(401);
         assertThat(visitor.get("/api/contributions").status()).isEqualTo(401);
+        assertThat(visitor.get("/api/pace").status()).isEqualTo(401);
         assertThat(visitor.changePassword(PASSWORD, "battery-staple").status()).isEqualTo(401);
     }
 
@@ -289,7 +290,7 @@ class ExpenseTrackerApiTests {
             assertThat(demo.get("/api/auth/me").body().get("lookOnly").asBoolean()).isTrue();
         }
         for (String open : List.of("/api/categories", "/api/years", "/api/expenses?year=2026", "/api/income?year=2026", "/api/targets",
-                "/api/profiles", "/api/monthly")) {
+                "/api/profiles", "/api/monthly", "/api/pace")) {
             assertThat(demo.get(open).status()).as(open).isEqualTo(200);
         }
         demo.open("Home");
@@ -315,6 +316,8 @@ class ExpenseTrackerApiTests {
                 demo.invite("somebody"),
                 demo.addMine(),
                 demo.takeMineOut(),
+                demo.addMyPace(),
+                demo.takeMyPaceOut(),
                 demo.changePassword(PASSWORD, "another " + PASSWORD),
                 demo.get("/api/brokers"),
                 demo.get("/api/%62rokers"),
@@ -1828,6 +1831,7 @@ class ExpenseTrackerApiTests {
                     ravi.setTarget(2026, "5"), ravi.setPastTarget(2025, "5", "5"),
                     ravi.send("DELETE", "/api/targets/2026", null),
                     ravi.get("/api/contributions"), ravi.addMine(), ravi.takeMineOut(),
+                    ravi.get("/api/pace"), ravi.addMyPace(), ravi.takeMyPaceOut(),
                     ravi.invite(newUsername()), ravi.send("DELETE", ravi.memberPath(meera.username), null),
                     ravi.send("PUT", "/api/profiles/" + asha.profile, Map.of("name", "Mine")),
                     ravi.send("DELETE", "/api/profiles/" + asha.profile, null))) {
@@ -2021,6 +2025,87 @@ class ExpenseTrackerApiTests {
         asha.takeMineOut();
         asha.takeMineOut();
         assertThat(revision(asha)).isEqualTo(before + 10);
+        asha.addMyPace();
+        asha.addMyPace();
+        assertThat(revision(asha)).isEqualTo(before + 11);
+        asha.takeMyPaceOut();
+        asha.takeMyPaceOut();
+        assertThat(revision(asha)).isEqualTo(before + 12);
+    }
+
+    @Test
+    void theAverageMonthIsThatOfTheLastTwelveFullOnes() {
+        Browser browser = loggedInBrowser(); // today is 10 March 2026
+        assertThat(browser.get("/api/pace").body().get("added")).isEmpty();
+        assertThat(browser.get("/api/pace").body().get("mine").isNull()).isTrue();
+        assertThat(paceOfLedger(browser)).isEqualTo("invests 0 in 0, keeps 0 in 0, 0 this month");
+
+        browser.addIncome("Salary", "500", "2026-03-01");
+        browser.addExpense("Rent", "HOUSING", "100.50", "2026-03-02");
+        browser.addExpense("SIP", "SAVINGS", "90", "2026-03-31");
+        browser.addExpense("Much later", "SAVINGS", "9999", "2026-04-01");
+        assertThat(paceOfLedger(browser)).isEqualTo("invests 90 in 0, keeps 399.5 in 0, 90 this month");
+
+        browser.addIncome("Bonus", "1000", "2025-12-31");
+        browser.addExpense("Rent", "HOUSING", "250", "2026-02-01");
+        assertThat(paceOfLedger(browser)).isEqualTo("invests 90 in 0, keeps 750 in 3, 90 this month"); // since December
+
+        browser.addExpense("SIP", "SAVINGS", "700", "2026-02-07");
+        browser.addExpense("Back again", "SAVINGS_OUT", "100", "2026-02-20");
+        assertThat(paceOfLedger(browser)).isEqualTo("invests 600 in 1, keeps 750 in 3, 90 this month");
+        browser.addExpense("SIP", "SAVINGS", "1200", "2025-03-01");
+        browser.addExpense("Too long ago", "SAVINGS", "9999", "2025-02-28");
+        browser.addExpense("Too long ago", "HOUSING", "9999", "2025-02-28");
+        assertThat(paceOfLedger(browser)).isEqualTo("invests 1800 in 12, keeps 750 in 3, 90 this month");
+    }
+
+    @Test
+    void theOthersInAJointProfileSeeAnAverageMonthOnceItIsAdded() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        Browser meera = loggedInBrowser("meera");
+        asha.addIncome("Salary", "1000", "2026-02-01");
+        asha.addExpense("Rent", "HOUSING", "400", "2026-02-03");
+        asha.addExpense("SIP", "SAVINGS", "300", "2026-02-05");
+        ravi.addExpense("Tea", "EATING_OUT", "20", "2026-03-01");
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        asha.invite(meera.username);
+        String join = "/api/profiles/" + asha.profile + "/join";
+        ravi.send("POST", join, null);
+        ravi.open("Home");
+        meera.profile = asha.profile; // she has not said yes
+        asha.addExpense("Curtains", "HOUSING", "100", "2026-01-10");
+
+        String ashas = "asha invests 300 in 1, keeps 600 in 1, 0 this month";
+        assertThat(paceOfLedger(ravi)).isEqualTo("invests 0 in 0, keeps -100 in 2, 0 this month");
+        assertThat(paceOf(ravi.get("/api/pace").body().get("mine"))).isEqualTo("invests 0 in 0, keeps -20 in 0, 0 this month");
+        assertThat("asha " + paceOf(asha.get("/api/pace").body().get("mine"))).isEqualTo(ashas);
+        assertThat(addedPaces(ravi.get("/api/pace"))).isEmpty();
+
+        long before = revision(ravi);
+        assertThat(addedPaces(asha.addMyPace())).containsExactly(ashas);
+        assertThat(addedPaces(asha.addMyPace())).containsExactly(ashas); // once is enough
+        assertThat(addedPaces(ravi.get("/api/pace"))).containsExactly(ashas);
+        assertThat(revision(ravi)).isEqualTo(before + 1);
+        assertThat(paceOfLedger(ravi)).isEqualTo("invests 0 in 0, keeps -100 in 2, 0 this month"); // that is told apart
+        assertThat(added(ravi.get("/api/contributions"))).isEmpty(); // what is at her brokers is another matter
+
+        for (Long somewhereElse : Arrays.asList(asha.profile, null)) { // in a ledger of one's own there is nobody to show it to
+            meera.profile = somewhereElse;
+            assertThat(meera.addMyPace().status()).isEqualTo(404);
+        }
+        assertThat(addedPaces(ravi.takeMyPaceOut())).containsExactly(ashas); // everyone only takes out their own
+        assertThat(addedPaces(asha.takeMyPaceOut())).isEmpty();
+        assertThat(revision(ravi)).isEqualTo(before + 2);
+
+        ravi.addMyPace();
+        assertThat(addedPaces(asha.get("/api/pace"))).containsExactly("ravi invests 0 in 0, keeps -20 in 0, 0 this month");
+        ravi.send("DELETE", ravi.memberPath(ravi.username), null); // he leaves, and comes back without it
+        assertThat(addedPaces(asha.get("/api/pace"))).isEmpty();
+        asha.invite(ravi.username);
+        ravi.send("POST", join, null);
+        assertThat(addedPaces(ravi.get("/api/pace"))).isEmpty();
     }
 
     @Test
@@ -2304,6 +2389,24 @@ class ExpenseTrackerApiTests {
         assertThat(broker.get("cash").decimalValue()).isEqualByComparingTo(cash);
     }
 
+    private static String paceOfLedger(Browser browser) {
+        return paceOf(browser.get("/api/pace").body().get("ledger"));
+    }
+
+    /** "asha invests 300 in 1, keeps 600 in 1, 0 this month": the totals, and in how many full months */
+    private static List<String> addedPaces(Response paces) {
+        return paces.body().get("added").valueStream()
+            .map(item -> item.get("username").asString().replaceFirst("-.*", "") + " " + paceOf(item.get("pace")))
+            .toList();
+    }
+
+    private static String paceOf(JsonNode pace) {
+        JsonNode invested = pace.get("invested");
+        JsonNode kept = pace.get("kept");
+        return "invests %s in %d, keeps %s in %d, %s this month".formatted(plain(invested.get("total")), invested.get("months").asInt(),
+            plain(kept.get("total")), kept.get("months").asInt(), plain(pace.get("soFar")));
+    }
+
     private static BigDecimal openingBalance(Browser browser, int year) {
         return browser.get("/api/years/" + year).body().get("openingBalance").decimalValue();
     }
@@ -2437,6 +2540,15 @@ class ExpenseTrackerApiTests {
 
         Response takeMineOut() {
             return send("DELETE", "/api/contributions/mine", null);
+        }
+
+        /** Lets the joint profile that is open count with one's own average month. */
+        Response addMyPace() {
+            return send("PUT", "/api/pace/mine", null);
+        }
+
+        Response takeMyPaceOut() {
+            return send("DELETE", "/api/pace/mine", null);
         }
 
         Response setOpeningBalance(String amount) {

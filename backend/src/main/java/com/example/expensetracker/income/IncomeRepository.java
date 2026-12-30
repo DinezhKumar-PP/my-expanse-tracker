@@ -18,6 +18,10 @@ public interface IncomeRepository extends JpaRepository<Income, Long> {
     record YearIncome(int year, BigDecimal total) {
     }
 
+    /** @param month from 1 to 12 */
+    record MonthIncome(int year, int month, BigDecimal total) {
+    }
+
     Optional<Income> findByIdAndProfileId(Long id, Long profileId);
 
     /** The date of the latest income, leaving out what is dated later than the given day. */
@@ -37,6 +41,13 @@ public interface IncomeRepository extends JpaRepository<Income, Long> {
         from Income i
         where i.profileId = :profileId and i.receivedOn between :from and :to""")
     BigDecimal total(Long profileId, LocalDate from, LocalDate to);
+
+    @Query("""
+        select year(i.receivedOn), month(i.receivedOn), sum(i.amount)
+        from Income i
+        where i.profileId = :profileId and i.receivedOn between :from and :to
+        group by year(i.receivedOn), month(i.receivedOn)""")
+    List<MonthIncome> totalsByMonth(Long profileId, LocalDate from, LocalDate to);
 
     @Query("select year(i.receivedOn), sum(i.amount) from Income i where i.profileId = :profileId group by year(i.receivedOn)")
     List<YearIncome> totalsByYear(Long profileId);

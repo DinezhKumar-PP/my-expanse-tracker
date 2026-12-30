@@ -65,6 +65,12 @@ const GREETINGS = { morning: 'Good morning', afternoon: 'Good afternoon', evenin
 const WELCOME_TO_THE_DEMO = { text: 'This is a demo. Look around, nothing here can be changed.', icon: 'search' }
 const UPDATED = { text: 'This is the new version of the app.', icon: 'refresh' }
 
+/** What of their own someone can add to a joint profile: the money at their brokers, and their average month. */
+const SHARED = {
+  contributions: { words: 'investments', add: api.addMyBrokers, takeOut: api.takeMyBrokersOut },
+  pace: { words: 'averages', add: api.addMyPace, takeOut: api.takeMyPaceOut },
+}
+
 /** What MonthlyDialogs shows for a notification: the payment it is about, or all of the month if it is about more than one. */
 const dialogFor = ({ month, payment }) => (payment ? { action: 'payment', id: payment, month, isFromList: true } : { action: 'list', month })
 
@@ -113,15 +119,15 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     async function load() {
       const asking = api.profiles()
       if (opened) await asking // first, so that what the others write down meanwhile is seen as a change of this revision
-      const [latest, categories, years, summary, previous, entries, entriesBefore, targets, items, contributions] = await Promise.all([
+      const [latest, categories, years, summary, previous, entries, entriesBefore, targets, items, pace, contributions] = await Promise.all([
         asking, api.categories(), api.years(opened), api.yearSummary(opened, year), api.yearSummary(opened, year - 1),
         api.entries(opened, year), api.entries(opened, year - 1), api.targets(opened),
-        api.monthly(opened), opened && api.contributions(opened),
+        api.monthly(opened), api.pace(opened), opened && api.contributions(opened),
       ])
       if (outdated) return
       const profile = latest.profiles.find(({ id }) => id === opened) ?? latest.profiles[0]
       onLoaded(latest)
-      setData({ profile, categories, years, summary, previous, entries, entriesBefore, ...targets, monthly: items, contributions })
+      setData({ profile, categories, years, summary, previous, entries, entriesBefore, ...targets, monthly: items, pace, contributions })
       setFailed(false)
     }
     load().catch((error) => {
@@ -323,22 +329,23 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     touchWater()
   }
 
-  /** Adds the money that the user has at brokers to the joint profile, or takes it out again. */
-  async function share(isIn) {
+  /** Adds something of the user's own to the joint profile, or takes it out again. kind: one of SHARED */
+  async function share(kind, isIn) {
     const { id, name } = profile
+    const { words, add, takeOut } = SHARED[kind]
     try {
-      const contributions = await (isIn ? api.addMyBrokers(id) : api.takeMyBrokersOut(id))
-      setData((loaded) => (loaded.profile.id === id ? { ...loaded, contributions } : loaded))
+      const latest = await (isIn ? add(id) : takeOut(id))
+      setData((loaded) => (loaded.profile.id === id ? { ...loaded, [kind]: latest } : loaded))
     } catch (error) {
       if (error.status === 401) onSessionEnded()
       else setMessage({ text: 'That didn’t work. Try again in a moment.', icon: 'close' })
       return
     }
     if (isIn) {
-      setMessage({ text: `Added your investments. Everyone in ${name} sees them now.` })
+      setMessage({ text: `Added your ${words}. Everyone in ${name} sees them now.` })
       throwCoins()
     } else {
-      setMessage({ text: 'Took your investments out. Only you see them now.', icon: 'person' })
+      setMessage({ text: `Took your ${words} out. Only you see them now.`, icon: 'person' })
       touchWater()
     }
   }
@@ -504,7 +511,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               onRefresh={() => brokers.ask()}
               onConnect={() => setOptions('investments')}
               together={together}
-              onShare={share}
+              onShare={(isIn) => share('contributions', isIn)}
               profile={profile}
               isAlone={isAlone}
               onPeople={() => setCircle({ action: 'people', id: profile.id })}
@@ -573,9 +580,11 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               past={pastTargets}
               history={data.targetHistory}
               portfolio={portfolio}
+              paces={data.pace}
               brokers={brokers}
               onRefresh={() => brokers.ask()}
-              onShare={share}
+              onShare={(isIn) => share('contributions', isIn)}
+              onSharePace={(isIn) => share('pace', isIn)}
               profile={profile}
               isAlone={isAlone}
               onSet={(wanted) => setAim({ action: 'set', ...wanted, profile })}

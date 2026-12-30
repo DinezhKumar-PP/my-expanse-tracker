@@ -2,14 +2,13 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import * as api from '../api.js'
 import { amountIn, inUnits, money, thisYear } from '../format.js'
-import { now, progressOf } from '../targets.js'
+import { arrivalInWords, earlyInWords, monthAfter, now, progressOf, USUALLY_AHEAD } from '../targets.js'
 import Icon from '../ui/Icon.jsx'
 import UnitField from './UnitField.jsx'
 import YearChoice from './YearChoice.jsx'
 import './portfolio.css'
 
 const LAST_YEAR = 2100
-const USUALLY_AHEAD = 4 // years
 
 /** Sets the target for this year or, with isLater, for a year of one's choice after it. The backend decides what is valid. */
 export default function TargetForm({ profile, target, isLater, portfolio, onSaved, onCancel, onSessionEnded }) {
@@ -61,10 +60,15 @@ export default function TargetForm({ profile, target, isLater, portfolio, onSave
   )
 }
 
-/** What it takes to reach a target, while it is being typed. */
+/** What it takes to reach a target, and when that is likely to be, while it is being typed. */
 function hintFor(target, { worth, pace }) {
+  const today = now()
   if (!target.amount) return `You have ${money(Math.round(worth))} now.`
-  const { toGo, perMonth, months } = progressOf(target, worth, pace, now())
+  const { toGo, perMonth, months, ways } = progressOf(target, worth, pace, today)
   if (toGo === 0) return `You have ${money(Math.round(worth))} now, so you are there already.`
-  return `It takes ${money(Math.ceil(perMonth))} ${months === 1 ? 'more this month' : 'a month from now on'}.`
+  const needed = `It takes ${money(Math.ceil(perMonth))} ${months === 1 ? 'more this month' : 'a month from now on'}.`
+  const way = ways.find(({ after }) => after !== null)
+  if (!way) return needed
+  const how = way.kind === 'invested' ? 'With what you usually invest' : 'If you invest all that you usually keep'
+  return `${needed} ${how}, you are there ${arrivalInWords(monthAfter(today, way.after), today)}, ${earlyInWords(way.early)}.`
 }

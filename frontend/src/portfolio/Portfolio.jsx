@@ -1,46 +1,72 @@
 import { motion } from 'motion/react'
-import { money } from '../format.js'
+import { useState } from 'react'
+import { money, signed } from '../format.js'
 import { BrokerVials, Details } from '../overview/Invested.jsx'
 import { LiquidRing } from '../overview/KeptRing.jsx'
 import { AddMine, Places, RefreshMine, Whose, Words } from '../overview/Together.jsx'
 import { Parts } from '../overview/Vials.jsx'
 import { daysOf } from '../period.js'
-import { arrivalInWords, now, percentInWords, percentOf, progressOf, timeLeft } from '../targets.js'
+import { whoSees } from '../profiles.js'
+import { now, paceOf, percentInWords, percentOf, progressOf, timeLeft, USUALLY_AHEAD, waysUntil } from '../targets.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, DECK } from '../ui/motion.js'
+import Estimate, { EstimateFor } from './Estimate.jsx'
 import History from './History.jsx'
 import PastYears from './PastYears.jsx'
 import Verdict from './Verdict.jsx'
 import './portfolio.css'
 
 /**
- * What the investments should be worth at the end of this year and of a later one, how far they have come, and what became of
- * the targets of past years. In a joint profile it is what everyone has together.
+ * What the investments should be worth at the end of this year and of a later one, how far they have come, when they are likely to
+ * get there, and what became of the targets of past years. In a joint profile it is what everyone has together.
+ * paces: what the backend knows of an average month, as api.js describes it
  */
 export default function Portfolio({
-  targets, past, history, portfolio, brokers, onRefresh, onConnect, onShare, profile, isAlone, onSet, onPast, onDeletePast,
+  targets, past, history, portfolio, paces, brokers, onRefresh, onConnect, onShare, onSharePace, profile, isAlone, onSet, onPast,
+  onDeletePast,
 }) {
   const today = now()
   const current = targets.find(({ year }) => year === today.year)
   const later = targets.find(({ year }) => year > today.year)
+  const me = portfolio.together?.people.find(({ isMe }) => isMe)?.name
+  const own = paces.mine && {
+    ...paceOf({ ledger: paces.mine, added: [] }),
+    name: me,
+    isIn: paces.added.some(({ username }) => username === me),
+    onShare: onSharePace,
+  }
+  const isAdvised = own && !own.isIn && !brokers.areSamples && (own.invested.usual > 0 || own.kept.usual > 0)
+  const { pace } = portfolio
+  let note = basisOf(portfolio, paces.added.map(({ username }) => (username === me ? 'you' : username)))
+  if (pace.invested.usual <= 0 && pace.kept.usual <= 0) {
+    note = isAdvised
+      ? 'Add your averages above, and what you invest and keep yourself counts, too.'
+      : 'This changes as soon as something is invested, or left over at the end of a month.'
+  }
   return (
     <motion.div className="portfolio" variants={DECK} initial="hidden" animate="shown" exit="gone">
       {portfolio.together
-        ? <WorthTogether {...{ profile, together: portfolio.together, brokers, onRefresh, onConnect, onShare }} />
+        ? <WorthTogether {...{ profile, together: portfolio.together, own, brokers, onRefresh, onConnect, onShare }} />
         : <Worth portfolio={portfolio} brokers={brokers} onConnect={onConnect} />}
       {current
-        ? <Target name="This year" target={current} portfolio={portfolio} today={today} onSet={() => onSet({ target: current })} />
+        ? <Target name="This year" target={current} {...{ portfolio, today, note }} onSet={() => onSet({ target: current })} />
         : (
-          <NoTarget name="This year" title={today.year} onSet={() => onSet({ target: null })}>
+          <NoTarget name="This year" title={today.year} year={today.year} {...{ portfolio, today, note }} onSet={() => onSet({ target: null })}>
             What should your investments be worth at the end of {today.year}?
           </NoTarget>
         )}
       {later
-        ? <Target name="Future year" target={later} portfolio={portfolio} today={today} onSet={() => onSet({ target: later, isLater: true })} />
+        ? <Target name="Future year" target={later} {...{ portfolio, today, note }} onSet={() => onSet({ target: later, isLater: true })} />
         : (
-          <NoTarget name="Future year" title="And later?" onSet={() => onSet({ target: null, isLater: true })}>
+          <NoTarget
+            name="Future year"
+            title="And later?"
+            year={today.year + USUALLY_AHEAD}
+            {...{ portfolio, today, note }}
+            onSet={() => onSet({ target: null, isLater: true })}
+          >
             Pick a year further ahead, and what your investments should be worth by then.
           </NoTarget>
         )}
@@ -49,6 +75,18 @@ export default function Portfolio({
       <History history={history} portfolio={portfolio} past={past} today={today} withNames={!isAlone} />
     </motion.div>
   )
+}
+
+/** Where the averages come from. added: whose own ledgers count besides the joint one */
+function basisOf({ pace: { invested, kept }, together }, added) {
+  const months = Math.max(invested.months, kept.months)
+  const isSame = invested.months === kept.months || invested.usual === 0
+  const span = months === 0
+    ? 'Going by this month so far'
+    : months === 1 ? 'Going by last month' : `Averages of ${isSame ? 'the last' : 'up to'} ${months} months`
+  if (!together) return `${span}, from your ledger.`
+  const names = added.length > 1 ? `${added.slice(0, -1).join(', ')} and ${added.at(-1)}` : added[0]
+  return `${span}, from this ledger${names ? ` and from what ${names} added` : ''}.`
 }
 
 /** What both targets are measured by. */
@@ -73,8 +111,9 @@ function Worth({ portfolio: { worth, read }, brokers, onConnect }) {
   )
 }
 
-/** The same in a joint profile, with a colour for everyone who has a part in it. */
-function WorthTogether(props) {
+/** The same in a joint profile, with a colour for everyone who has a part in it. own: one's average month, and whether it is in */
+function WorthTogether({ own, ...props }) {
+  const isVisitor = props.brokers.areSamples
   return (
     <Card className="worth" aria-labelledby="worth-heading">
       <div>
@@ -83,19 +122,48 @@ function WorthTogether(props) {
           <RefreshMine {...props} />
         </div>
         <p className="worth-total"><Counter value={Math.round(props.together.total)} /></p>
-        <Whose {...props} />
+        <Whose {...props} onTakeAveragesOut={own?.isIn && !isVisitor ? () => own.onShare(false) : undefined} />
         <Words {...props} />
         <AddMine {...props} />
+        {own && !own.isIn && !isVisitor && (own.invested.usual !== 0 || own.kept.usual !== 0) && <AddAverages {...props} own={own} />}
       </div>
       <Places {...props} />
     </Card>
   )
 }
 
-function Target({ name, target, portfolio: { worth, together, pace }, today, onSet }) {
+/** The others see nothing of one's own ledger, so everyone adds their average month for themselves. */
+function AddAverages({ profile, own }) {
+  const [busy, setBusy] = useState(false)
+  const inBold = ({ usual }) => <strong>{signed(Math.round(usual))}</strong>
+
+  async function add() {
+    setBusy(true)
+    await own.onShare(true)
+    setBusy(false)
+  }
+
+  return (
+    <div className="add-averages">
+      <p className="note">
+        {Math.max(own.invested.months, own.kept.months) > 0
+          ? <>In an average month you invest {inBold(own.invested)} and keep {inBold(own.kept)}</>
+          : <>This month you invested {inBold(own.invested)} and kept {inBold(own.kept)} so far</>}
+        , according to your own ledger. The estimates don’t count that yet. Once you add it, {whoSees(profile, own.name)} both amounts,
+        too.
+      </p>
+      <button type="button" className="button wide" disabled={busy} onClick={add}>
+        <Icon name="plus" />{busy ? 'Adding…' : 'Add my averages'}
+      </button>
+    </div>
+  )
+}
+
+/** note: where the averages come from that the estimate goes by, or what to do if they lead nowhere */
+function Target({ name, target, portfolio: { worth, together, pace }, today, note, onSet }) {
   const { year, amount } = target
   const progress = progressOf(target, worth, pace, today)
-  const { share, toGo, months, perMonth, expected, verdict } = progress
+  const { share, toGo, expected, verdict } = progress
   const reached = toGo === 0
   const { all, begun } = daysOf({ year: today.year })
   const id = `target-${year}`
@@ -116,10 +184,15 @@ function Target({ name, target, portfolio: { worth, together, pace }, today, onS
         <dl className="stats">
           <Fact name={reached ? 'Above the target' : 'Still to go'}><Counter value={reached ? Math.floor(worth - amount) : Math.ceil(toGo)} /></Fact>
           <Fact name="Time left">{timeLeft(year, today, all - begun)}</Fact>
-          {!reached && <Fact name={months === 1 ? 'Needed this month' : 'Needed a month'}><Counter value={Math.ceil(perMonth)} /></Fact>}
-          {!reached && <Fact name="Your pace a month"><Counter value={Math.round(pace.usual)} format={signed} /></Fact>}
         </dl>
-        <p className="target-outlook"><Outlook amount={amount} progress={progress} pace={pace} today={today} isJoint={together !== undefined} /></p>
+        {reached
+          ? <p className="target-outlook">You are there. Time for a higher target?</p>
+          : (
+            <Estimate year={year} progress={progress} today={today}>
+              {verdict === 'Behind' && pace.invested.usual > 0 && `With what you invest it will be ${money(Math.round(expected))} by then. `}
+              {note}
+            </Estimate>
+          )}
         <button type="button" className="button wide" onClick={onSet}><Icon name="pencil" />Change target</button>
       </div>
     </Card>
@@ -128,19 +201,9 @@ function Target({ name, target, portfolio: { worth, together, pace }, today, onS
 
 const Fact = ({ name, children }) => <div><dt>{name}</dt><dd>{children}</dd></div>
 
-/** Where the usual pace leads. It is that of the ledger, and in a joint profile not everybody may write down there what they invest. */
-function Outlook({ amount, progress: { toGo, expected, arrival }, pace, today, isJoint }) {
-  if (toGo === 0) return 'You are there. Time for a higher target?'
-  if (arrival) return <>At your pace you get there <strong>{arrivalInWords(arrival, today)}</strong>.</>
-  if (pace.usual > 0) return <>At your pace it will be <strong>{money(Math.round(expected))}</strong> by then, {money(Math.ceil(amount - expected))} short.</>
-  if (pace.isUnknown) return null
-  if (pace.usual < 0) return 'Lately more was taken out of your investments than put in.'
-  return isJoint
-    ? 'No savings or investments were written down in this ledger lately, so there is no pace to go by.'
-    : 'Nothing was put into your investments lately, so you get no closer.'
-}
-
-function NoTarget({ name, title, onSet, children }) {
+/** year: the one that the estimate is for. Without anything in the ledger or at a broker there is none. */
+function NoTarget({ name, title, year, portfolio: { worth, pace }, today, note, onSet, children }) {
+  const ways = waysUntil(year, worth, pace, today)
   const id = `no-target-${title}`
   return (
     <Card className="target" aria-labelledby={id}>
@@ -150,7 +213,10 @@ function NoTarget({ name, title, onSet, children }) {
           <p className="note">{name}</p>
           <h2 id={id}>{title}</h2>
         </div>
-        <p className="target-outlook">{children}</p>
+        <div className="target-outlook">
+          <p>{children}</p>
+          {(worth > 0 || ways.some(({ usual }) => usual !== 0)) && <EstimateFor year={year} worth={worth} ways={ways}>{note}</EstimateFor>}
+        </div>
         <button type="button" className="button wide warm" onClick={onSet}><Icon name="plus" />Set target</button>
       </div>
     </Card>
@@ -161,7 +227,7 @@ const RADIUS = 75.5 // of the ring, in a drawing that is 200 wide
 const STEP = 1 / 40 // of the way round, from one light to the next
 const END = 0.96 // the last place before the liquid's round beginning
 
-/** The way to a target, once round. Lights go on ahead to where the usual pace leads. parts: who has how much, or undefined. */
+/** The way to a target, once round. Lights go on ahead to where it is expected to be. parts: who has how much, or undefined. */
 function TargetRing({ share, expected, parts }) {
   const percent = percentOf(share)
   const last = Math.min(expected, END)
@@ -192,5 +258,3 @@ function TargetRing({ share, expected, parts }) {
     </LiquidRing>
   )
 }
-
-const signed = (amount) => (amount < 0 ? `-${money(-amount)}` : money(amount))

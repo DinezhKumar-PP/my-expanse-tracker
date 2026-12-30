@@ -1,22 +1,29 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrivalInWords, paceOf, pastTargetsOf, percentOf, progressOf, putIn, storiesOf, timeLeft, worthIn } from './targets.js'
+import {
+  arrivalInWords, earlyInWords, monthAfter, paceOf, pastTargetsOf, percentOf, progressOf, putIn, storiesOf, timeLeft, waysUntil, worthIn,
+} from './targets.js'
 
-const put = (date, amount) => ({ type: 'investment', date, amount })
-const took = (date, amount) => ({ type: 'withdrawal', date, amount })
+/** What is usual in a month: this much is invested, and this much is kept. */
+const usually = (invested, kept = 0, soFar = 0) => ({ invested: { usual: invested, months: 12 }, kept: { usual: kept, months: 12 }, soFar })
 const december = { year: 2026, month: 12, day: 26 }
 const march = { year: 2026, month: 3, day: 10 }
 
-test('the usual pace is the average of the last 12 full months', () => {
-  const entriesBefore = [put('2025-02-07', 9999), put('2025-03-07', 1200), put('2025-12-07', 600)]
-  const entries = [put('2026-02-07', 700), took('2026-02-20', 100), put('2026-03-02', 50), { type: 'expense', date: '2026-02-01', amount: 80 }]
-  assert.deepEqual(paceOf({ entriesBefore, entries }, 3), { usual: 200, soFar: 50 })
+/** As the backend tells it: the totals, and of how many full months. */
+const pace = ([invested, investedIn], [kept, keptIn], soFar = 0) =>
+  ({ invested: { total: invested, months: investedIn }, kept: { total: kept, months: keptIn }, soFar })
+
+test('the average month is the total by the number of months, or the current one as long as there is no other', () => {
+  assert.deepEqual(paceOf({ ledger: pace([2400, 12], [750, 3], 50.5), added: [] }),
+    { invested: { usual: 200, months: 12 }, kept: { usual: 250, months: 3 }, soFar: 50.5 })
+  assert.deepEqual(paceOf({ ledger: pace([90, 0], [400.5, 0], 90), added: [] }),
+    { invested: { usual: 90, months: 0 }, kept: { usual: 400.5, months: 0 }, soFar: 90 })
 })
 
-test('months before the first time do not slow the pace down', () => {
-  assert.deepEqual(paceOf({ entriesBefore: [], entries: [put('2026-10-07', 300), put('2026-12-07', 90)] }, 12), { usual: 150, soFar: 90 })
-  assert.deepEqual(paceOf({ entriesBefore: [], entries: [put('2026-12-07', 90)] }, 12), { usual: 90, soFar: 90 })
-  assert.deepEqual(paceOf({ entriesBefore: [], entries: [] }, 1), { usual: 0, soFar: 0 })
+test('what people added to a joint profile comes on top of its own ledger', () => {
+  const added = [{ username: 'asha', pace: pace([300, 1], [6000, 12], 100) }, { username: 'ravi', pace: pace([20, 0], [90, 0], 20) }]
+  assert.deepEqual(paceOf({ ledger: pace([0, 0], [-400, 2]), added }),
+    { invested: { usual: 320, months: 1 }, kept: { usual: 390, months: 12 }, soFar: 120 })
 })
 
 test('what was put in counts up to this year', () => {
@@ -39,37 +46,64 @@ test('past years are measured by what was entered, or else by the ledger', () =>
 })
 
 test('a target is as far away as the months that are left', () => {
-  const thisYear = progressOf({ year: 2026, amount: 400000 }, 336200, { usual: 4000, soFar: 4000 }, december)
-  assert.deepEqual(thisYear, { share: 0.8405, toGo: 63800, months: 1, perMonth: 63800, expected: 336200, arrival: null, verdict: 'Behind' })
+  const { ways, ...thisYear } = progressOf({ year: 2026, amount: 400000 }, 336200, usually(4000, 20000, 4000), december)
+  assert.deepEqual(thisYear, { share: 0.8405, toGo: 63800, months: 1, perMonth: 63800, expected: 336200, verdict: 'Behind' })
+  assert.deepEqual(ways, [
+    { kind: 'invested', usual: 4000, expected: 336200, after: 16, early: -16 },
+    { kind: 'kept', usual: 20000, expected: 352200, after: 3, early: -3 }, // 16,000 more this month, and then three times 20,000
+  ])
 
-  const later = progressOf({ year: 2030, amount: 1000000 }, 336200, { usual: 4000, soFar: 4000 }, december)
-  assert.deepEqual([later.toGo, later.months, later.expected, later.arrival], [663800, 49, 528200, null])
+  const later = progressOf({ year: 2030, amount: 1000000 }, 336200, usually(4000, 0, 4000), december)
+  assert.deepEqual([later.toGo, later.months, later.expected], [663800, 49, 528200])
   assert.equal(Math.ceil(later.perMonth), 13547)
 })
 
-test('the pace says when a target is reached, with what still comes this month', () => {
-  const pace = { usual: 100, soFar: 40 }
-  const arrival = (amount, year = 2027) => progressOf({ year, amount }, 1000, pace, march).arrival
-  assert.deepEqual(arrival(1060), { year: 2026, month: 3 })
-  assert.deepEqual(arrival(1061), { year: 2026, month: 4 })
-  assert.deepEqual(arrival(1960), { year: 2026, month: 12 })
-  assert.deepEqual(arrival(1960.01), { year: 2027, month: 1 })
-  assert.deepEqual(arrival(1960, 2026), { year: 2026, month: 12 }) // just in time
-  assert.equal(arrival(1960.01, 2026), null)
-  assert.equal(arrival(1000), null) // it is there already
+test('what it is likely to be at the end of a year is known without a target, too', () => {
+  const expected = (year, worth, pace) => waysUntil(year, worth, pace, december).map((way) => way.expected)
+  assert.deepEqual(expected(2026, 1000, usually(100, 250, 40)), [1060, 1210])
+  assert.deepEqual(expected(2030, 1000, usually(100, 250, 40)), [5860, 13210]) // 48 more months
+  assert.deepEqual(expected(2030, 1000, usually(0, -84000)), [1000, 1000])
+  assert.deepEqual(expected(2027, -300, usually(-50, 10)), [0, 130]) // more was taken out than put in
 })
 
-test('without a pace, and with more taken out than put in, nothing is expected', () => {
-  for (const usual of [0, -50]) {
-    const { expected, arrival, toGo, verdict } = progressOf({ year: 2030, amount: 1000 }, 200, { usual, soFar: 0 }, march)
-    assert.deepEqual([expected, arrival, toGo, verdict], [200, null, 800, 'Behind'])
+test('it is reached with what still comes this month, and then with what is usual', () => {
+  const arrival = (amount, year = 2027) => {
+    const [{ after, early }] = progressOf({ year, amount }, 1000, usually(100, 0, 40), march).ways
+    const { month, ...when } = monthAfter(march, after)
+    return [when.year, month, early]
   }
-  assert.deepEqual(progressOf({ year: 2026, amount: 1000 }, -300, { usual: 0, soFar: 0 }, december).toGo, 1000)
+  assert.deepEqual(arrival(1060), [2026, 3, 21])
+  assert.deepEqual(arrival(1061), [2026, 4, 20])
+  assert.deepEqual(arrival(1960), [2026, 12, 12])
+  assert.deepEqual(arrival(1960.01), [2027, 1, 11])
+  assert.deepEqual(arrival(1960, 2026), [2026, 12, 0])
+  assert.deepEqual(arrival(1960.01, 2026), [2027, 1, -1])
+})
+
+test('a third of a rupee more or less does not move it by a month', () => {
+  // 59,500 in 12 months are 4,958.33 in one, and 48 of these are exactly what is still to go
+  const target = { year: 2030, amount: 400000 }
+  const { ways, verdict } = progressOf(target, 162000, paceOf({ ledger: pace([59500, 12], [0, 0], 5000), added: [] }), december)
+  assert.deepEqual([ways[0].after, ways[0].early, verdict], [48, 0, 'On track'])
+})
+
+test('if nothing is left over in a month, or more is taken out than put in, it leads nowhere', () => {
+  for (const usual of [0, -50]) {
+    const { expected, toGo, verdict, ways } = progressOf({ year: 2030, amount: 1000 }, 200, usually(usual, usual), march)
+    assert.deepEqual([expected, toGo, verdict], [200, 800, 'Behind'])
+    assert.deepEqual(ways.map(({ after, early }) => [after, early]), [[null, null], [null, null]])
+  }
+  assert.equal(progressOf({ year: 2026, amount: 1000 }, -300, usually(0), december).toGo, 1000)
+})
+
+test('what is more than fifty years away has no date', () => {
+  const after = (amount) => progressOf({ year: 2030, amount }, 0, usually(10, 0, 10), march).ways[0].after
+  assert.deepEqual([after(6000), after(6000.01)], [600, null])
 })
 
 test('a target that was passed has nothing to go', () => {
-  const { share, toGo, perMonth, arrival } = progressOf({ year: 2026, amount: 1000 }, 1500, { usual: 10, soFar: 0 }, march)
-  assert.deepEqual([share, toGo, perMonth, arrival], [1.5, 0, 0, null])
+  const { share, toGo, perMonth, verdict } = progressOf({ year: 2026, amount: 1000 }, 1500, usually(10), march)
+  assert.deepEqual([share, toGo, perMonth, verdict], [1.5, 0, 0, 'Ahead'])
 })
 
 test('100% is only there once a target is reached', () => {
@@ -83,6 +117,11 @@ test('the time left is told in days, months or years', () => {
   assert.equal(timeLeft(2027, { year: 2026, month: 11, day: 20 }), '1 year 1 month')
 })
 
+test('how much earlier or later it is than the end of the year is told in years and months', () => {
+  assert.deepEqual([0, 1, 30, -4, -12].map(earlyInWords),
+    ['just in time', '1 month early', '2 years 6 months early', '4 months late', '1 year late'])
+})
+
 test('the month of arrival names its year only when that is a later one', () => {
   assert.deepEqual(
     [{ year: 2026, month: 3 }, { year: 2026, month: 8 }, { year: 2029, month: 8 }].map((when) => arrivalInWords(when, march)),
@@ -90,15 +129,13 @@ test('the month of arrival names its year only when that is a later one', () => 
   )
 })
 
-test('the verdict says where the pace leads until the end of the year', () => {
-  const verdict = (amount, { worth = 1000, year = 2026, pace = { usual: 100, soFar: 100 } } = {}) =>
-    progressOf({ year, amount }, worth, pace, march).verdict // 9 more months: the pace leads to 1900
+test('the verdict says where it leads until the end of the year if as much is invested as usual', () => {
+  const verdict = (amount, { worth = 1000, year = 2026 } = {}) =>
+    progressOf({ year, amount }, worth, usually(100, 5000, 100), march).verdict // 9 more months lead to 1900
   assert.deepEqual([2500, 1900.01, 1900, 1800, 1728].map((amount) => verdict(amount)), ['Behind', 'Behind', 'On track', 'On track', 'On track'])
   assert.deepEqual([1900 / 1.1, 1500, 1000, 10].map((amount) => verdict(amount)), ['Ahead', 'Ahead', 'Ahead', 'Ahead'])
   assert.equal(verdict(2500, { year: 2027 }), 'Ahead') // with a year more
   assert.equal(verdict(1500, { year: 2025 }), 'Behind') // that year is over
-  const isUnknown = { usual: 0, soFar: 0, isUnknown: true }
-  assert.deepEqual([verdict(1001, { pace: isUnknown }), verdict(1000, { pace: isUnknown })], [null, 'Ahead'])
 })
 
 test('the history is told target by target', () => {

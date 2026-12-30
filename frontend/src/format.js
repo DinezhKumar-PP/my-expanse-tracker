@@ -28,6 +28,9 @@ export function figure(paise, withPaise) {
   return (withPaise ? twoDecimals : noDecimals).format(paise / 100)
 }
 
+/** "-₹400" for what is less than nothing. */
+export const signed = (amount) => (amount < 0 ? `-${money(-amount)}` : money(amount))
+
 /** The amount in what someone typed, such as "₹1,24,000", or null if there is none. */
 export function amountFrom(text) {
   const digits = text.replace(/[₹,\s]/g, '')

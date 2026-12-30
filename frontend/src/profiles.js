@@ -51,6 +51,13 @@ export function colorOf({ members }, username) {
   return COLORS[members.findIndex((member) => member.username === username)] ?? NO_LONGER_IN_IT
 }
 
+/** "ravi sees", "the others see" or "everyone who joins sees": who gets to see what someone adds of their own. */
+export function whoSees(profile, username) {
+  const others = membersOf(profile).filter((name) => name !== username)
+  if (others.length === 0) return 'everyone who joins sees'
+  return others.length === 1 ? `${others[0]} sees` : 'the others see'
+}
+
 /** Whom someone shares a joint profile with. As long as nobody has accepted, it is still awaiting them. */
 export function sharedWith(profile, username) {
   const others = membersOf(profile).filter((name) => name !== username)

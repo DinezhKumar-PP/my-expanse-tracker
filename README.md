@@ -19,7 +19,8 @@ another month of the year, and **All** shows the complete year.
 - **Ledger** is your passbook: every entry, the newest day on top, with the balance after it. Above them stands how the
   balance came about.
 - **Portfolio target** shows how far your investments have come towards two targets: one for the end of this year and
-  one for a future year that you pick. Below them stand the past years, each with its target and whether you reached it.
+  one for a future year that you pick. From what you invest and keep in an average month it estimates when you will be there.
+  Below them stand the past years, each with its target and whether you reached it.
 - **Past data**, under the round button at the top right, has a card for each earlier year, with the share you kept and
   what was spent in its months. Open a year to see it in the other views, or press one of its months. Only the current
   year stands at the top of the page, and the next one as soon as there is something in it.
@@ -261,11 +262,14 @@ private.
 - **Investments** on its overview is what all of you have together. Everyone has a colour, which is their part of each test
   tube. Press a tube, or point at it, to see who has how much in it. The targets go by the same total.
 - The money at your own brokers is only in there once you press **Add mine**. The others then see how much you have at
-  which broker, but never your tokens. The three dots beside your name have **Take mine out**.
+  which broker, but never your tokens. The three dots beside your name take it out again.
 - As long as you have not added any, you count with what you put into savings and investments according to this ledger.
   Nobody counts with both, because most of what goes to a broker is written down as well.
 - Months and years that are over show what you had together at their end. Yours is in there from the month on in which you
   added it. What you had before that, the others don't see.
+- The estimates for the targets go by what is in this ledger. With **Add my averages** on **Portfolio target**, what you invest
+  and keep in an average month according to your own ledger counts, too. The others then see these two amounts, but none of your
+  entries. The three dots beside your name take them out again.
 - There is room for 10 people in a joint profile, and you can make 10 of them.
 
 The demo account keeps one, **Home**, together with the sample user `priya.demo`.
@@ -309,10 +313,17 @@ the overview, each time you open the page or press **Refresh**.
   colour of each person.
 - A target is a number and a unit from the list next to it, which has thousands, lakhs and crores: 5 and lakhs make
   ₹5,00,000.
-- **Needed a month** is what is still missing, spread over the months that are left, with the current one.
-- **Your pace** is the average you put in per month according to the ledger, over the last 12 full months or since you
-  began. The dots on the ring show where it leads. That gives the verdict: **behind** if it is not enough to get there in
-  time, **on track** if it is, and **ahead** if it leads to a tenth more than the target or the target is reached already.
+- **Estimated to be reached** has two dates, and how much earlier or later they are than the end of the target's year:
+  - **With what you invest** goes on with what you put in per month on average.
+  - **With all you keep** is for what would happen if you invested everything that is left over on average, which is what came in
+    less what was spent.
+- Both averages are those of the last 12 full months in the ledger, or since you began. In your first month they go by that month
+  so far. There is no date if nothing is invested or left over, or if it lies more than 50 years ahead.
+- What is **needed a month** is what is still missing, spread over the months that are left, with the current one.
+- The dots on the ring show where you will be at the end of the year with what you invest. That gives the verdict: **behind**
+  if it is not enough to get there in time, **on track** if it is, and **ahead** if it leads to a tenth more than the target
+  or the target is reached already.
+- Without a target, the card estimates what you will have at the end of this year, and in four years.
 - Gains and losses to come are not counted.
 - There is one target for a future year at a time. On 1 January of that year it becomes the target for this year.
 - **Past years** keep their target and how it ended: **reached** or **missed**. This year's goes there by itself on
@@ -363,12 +374,12 @@ not need to be running.
 
 | Folder | What it holds |
 |---|---|
-| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, `brokers.js` reads the brokers, and `contributions.js` adds up what everyone in a joint profile has invested. |
+| `frontend/src` | The React app. `api.js` has every call to the backend, `period.js` knows which month or year is open, `ledger.js` works out the balances, `insights.js` what the cards say, `monthly.js` what is due in a month, `targets.js` how far the targets are and when they are reached, `profiles.js` which ledger is open and who shares it, `notifications.js` turns the reminders on for a device, `brokers.js` reads the brokers, and `contributions.js` adds up what everyone in a joint profile has invested. |
 | `frontend/src/overview`, `spending`, `ledger`, `past`, `portfolio` | The five views. Forms are in `entry`, `auth` and `options`, those for the ledger's balance beside it in `ledger`, the reminders and all else about monthly expenses in `monthly`, the dialogs of joint profiles in `profiles`, shared pieces in `ui`. |
 | `frontend/src/site` | The website for those who are not logged in. `Visitors.jsx` shows it, or the form to log in (`#login`) or register (`#register`). `Site.jsx` puts its parts together, and `samples.js` has the made-up amounts in them. |
 | `frontend/public` | The app's icons, `sw.js`, which shows the notifications while the app is closed, and the newest Android app in `app`. |
 | `frontend/src/scene` | The lake: a WebGL shader over the pictures in `art`. `day.js` knows the four parts of the day, where the sun and the moon stand and how full the moon is. `sky.js` has the moment that the lake shows and the rings on its water, and `lamps.js` the lamps and fireflies. |
-| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers, their tokens and what was added to joint profiles, and `portfolio/` the targets and the history of their changes. |
+| `backend/src/main/java` | The API. `SecurityConfig` and `user/LoginGuard` have the login rules, `profile/` decides who can open which ledger, `expense/` the expenses, those that come back every month and the yearly totals, `income/` the money that comes in, `ledger/` what each ledger started with, `reminder/` the notifications, `broker/` the brokers, their tokens and what was added to joint profiles, and `portfolio/` the targets, the history of their changes and the average month that the estimates go by. |
 | `backend/src/main/resources` | Settings and the table definitions. |
 | `db` | `setup.sql` creates the database and the app's MySQL user. `add-username.sql` and `add-profiles.sql` bring an older database up to date. |
 | `android` | The Android app. `OpenActivity.java` opens the page in the window of `Page.java`, `Reminders.java` asks for the reminders and shows them, `UpdateActivity.java` gets a new version. In `frontend/src/android`, `channel.js` has what the page and the app say to each other, and `AndroidApp.jsx` offers a new version. |

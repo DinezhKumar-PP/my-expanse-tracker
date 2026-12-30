@@ -87,6 +87,15 @@ export const contributions = (profile) => request('GET', within(profile, '/contr
 export const addMyBrokers = (profile) => request('PUT', within(profile, '/contributions/mine'))
 export const takeMyBrokersOut = (profile) => request('DELETE', within(profile, '/contributions/mine'))
 
+// How much is invested and kept in an average month: { ledger, added: [{ username, pace }], mine }. ledger is according to the
+// ledger itself, added are those who added to a joint profile what it is in their own, and mine is what one could add oneself, or
+// has added. In one's own ledger there is no mine. Each of them is { invested: { total, months }, kept: { total, months }, soFar }:
+// the total of so many full months, at most the last 12, or of the current one so far if months is 0. Kept is what came in less
+// what was spent, whether it was invested or not. soFar is what was invested in the current month already.
+export const pace = (profile) => request('GET', within(profile, '/pace'))
+export const addMyPace = (profile) => request('PUT', within(profile, '/pace/mine'))
+export const takeMyPaceOut = (profile) => request('DELETE', within(profile, '/pace/mine'))
+
 // What comes back every month. It begins as an entry, with { monthly: true, until } among the details of saveEntry, where until
 // is the last month such as "2027-06", or null if there is no end. monthly answers with [{ id, description, category, amount,
 // dueDay, firstMonth, lastMonth, by, months }]. In months are only those that are paid or have an amount of their own:
