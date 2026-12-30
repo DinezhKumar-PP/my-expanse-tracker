@@ -416,7 +416,8 @@ class ExpenseTrackerApiTests {
         JsonNode groww = browser.connect("GROWW", BROKERS.newToken()).body();
         assertThat(groww.get("connected").asBoolean()).isTrue();
         assertThat(groww.get("readAt").asString()).isEqualTo("2026-03-10T06:00:00Z");
-        assertMoney(groww, "14605.00", "1500.25"); // 10 x 1400.50 + 5 x 100 + 2 x 50, which was paid for the unpriced ones
+        // 10 x 1400.50 + 5 x 100 + 2 x 50, which was paid for the unpriced ones. And the cash without what is used for trades
+        assertMoney(groww, "14605.00", "1500.25");
         assertMoney(browser.connect("INDMONEY", BROKERS.newToken()).body(), "5223.00", "2983.47");
         assertMoney(browser.connect("DHAN", BROKERS.newToken()).body(), "2901.50", "24287.03");
 

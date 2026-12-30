@@ -3,7 +3,7 @@ package com.example.expensetracker.broker;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** What an account holds, in rupees: shares at their latest price, and cash that could be withdrawn. */
+/** What an account holds, in rupees: shares at their latest price, and the cash that is not used for trades. */
 record Money(BigDecimal shares, BigDecimal cash) {
 
     Money {

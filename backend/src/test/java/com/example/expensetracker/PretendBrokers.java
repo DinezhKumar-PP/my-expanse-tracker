@@ -113,7 +113,11 @@ class PretendBrokers {
                       {"trading_symbol": "ONLYBSE", "quantity": 5, "average_price": 90},
                       {"trading_symbol": "UNPRICED", "quantity": 2, "average_price": 50}]}}""";
                 case "/groww/v1/margins/detail/user" -> """
-                    {"status": "SUCCESS", "payload": {"clear_cash": 1500.25, "collateral_available": 5000}}""";
+                    {"status": "SUCCESS", "payload": {
+                      "clear_cash": 1850.75, "net_margin_used": 350.5, "brokerage_and_charges": 0, "collateral_available": 5000,
+                      "fno_margin_details": {"net_fno_margin_used": -300, "option_buy_balance_available": 1500.25,
+                        "option_sell_balance_available": 6500.25, "future_balance_available": 6500.25},
+                      "equity_margin_details": {"cnc_balance_available": 1500.25, "mis_balance_available": 6500.25}}}""";
                 case "/groww/v1/live-data/ltp" -> {
                     if (noLivePricesAtGroww) {
                         status = 403;

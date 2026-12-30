@@ -41,12 +41,13 @@ class GrowwReader implements BrokerReader {
             shares.add(new Share(share.path("trading_symbol").asString(""),
                 share.path("quantity").asDecimal(BigDecimal.ZERO), share.path("average_price").asDecimal(BigDecimal.ZERO)));
         }
-        JsonNode funds = payload(http.get(URI.create(address + "/v1/margins/detail/user"), headers));
-        if (!funds.path("clear_cash").isNumber()) {
+        // What is left for buying shares. The clear_cash next to it still has in it what was used for trades today
+        JsonNode cash = payload(http.get(URI.create(address + "/v1/margins/detail/user"), headers))
+            .path("equity_margin_details").path("cnc_balance_available");
+        if (!cash.isNumber()) {
             throw new BrokerSilentException("no cash in the answer");
         }
-        return new Money(Share.worth(shares, PRICES_AT_ONCE, codes -> prices(codes, headers)),
-            funds.path("clear_cash").decimalValue());
+        return new Money(Share.worth(shares, PRICES_AT_ONCE, codes -> prices(codes, headers)), cash.decimalValue());
     }
 
     private Map<String, BigDecimal> prices(List<String> codes, Map<String, String> headers)

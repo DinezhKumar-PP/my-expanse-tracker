@@ -266,9 +266,9 @@ the overview, each time you open the page or press **Refresh**.
 | INDmoney | Access token | [indstocks.com](https://www.indstocks.com/app/api-trading/access-tokens): API trading, Access tokens | Until 7 the next morning |
 | Dhan | Access token | [web.dhan.co](https://web.dhan.co): Profile, Trading & Data APIs | 24 hours |
 
-- Counted are your Indian shares at their latest price, and the cash you can withdraw. Mutual funds and US stocks are
-  not. Shares you buy today are listed by the brokers from the next day, and a share without a price counts at what
-  you paid for it.
+- Counted are your Indian shares at their latest price, and your cash there without what is used for trades: at Groww
+  the balance it calls available. Mutual funds and US stocks are not counted. Shares you buy today are listed by the
+  brokers from the next day, and a share without a price counts at what you paid for it.
 - These are investments, not income or spending: the ledger and what you kept stay as they are.
 - When a broker does not answer, or its token has expired, the last known amount stays and counts as before, with the time
   it is from. The page tries again by itself, first after 20 seconds and then with longer and longer pauses.
