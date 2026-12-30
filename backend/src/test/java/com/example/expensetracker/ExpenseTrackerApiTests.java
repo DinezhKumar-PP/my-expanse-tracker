@@ -801,7 +801,7 @@ class ExpenseTrackerApiTests {
     void aCategoryThatSaysEnoughNeedsNoDescription() {
         Browser browser = loggedInBrowser();
         JsonNode categories = browser.get("/api/categories").body();
-        assertThat(categories.valueStream().map(option -> option.get("label").asString())).hasSize(12).contains("Pocket money");
+        assertThat(categories.valueStream().map(option -> option.get("label").asString())).hasSize(13).contains("Pocket money", "EMI");
         for (JsonNode option : categories) {
             String category = option.get("code").asString();
             Response blank = browser.addExpense("  ", category, "58000", "2025-06-14");
@@ -815,7 +815,7 @@ class ExpenseTrackerApiTests {
                     && answer.body().get("description").asString().isEmpty());
             }
         }
-        assertThat(browser.get("/api/expenses?year=2025").body()).hasSize(22);
+        assertThat(browser.get("/api/expenses?year=2025").body()).hasSize(24);
 
         // the category is always needed, and the rest of the rules still count
         Response noCategory = browser.send("POST", "/api/expenses", Map.of("description", "Tea", "amount", "20", "spentOn", "2025-06-14"));
@@ -1992,7 +1992,8 @@ class ExpenseTrackerApiTests {
                 "2024-01-05T20:12:00Z ADDED - - 2024 260000.00");
             assertThat(pastTargets(visitor.get("/api/targets")))
                 .containsExactly("2025: 293000.00 of 280000.00", "2024: 248000.00 of 260000.00");
-            assertThat(monthly(visitor)).hasSize(5).contains("House rent 18500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01",
+            assertThat(monthly(visitor)).hasSize(6).contains("House rent 18500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01",
+                "Phone EMI 999 on 10 from 2026-12: 2026-12 999 paid 2026-12-10",
                 "Society maintenance 1500 on 28 from 2026-12: ");
         }
 
@@ -2022,7 +2023,7 @@ class ExpenseTrackerApiTests {
             assertThat(history(visitor.get("/api/targets"))).hasSize(7).first().asString().endsWith("ADDED - - 2027 387500.00");
             assertThat(pastTargets(visitor.get("/api/targets"))).containsExactly("2026: 338000.00 of 350000.00",
                 "2025: 293000.00 of 280000.00", "2024: 248000.00 of 260000.00");
-            assertThat(monthly(visitor)).hasSize(5).contains(
+            assertThat(monthly(visitor)).hasSize(6).contains(
                 "House rent 19500 on 1 from 2026-12: 2026-12 18500 paid 2026-12-01, 2027-01 19500 paid 2027-01-01, "
                     + "2027-02 19500 paid 2027-02-01, 2027-03 19500 paid 2027-03-01",
                 "Society maintenance 1500 on 28 from 2026-12: 2026-12 1500 paid 2026-12-28, 2027-01 1500 paid 2027-01-28, "
@@ -2038,7 +2039,7 @@ class ExpenseTrackerApiTests {
             assertThat(entries(browser, year)).isNotEmpty().isEqualTo(entries(other, year));
             assertThat(people(browser, year)).isEqualTo(people(other, year));
         }
-        assertThat(monthly(browser)).hasSize(5).isEqualTo(monthly(other));
+        assertThat(monthly(browser)).hasSize(6).isEqualTo(monthly(other));
         assertThat(entries(browser, 2027)).contains("2027-01-01 Monthly share 32000", "2027-03-10 Broadband 999")
             .noneMatch(entry -> entry.startsWith("2027-04"));
         assertThat(targets(other.get("/api/targets"))).containsExactly("2027: 220000.00", "2030: 400000.00");

@@ -59,7 +59,8 @@ class DemoData {
     private static final String[] SHOPS = { "New shoes", "Kitchen shelf", "Winter jacket", "Headphones" };
     private static final String[] QUARTERLY_INTEREST = { "412.35", "468.90", "505.15", "537.60" };
     private static final String ELECTRICITY = "Electricity bill";
-    private static final List<String> BILLS = List.of("House rent", "Cook and cleaning", "Broadband", ELECTRICITY, "Mobile recharge");
+    private static final List<String> BILLS = List.of("House rent", "Cook and cleaning", "Broadband", ELECTRICITY, "Mobile recharge",
+        "Phone EMI", "Fridge EMI");
     private static final String WAITING_BILL = "Society maintenance"; // paid only when its month is over
     private static final int SEED = 9228; // one that spreads the entries well over each month
 
@@ -198,13 +199,16 @@ class DemoData {
         monthlyExpenses.pay(profile, bill.id(), month, expense.getAmount());
     }
 
-    /** Lets the bills come back every month, each from the latest one on. */
+    /** Lets the bills come back every month, each from the latest one on. One that is new here joins the others. */
     private void addMonthly(OpenProfile profile, int waiting, LocalDate today) {
-        if (monthlyExpenses.listFor(profile).isEmpty()) {
-            for (String bill : BILLS) {
+        List<String> known = monthlyExpenses.listFor(profile).stream().map(MonthlyView::description).toList();
+        for (String bill : BILLS) {
+            if (!known.contains(bill)) {
                 expenses.findFirstByProfileIdAndDescriptionOrderBySpentOnDesc(profile.id(), bill)
                     .ifPresent(latest -> monthlyExpenses.start(profile, latest, null));
             }
+        }
+        if (!known.contains(WAITING_BILL)) {
             monthlyExpenses.start(profile, new Expense(profile.id(), profile.userId(), WAITING_BILL, Category.HOUSING,
                 BigDecimal.valueOf(waiting), today.withDayOfMonth(28)), null);
         }
@@ -336,6 +340,7 @@ class DemoData {
             add(own, 5, Category.BILLS, "Broadband", 799);
             add(own, 7, Category.SAVINGS, "Index fund SIP", 4000 + 500 * raises);
             add(own, 8, Category.BILLS, ELECTRICITY, between(summer ? 1900 : 850, summer ? 3100 : 1500));
+            add(own, 10, Category.EMI, "Phone EMI", 999);
             add(own, 12, Category.BILLS, "Mobile recharge", 349);
             for (int week = 0; week < 4; week++) {
                 add(own, 2 + week * 7, Category.GROCERIES, pick(GROCERIES), between(700, 2300));
@@ -398,6 +403,7 @@ class DemoData {
             add(other, 6, Category.BILLS, ELECTRICITY, between(summer ? 2200 : 1100, summer ? 3900 : 1900));
             add(other, 7, Category.SAVINGS, "Recurring deposit", 5000 + 500 * raises);
             add(one, 10, Category.BILLS, "Broadband", 999);
+            add(one, 12, Category.EMI, "Fridge EMI", 1450);
             for (int week = 0; week < 4; week++) {
                 add(either(), 4 + week * 7, Category.GROCERIES, pick(GROCERIES), between(900, 2600));
             }

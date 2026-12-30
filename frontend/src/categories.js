@@ -3,6 +3,7 @@
 import bills from './art/bills.webp'
 import eatingOut from './art/eating_out.webp'
 import education from './art/education.webp'
+import emi from './art/emi.webp'
 import entertainment from './art/entertainment.webp'
 import groceries from './art/groceries.webp'
 import health from './art/health.webp'
@@ -29,6 +30,7 @@ const LOOKS = {
   TRAVEL: { icon: travel, color: '#1fabd1' },
   ENTERTAINMENT: { icon: entertainment, color: '#af5ae5' },
   POCKET_MONEY: { icon: pocketMoney, color: '#2f7d1c' },
+  EMI: { icon: emi, color: '#4f49ff' },
   OTHER: { icon: other, color: '#cb9128' },
 
   // These two are not on the wheel, because nothing of them is spent.

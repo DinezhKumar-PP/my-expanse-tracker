@@ -14,6 +14,7 @@ public enum Category {
     TRAVEL("Travel"),
     ENTERTAINMENT("Entertainment"),
     POCKET_MONEY("Pocket money"),
+    EMI("EMI"),
     OTHER("Other"),
 
     // Money moved into savings or investments, and money moved back from there. It still belongs to the user.

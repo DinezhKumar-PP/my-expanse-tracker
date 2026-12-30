@@ -5,7 +5,7 @@ import { thisMonth, thisYear } from '../format.js'
 export const CATEGORIES = [
   ['HOUSING', 'Housing'], ['GROCERIES', 'Groceries'], ['EATING_OUT', 'Eating out'], ['TRANSPORT', 'Transport'],
   ['BILLS', 'Bills'], ['SHOPPING', 'Shopping'], ['HEALTH', 'Health'], ['EDUCATION', 'Education'], ['TRAVEL', 'Travel'],
-  ['ENTERTAINMENT', 'Entertainment'], ['POCKET_MONEY', 'Pocket money'], ['OTHER', 'Other'],
+  ['ENTERTAINMENT', 'Entertainment'], ['POCKET_MONEY', 'Pocket money'], ['EMI', 'EMI'], ['OTHER', 'Other'],
 ].map(([code, label]) => ({ code, label }))
 
 export const LABELS = Object.fromEntries(CATEGORIES.map(({ code, label }) => [code, label]))
@@ -15,11 +15,11 @@ export const NOW = { year: thisYear(), month: thisMonth() }
 /** What a month was spent on, and the one before it. */
 export const MONTH = {
   HOUSING: 18000, GROCERIES: 7400, EATING_OUT: 5200, TRANSPORT: 3100, BILLS: 2900, SHOPPING: 6300,
-  HEALTH: 1200, EDUCATION: 2500, TRAVEL: 4800, ENTERTAINMENT: 1900, POCKET_MONEY: 2000, OTHER: 700,
+  HEALTH: 1200, EDUCATION: 2500, TRAVEL: 4800, ENTERTAINMENT: 1900, POCKET_MONEY: 2000, EMI: 3200, OTHER: 700,
 }
 export const MONTH_BEFORE = {
   HOUSING: 18000, GROCERIES: 6100, EATING_OUT: 7300, TRANSPORT: 2200, BILLS: 3300, SHOPPING: 3900,
-  HEALTH: 2400, EDUCATION: 2500, TRAVEL: 1500, ENTERTAINMENT: 2700, POCKET_MONEY: 1500, OTHER: 400,
+  HEALTH: 2400, EDUCATION: 2500, TRAVEL: 1500, ENTERTAINMENT: 2700, POCKET_MONEY: 1500, EMI: 3200, OTHER: 400,
 }
 
 /** What can be thrown into the glass. */
