@@ -253,7 +253,8 @@ private.
   ledger can show the entries of one person, too.
 - Only the person who made the profile can invite and remove people, rename it and delete it. The others can leave
   whenever they want. What they entered stays, with their username.
-- The money at your brokers is not shown there, and nobody gets to see your tokens.
+- The money at your own brokers is on its overview as well, but only you see it there, and it is not counted in it. Nobody
+  else gets to see that money or your tokens.
 - There is room for 10 people in a joint profile, and you can make 10 of them.
 
 The demo account keeps one, **Home**, together with the sample user `priya.demo`.

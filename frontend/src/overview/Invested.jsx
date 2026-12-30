@@ -23,24 +23,10 @@ export default function AtBrokers({ brokers, areSamples, asking, onRefresh, onAp
     <Card className="invested" aria-labelledby="invested-heading" aria-busy={asking}>
       <div className="card-heading">
         <h2 id="invested-heading">Investments</h2>
-        {!areSamples && brokers.some(canBeRead) && (
-          <button type="button" className="link refresh" disabled={asking} onClick={onRefresh}>
-            <Icon name="refresh" />{asking ? 'Reading…' : 'Refresh'}
-          </button>
-        )}
+        <Refresh brokers={brokers} areSamples={areSamples} asking={asking} onRefresh={onRefresh} />
       </div>
-      {read.length > 0 ? (
-        <>
-          <p className="invested-total"><Counter value={Math.round(sumOf(read.map(totalOf)))} /></p>
-          <p className="note">
-            {areSamples
-              ? 'Sample amounts. To see yours, create an account.'
-              : <Details read={read} onApprove={onApprove} onConnect={onConnect} />}
-          </p>
-        </>
-      ) : (
-        <p className="note"><Nothing keyed={brokers.find(({ hasKey }) => hasKey)} onApprove={onApprove} /></p>
-      )}
+      {read.length > 0 && <p className="invested-total"><Counter value={Math.round(sumOf(read.map(totalOf)))} /></p>}
+      <Note brokers={brokers} areSamples={areSamples} onApprove={onApprove} onConnect={onConnect} />
       <ul className="vials">
         {brokers.map((broker) => (
           <Vial
@@ -54,6 +40,61 @@ export default function AtBrokers({ brokers, areSamples, asking, onRefresh, onAp
       </ul>
       {read.length === 0 && <button type="button" className="button wide" onClick={onConnect}><Icon name="plus" />Connect a broker</button>}
     </Card>
+  )
+}
+
+/**
+ * The same on the overview of a joint profile, for whoever is looking: the others never get to see it, and it counts for nothing
+ * there. It is about today, whichever month is on screen.
+ */
+export function MyBrokers({ brokers, areSamples, asking, onRefresh, onApprove, onConnect }) {
+  const read = brokers.filter(({ readAt }) => readAt)
+  return (
+    <Card className="my-brokers" flat aria-labelledby="my-brokers-heading" aria-busy={asking}>
+      <div>
+        <h2 id="my-brokers-heading">Your investments today</h2>
+        <p className="note only-you"><Icon name="lock" />Only you see this</p>
+      </div>
+      {read.length > 1 && <p className="invested-total"><Counter value={Math.round(sumOf(read.map(totalOf)))} /></p>}
+      {read.length > 0 && <BrokerTiles read={read} />}
+      <Note brokers={brokers} areSamples={areSamples} onApprove={onApprove} onConnect={onConnect} />
+      <Refresh brokers={brokers} areSamples={areSamples} asking={asking} onRefresh={onRefresh} />
+    </Card>
+  )
+}
+
+function Refresh({ brokers, areSamples, asking, onRefresh }) {
+  if (areSamples || !brokers.some(canBeRead)) return null
+  return (
+    <button type="button" className="link refresh" disabled={asking} onClick={onRefresh}>
+      <Icon name="refresh" />{asking ? 'Reading…' : 'Refresh'}
+    </button>
+  )
+}
+
+/** Each of the brokers with its amount. */
+export function BrokerTiles({ read }) {
+  return (
+    <ul className="broker-tiles">
+      {read.map((broker) => (
+        <li key={broker.code} style={{ '--gel': lookOf(broker).color }}>
+          <span className="broker-tile" aria-hidden="true">{lookOf(broker).letters}</span>
+          <span>{broker.label}<strong><Counter value={Math.round(totalOf(broker))} /></strong></span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Where the amounts are from or, as long as there are none, how to get them. */
+function Note({ brokers, areSamples, onApprove, onConnect }) {
+  const read = brokers.filter(({ readAt }) => readAt)
+  return (
+    <p className="note">
+      {areSamples && 'Sample amounts. To see yours, create an account.'}
+      {!areSamples && read.length > 0 && <Details read={read} onApprove={onApprove} onConnect={onConnect} />}
+      {read.length === 0 && <Nothing keyed={brokers.find(({ hasKey }) => hasKey)} onApprove={onApprove} />}
+    </p>
   )
 }
 

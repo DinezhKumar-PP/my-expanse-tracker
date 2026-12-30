@@ -1,7 +1,6 @@
 import { motion } from 'motion/react'
-import { lookOf, totalOf } from '../brokers.js'
 import { money } from '../format.js'
-import { Details } from '../overview/Invested.jsx'
+import { BrokerTiles, Details } from '../overview/Invested.jsx'
 import { LiquidRing } from '../overview/KeptRing.jsx'
 import { daysOf } from '../period.js'
 import { arrivalInWords, now, percentInWords, percentOf, progressOf, timeLeft } from '../targets.js'
@@ -65,16 +64,7 @@ function Worth({ portfolio: { worth, read }, brokers, joint, onConnect }) {
         </p>
       </div>
       {!joint && read.length === 0 && <button type="button" className="button" onClick={onConnect}><Icon name="plus" />Connect a broker</button>}
-      {read.length > 0 && (
-        <ul className="worth-brokers">
-          {read.map((broker) => (
-            <li key={broker.code} style={{ '--gel': lookOf(broker).color }}>
-              <span className="broker-tile" aria-hidden="true">{lookOf(broker).letters}</span>
-              <span>{broker.label}<strong><Counter value={Math.round(totalOf(broker))} /></strong></span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {read.length > 0 && <BrokerTiles read={read} />}
     </Card>
   )
 }

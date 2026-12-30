@@ -1,12 +1,13 @@
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
+import { isInUse } from '../brokers.js'
 import { climbOf, investedLately, keptSoFar, monthFlows, sumOf, usualMonth } from '../insights.js'
 import { timeOf } from '../period.js'
 import { awaitedIn, isJoint, peopleOf } from '../profiles.js'
 import { DECK } from '../ui/motion.js'
 import Climb from './Climb.jsx'
 import DayStrip from './DayStrip.jsx'
-import AtBrokers, { PutAway } from './Invested.jsx'
+import AtBrokers, { MyBrokers, PutAway } from './Invested.jsx'
 import KeptRing from './KeptRing.jsx'
 import MonthDial from './MonthDial.jsx'
 import Recent from './Recent.jsx'
@@ -25,6 +26,14 @@ export default function Overview({
   const { summary, entries } = shown
   const time = timeOf(summary)
   const joint = isJoint(profile)
+  const atBrokers = {
+    brokers: brokers.list,
+    areSamples: brokers.areSamples,
+    asking: brokers.asking,
+    onRefresh: () => brokers.ask(),
+    onApprove: brokers.askOnReturn,
+    onConnect,
+  }
   const year = useMemo(() => {
     const months = monthFlows(data.entries)
     return { usual: usualMonth(months), hasIncome: data.summary.openingBalance > 0 || months.some(({ cameIn }) => cameIn > 0) }
@@ -57,17 +66,9 @@ export default function Overview({
             onPeople={onPeople}
           />
         )}
+        {joint && brokers.list?.some(isInUse) && <MyBrokers {...atBrokers} />}
         {!joint && time !== 'now' && <PutAway lately={investedLately(data, summary)} />}
-        {!joint && time === 'now' && brokers.list && (
-          <AtBrokers
-            brokers={brokers.list}
-            areSamples={brokers.areSamples}
-            asking={brokers.asking}
-            onRefresh={() => brokers.ask()}
-            onApprove={brokers.askOnReturn}
-            onConnect={onConnect}
-          />
-        )}
+        {!joint && time === 'now' && brokers.list && <AtBrokers {...atBrokers} />}
         <Recent
           summary={summary}
           entries={entries}

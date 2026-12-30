@@ -46,6 +46,9 @@ export const totalOf = ({ shares, cash }) => sumOf([shares, cash])
 /** With a token, or with an API key, for which there may be one by now. */
 export const canBeRead = ({ connected, hasKey }) => connected || hasKey
 
+/** Whether there is anything to say about it: an amount, or what is needed before there is one. */
+export const isInUse = (broker) => broker.readAt !== null || canBeRead(broker)
+
 /**
  * Why there is no more than the last known amount of a broker: it is 'silent', its token has 'expired', or it was 'missed'
  * because the backend could not be reached. Null if the amount is up to date.
