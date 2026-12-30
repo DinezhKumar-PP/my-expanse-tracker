@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.function.Function;
@@ -149,26 +150,29 @@ class DemoData {
         }
     }
 
-    /** The day after the latest entry or the last look. A profile without entries starts two years ago. */
-    private LocalDate firstEmptyDay(OpenProfile profile, LocalDate today) {
+    /** The day after the latest entry or the last look, if there are entries. */
+    private Optional<LocalDate> firstEmptyDay(OpenProfile profile, LocalDate today) {
         return Stream.of(expenses.latestDay(profile.id(), today), income.latestDay(profile.id(), today))
             .flatMap(Optional::stream)
             .max(Comparator.naturalOrder())
             .map(day -> filledUntil != null && filledUntil.isAfter(day) ? filledUntil : day)
-            .map(day -> day.plusDays(1))
-            .orElse(LocalDate.of(today.getYear() - 2, 1, 1));
+            .map(day -> day.plusDays(1));
     }
 
+    /** From the first empty day on. A category that is not there at all is new, so it gets the two years before as well. */
     private void addSample(OpenProfile profile, Function<YearMonth, SampleMonth> samples, LocalDate to) {
-        LocalDate from = firstEmptyDay(profile, to);
+        LocalDate start = LocalDate.of(to.getYear() - 2, 1, 1);
+        LocalDate from = firstEmptyDay(profile, to).orElse(start);
+        Set<Category> known = expenses.categoriesOf(profile.id());
         List<Expense> spent = new ArrayList<>();
         List<Income> cameIn = new ArrayList<>();
-        for (YearMonth month = YearMonth.from(from); !month.isAfter(YearMonth.from(to)); month = month.plusMonths(1)) {
+        for (YearMonth month = YearMonth.from(start); !month.isAfter(YearMonth.from(to)); month = month.plusMonths(1)) {
             SampleMonth sample = samples.apply(month);
             spent.addAll(sample.expenses);
             cameIn.addAll(sample.income);
         }
-        spent.removeIf(expense -> expense.getSpentOn().isBefore(from) || expense.getSpentOn().isAfter(to));
+        spent.removeIf(expense -> expense.getSpentOn().isAfter(to)
+            || expense.getSpentOn().isBefore(from) && known.contains(expense.getCategory()));
         cameIn.removeIf(entry -> entry.getReceivedOn().isBefore(from) || entry.getReceivedOn().isAfter(to));
         List<MonthlyView> monthly = monthlyThatGoOn(profile);
         spent.forEach(expense -> enter(profile, expense, monthly));
@@ -328,6 +332,7 @@ class DemoData {
 
         private void addRegularExpenses() {
             add(own, 1, Category.HOUSING, "House rent", 18500 + 1000 * raises);
+            add(own, 3, Category.POCKET_MONEY, "For my little brother", 1500 + 250 * raises);
             add(own, 5, Category.BILLS, "Broadband", 799);
             add(own, 7, Category.SAVINGS, "Index fund SIP", 4000 + 500 * raises);
             add(own, 8, Category.BILLS, ELECTRICITY, between(summer ? 1900 : 850, summer ? 3100 : 1500));
@@ -389,6 +394,7 @@ class DemoData {
         private void addRegularExpenses() {
             add(one, 2, Category.HOUSING, "House rent", 25000 + 1500 * raises);
             add(other, 3, Category.BILLS, "Cook and cleaning", 4200 + 300 * raises);
+            add(one, 5, Category.POCKET_MONEY, "For the children", 2000 + 500 * raises);
             add(other, 6, Category.BILLS, ELECTRICITY, between(summer ? 2200 : 1100, summer ? 3900 : 1900));
             add(other, 7, Category.SAVINGS, "Recurring deposit", 5000 + 500 * raises);
             add(one, 10, Category.BILLS, "Broadband", 999);

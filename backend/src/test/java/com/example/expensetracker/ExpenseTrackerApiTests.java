@@ -730,7 +730,7 @@ class ExpenseTrackerApiTests {
     void aCategoryThatSaysEnoughNeedsNoDescription() {
         Browser browser = loggedInBrowser();
         JsonNode categories = browser.get("/api/categories").body();
-        assertThat(categories).hasSize(11);
+        assertThat(categories.valueStream().map(option -> option.get("label").asString())).hasSize(12).contains("Pocket money");
         for (JsonNode option : categories) {
             String category = option.get("code").asString();
             Response blank = browser.addExpense("  ", category, "58000", "2025-06-14");
@@ -744,7 +744,7 @@ class ExpenseTrackerApiTests {
                     && answer.body().get("description").asString().isEmpty());
             }
         }
-        assertThat(browser.get("/api/expenses?year=2025").body()).hasSize(20);
+        assertThat(browser.get("/api/expenses?year=2025").body()).hasSize(22);
 
         // the category is always needed, and the rest of the rules still count
         Response noCategory = browser.send("POST", "/api/expenses", Map.of("description", "Tea", "amount", "20", "spentOn", "2025-06-14"));

@@ -1,7 +1,7 @@
 // A round glass dish with one wedge of coloured gel per category. The area of a wedge is its share, so each is
 // as long as the square root of its amount. A dotted line shows how far the wedges reached the year before.
 
-const int WEDGES = 11;
+const int WEDGES = 12;
 const float TAU = 6.2831853;
 const float HUB = .235, RIM = .90;
 

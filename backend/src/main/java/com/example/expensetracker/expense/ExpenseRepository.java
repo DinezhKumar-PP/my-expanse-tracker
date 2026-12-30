@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -37,6 +38,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     /** The date of the latest expense, leaving out what is dated later than the given day. */
     @Query("select max(e.spentOn) from Expense e where e.profileId = :profileId and e.spentOn <= :until")
     Optional<LocalDate> latestDay(Long profileId, LocalDate until);
+
+    @Query("select distinct e.category from Expense e where e.profileId = :profileId")
+    Set<Category> categoriesOf(Long profileId);
 
     /** Oldest first, the order of a ledger. */
     @Query("""

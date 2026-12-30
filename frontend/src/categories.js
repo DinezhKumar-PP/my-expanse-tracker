@@ -9,6 +9,7 @@ import health from './art/health.webp'
 import housing from './art/housing.webp'
 import income from './art/income.webp'
 import other from './art/other.webp'
+import pocketMoney from './art/pocket_money.webp'
 import savings from './art/savings.webp'
 import shopping from './art/shopping.webp'
 import transport from './art/transport.webp'
@@ -27,6 +28,7 @@ const LOOKS = {
   EDUCATION: { icon: education, color: '#906cdf' },
   TRAVEL: { icon: travel, color: '#1fabd1' },
   ENTERTAINMENT: { icon: entertainment, color: '#af5ae5' },
+  POCKET_MONEY: { icon: pocketMoney, color: '#2f7d1c' },
   OTHER: { icon: other, color: '#cb9128' },
 
   // These two are not on the wheel, because nothing of them is spent.
