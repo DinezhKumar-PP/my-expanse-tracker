@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { money } from '../format.js'
 import { investedPart, keptShare } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
@@ -26,14 +27,20 @@ export default function KeptRing({ flow, onAdd }) {
   )
 }
 
-/** How much of the money that came in was kept, as liquid in a ring of glass. The green part of it is invested. */
+/**
+ * How much of the money that came in was kept, as liquid in a ring of glass. The green part of it is invested. As long as nothing
+ * came in there is no share of it. Then the ring stays empty and gives an amount, which is below zero by what was spent.
+ */
 export function Ring({ flow }) {
   const share = keptShare(flow)
-  const percent = Math.round(share * 100)
+  const isAmount = share === null
+  const value = isAmount ? -Math.round(flow.spent) : Math.round(share * 100)
+  const format = isAmount ? money : inWords
+  const signs = isAmount ? money(value).replace(/[-,]/g, '').length + 1 : inWords(value).length // commas are narrow
   return (
     <LiquidRing fill={Math.min(1, Math.max(0, share ?? 0))} green={investedPart(flow)}>
-      <p className="kept-share" style={{ '--signs': inWords(percent).length }}>
-        {share === null ? <span>–</span> : <Counter value={percent} format={inWords} />}
+      <p className="kept-share" style={{ '--signs': signs }}>
+        {isAmount && value === 0 ? <span>–</span> : <Counter key={isAmount ? 'amount' : 'share'} value={value} format={format} />}
       </p>
     </LiquidRing>
   )
