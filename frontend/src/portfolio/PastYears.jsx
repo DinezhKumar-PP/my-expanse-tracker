@@ -27,7 +27,7 @@ export default function PastYears({ years, onAdd, onEdit, onDelete }) {
         <motion.ul variants={LINES}>
           {years.map((past) => (
             <motion.li key={past.year} variants={LINE}>
-              <button type="button" className="past-year" onClick={() => onEdit(past)}><PastYear past={past} /></button>
+              <button type="button" className="past-year-row" onClick={() => onEdit(past)}><PastYear past={past} /></button>
               <Dots menuId={menuId} title={past.year} onOpen={() => { chosen.current = past }} />
             </motion.li>
           ))}

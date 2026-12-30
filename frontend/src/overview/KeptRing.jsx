@@ -28,8 +28,9 @@ export default function KeptRing({ flow, onAdd }) {
 }
 
 /**
- * How much of the money that came in was kept, as liquid in a ring of glass. The green part of it is invested. As long as nothing
- * came in there is no share of it. Then the ring stays empty and gives an amount, which is below zero by what was spent.
+ * How much of the money that came in was kept, as liquid in a ring of glass. The green part of it is invested. When more was spent
+ * than came in, red liquid runs the other way round. As long as nothing came in there is no share of it. Then the ring says the
+ * amount that is missing, and all of it is red.
  */
 export function Ring({ flow }) {
   const share = keptShare(flow)
@@ -38,8 +39,8 @@ export function Ring({ flow }) {
   const format = isAmount ? money : inWords
   const signs = isAmount ? money(value).replace(/[-,]/g, '').length + 1 : inWords(value).length // commas are narrow
   return (
-    <LiquidRing fill={Math.min(1, Math.max(0, share ?? 0))} green={investedPart(flow)}>
-      <p className="kept-share" style={{ '--signs': signs }}>
+    <LiquidRing fill={share ?? Math.sign(value)} green={investedPart(flow)}>
+      <p className={value < 0 ? 'kept-share in-minus' : 'kept-share'} style={{ '--signs': signs }}>
         {isAmount && value === 0 ? <span>–</span> : <Counter key={isAmount ? 'amount' : 'share'} value={value} format={format} />}
       </p>
     </LiquidRing>
@@ -47,14 +48,23 @@ export function Ring({ flow }) {
 }
 
 /**
- * A ring of glass, filled up to a share of its way round. Another share, of the liquid, is green. Both are from 0 to 1. If the
- * liquid belongs to several people, parts: [{ color, amount }] says who has how much of it, and nothing is green.
+ * A ring of glass, filled up to a share of its way round. Another share, of the liquid, is green. Both are from 0 to 1. A fill below
+ * zero, down to -1, is red and goes the other way round. If the liquid belongs to several people, parts: [{ color, amount }] says
+ * who has how much of it, and nothing is green.
  */
 export function LiquidRing({ fill: share, green: greenShare = 0, parts = NOBODY, children }) {
-  const fill = useGlide(share, SPRING)
+  const fill = useGlide(clamped(share), SPRING)
   const green = useGlide(greenShare, { stiffness: 32, damping: 12 }, greenShare === 1 ? 1 : 0)
   const layers = useLayers(parts, share, SPRING)
   const stir = useRef(0)
+  const side = useRef(0) // of the top, on which the liquid is: 1 or -1
+
+  /** It drains to the top before it goes to the other side, and never gets there only because the spring swings past zero. */
+  function level() {
+    const now = fill.get()
+    if (now * share > 0) side.current = Math.sign(now)
+    return now * side.current > 0 ? clamped(now) : 0
+  }
 
   function values() {
     const isLayered = parts.some(({ amount }) => amount > 0)
@@ -62,7 +72,7 @@ export function LiquidRing({ fill: share, green: greenShare = 0, parts = NOBODY,
     return {
       uGreen: Math.min(1, Math.max(0, green.get())),
       ...layers.uniforms(),
-      ...(!isLayered && { uFill: Math.max(0, fill.get()) }),
+      ...(!isLayered && { uFill: level() }),
       uLayered: isLayered ? 1 : 0,
       uStir: stir.current < 0.004 ? 0 : stir.current,
     }
@@ -86,6 +96,8 @@ export function Stats({ flow: { cameIn, spent, invested, kept } }) {
 function Stat({ name, amount, dot }) {
   return <div><dt data-dot={dot}>{name}</dt><dd><Counter value={Math.round(Math.abs(amount))} /></dd></div>
 }
+
+const clamped = (share) => Math.max(-1, Math.min(1, share))
 
 const inWords = (percent) => (percent < LEAST ? `<${LEAST}%` : `${percent}%`)
 

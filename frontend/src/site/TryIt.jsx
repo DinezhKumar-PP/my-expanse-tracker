@@ -56,7 +56,7 @@ export default function TryIt() {
           <p className="note">spent</p>
         </div>
         <div className="try-kept">
-          <LiquidRing fill={Math.max(0, kept) / 100} green={0}>
+          <LiquidRing fill={kept / 100} green={0}>
             <p className="hero-kept"><Counter value={kept} format={(share) => `${share}%`} /><span>kept</span></p>
           </LiquidRing>
           <p className="note" role="status">{wordsFor(kept, spent)}</p>
