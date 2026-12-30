@@ -15,7 +15,8 @@ another month of the year, and **All** shows the complete year.
   card shows what you put into investments then. What you still have to pay this month stands above it all.
 - **Spending** is a wheel with a wedge for each category. Next to it, a month adds up day by day, and a year stands
   month by month. Dotted lines compare it with the month or the year before. What you invested stands beside the wheel,
-  because it was not spent.
+  because it was not spent. As long as there are [monthly expenses](#monthly-expenses) that are not paid yet, a card has the
+  estimate for all of them, and what that and the money you spent come to together.
 - **Ledger** is your passbook: every entry, the newest day on top, with the balance after it. Above them stands how the
   balance came about.
 - **Portfolio target** shows how far your investments have come towards two targets: one for the end of this year and
@@ -209,7 +210,8 @@ no end. An expense that you have in the ledger already can come back every month
 - Only what is paid is an expense, so a reminder does not count as spent. The expense has the day it was due, or today if
   you pay it earlier in that month.
 - On the overview, the card **Where it went** has the next payment of each expense, with **Adjust** and **Mark as paid**.
-  Below them stands what is paid and what is still to come in the month or the year you have open.
+  Below them stands what is paid and what is still to come in the month or the year you have open. In **Spending**, the same
+  estimate stands above the wheel, or beside it on a wide screen, and each category that you press has its part of it.
 - The months ahead have estimates, which start with the amount you entered. Press **Adjust** to change a single month, or
   that month and all those after it. An amount of 0 means that there is nothing to pay in a month. You can pay a month ahead,
   too. The expense then has the day it is due.

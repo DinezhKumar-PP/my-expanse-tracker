@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
-import { areIn, comingIn, dueSoon, monthAfter, nameOfMonth, paidMonths, paymentIn, paymentsIn, remindersFor, startOf, whenOf } from './monthly.js'
+import {
+  areIn, comingIn, dueSoon, monthAfter, nameOfMonth, nameOfOpen, paidMonths, paymentIn, paymentsIn, remindersFor, startOf, whenOf,
+} from './monthly.js'
 
 /** Runs a check as if it was noon on that day. */
 function on(date, check) {
@@ -75,21 +77,24 @@ test('a period has the next payment of each, and what is paid and still to come 
   on('2026-12-26', () => {
     assert.deepEqual(coming(2027, 1), {
       next: ['1 2027-01-01 18500 ahead', '2 2027-01-08 1200 ahead', '3 2027-01-31 500 ahead'], month: '2027-01', paid: 0, open: 20200, soon: 20200,
+      hasEstimates: true,
     })
     // What was left over from October is not a part of this month
     assert.deepEqual(coming(2026, 12), {
       next: ['2 2026-12-08 1200 overdue', '3 2026-12-31 500 due'], month: '2026-12', paid: 18500, open: 1700, soon: 1700,
+      hasEstimates: false,
     })
     assert.deepEqual(coming(2026, null), {
       next: ['2 2026-10-08 1200 overdue', '3 2026-12-31 500 due'], month: '2026-12', paid: 36500, open: 2900, soon: 1700,
+      hasEstimates: false,
     })
     // Each of them once, and all of their months in the sum. February has a rent of its own, and the club ends with it
     assert.deepEqual(coming(2027, null), {
       next: ['1 2027-01-01 18500 ahead', '2 2027-01-08 1200 ahead', '3 2027-01-31 500 ahead'],
-      month: '2027-01', paid: 0, open: 11 * 18500 + 19000 + 12 * 1200 + 2 * 500, soon: 20200,
+      month: '2027-01', paid: 0, open: 11 * 18500 + 19000 + 12 * 1200 + 2 * 500, soon: 20200, hasEstimates: true,
     })
-    assert.deepEqual(coming(2026, 11), { next: [], month: undefined, paid: 18000, open: 0, soon: 0 })
-    assert.deepEqual(coming(2025, null), { next: [], month: undefined, paid: 0, open: 0, soon: 0 })
+    assert.deepEqual(coming(2026, 11), { next: [], month: undefined, paid: 18000, open: 0, soon: 0, hasEstimates: false })
+    assert.deepEqual(coming(2025, null), { next: [], month: undefined, paid: 0, open: 0, soon: 0, hasEstimates: false })
   })
   // The next month of one that was paid ahead comes after those of the others
   on('2026-12-30', () => {
@@ -97,6 +102,25 @@ test('a period has the next payment of each, and what is paid and still to come 
     const { next, month, soon } = comingIn([ahead, power], { year: 2027, month: null })
     assert.deepEqual([next.map(short), month, soon], [['2 2027-01-08 1200 ahead', '1 2027-02-01 19000 ahead'], '2027-01', 1200])
   })
+})
+
+test('what is still open is an estimate as long as some of it is ahead', () => {
+  const items = [rent, power, club]
+  const name = (date, year, month = null, of = items) => {
+    let found
+    on(date, () => { found = nameOfOpen(comingIn(of, { year, month }), { year, month }) })
+    return found
+  }
+  assert.deepEqual([name('2026-12-26', 2027), name('2026-12-26', 2027, 1)], ['Estimated for 2027', 'Estimated for January'])
+  assert.deepEqual([name('2026-12-26', 2026), name('2026-12-26', 2026, 12)], ['Still to pay for 2026', 'Still to pay for December'])
+  assert.equal(name('2027-03-05', 2026), 'Still to pay for 2026') // it is over, but something was never paid
+
+  // While a year goes on, the months ahead of it are estimates
+  const ahead = { ...rent, months: [...rent.months, paid('2027-01', 18500, '2027-01-01', 11)] }
+  assert.deepEqual([name('2027-01-02', 2027), name('2027-01-02', 2027, null, [ahead])], ['Estimated for 2027', 'Estimated for the rest of 2027'])
+  assert.deepEqual([name('2027-01-02', 2027, 1), name('2027-12-02', 2027)], ['Still to pay for January', 'Still to pay for 2027'])
+  // It can be paid ahead as well
+  assert.equal(name('2026-12-26', 2027, 1, [ahead, power]), 'Estimated for the rest of January')
 })
 
 test('it says when something is due, or was paid', () => {

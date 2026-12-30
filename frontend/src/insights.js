@@ -115,7 +115,8 @@ export function monthOfYear({ summary, entries, entriesBefore }, month, daysToCo
  * the one before. What earlier years left over is not known for a single person, so it is left out.
  */
 export function dataOf(data, person) {
-  const [entries, entriesBefore] = [data.entries, data.entriesBefore].map((list) => list.filter(({ by }) => by === person))
+  const [entries, entriesBefore, monthly] = [data.entries, data.entriesBefore, data.monthly]
+    .map((list) => list.filter(({ by }) => by === person))
   const { year } = data.summary
   const isComparable = ({ date }) => timeOf({ year }) !== 'now' || date.slice(5) <= today().slice(5)
   const sums = (list) => ({ ...sumsOf(list), months: monthFlows(list).map(({ spent }) => spent), openingBalance: 0, openingInvested: 0 })
@@ -123,6 +124,7 @@ export function dataOf(data, person) {
     ...data,
     entries,
     entriesBefore,
+    monthly,
     summary: { year, ...sums(entries), previousTotal: sumsOf(entriesBefore.filter(isComparable)).total },
     previous: { year: year - 1, ...sums(entriesBefore) },
   }

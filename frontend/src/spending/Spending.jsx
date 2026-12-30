@@ -4,11 +4,13 @@ import { SAVINGS } from '../api.js'
 import { lookOf } from '../categories.js'
 import { money, shortDate, shortMoney } from '../format.js'
 import { categoryOf } from '../insights.js'
+import { comingIn, nameOfOpen } from '../monthly.js'
 import { fullNameOf, nameOf, shortNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Icon from '../ui/Icon.jsx'
 import { BOUNCY, CARD, DECK, LINE, LINES, SOFT, SPRING } from '../ui/motion.js'
 import Pills from '../ui/Pills.jsx'
+import Expected from './Expected.jsx'
 import MonthBars from './MonthBars.jsx'
 import RunningTotal from './RunningTotal.jsx'
 import Wheel from './Wheel.jsx'
@@ -18,15 +20,18 @@ const totalsOf = (summary) => Object.fromEntries(summary.categories.map(({ categ
 
 /**
  * Where the money of a month or a year went, by category and over time. What was invested was not spent, so it stands beside
- * the wheel. In a joint profile this is a report on everyone in it together or, with a person, on what is theirs.
+ * the wheel. What is still to come of the monthly expenses was not spent either, so it has a card of its own. In a joint profile
+ * this is a report on everyone in it together or, with a person, on what is theirs.
  */
 export default function Spending({
-  categories, shown, flow, labels, category, onCategory, people, person, onPerson, onMonth, onLedger, onAdd,
+  categories, shown, flow, monthly, labels, category, onCategory, people, person, onPerson, onMonth, onLedger, onAdd,
 }) {
   const { summary, previous, entries } = shown
   const now = useMemo(() => totalsOf(summary), [summary])
   const before = useMemo(() => totalsOf(previous), [previous])
   const details = useMemo(() => category && categoryOf(entries, category), [entries, category])
+  const coming = useMemo(() => comingIn(monthly, summary), [monthly, summary])
+  const comingOfIt = useMemo(() => comingIn(monthly.filter((item) => item.category === category), summary), [monthly, category, summary])
   const isSavings = category === SAVINGS
   const nothing = isSavings ? 'Nothing invested' : 'Nothing spent'
   const color = category ? lookOf(category).color : undefined
@@ -79,47 +84,51 @@ export default function Spending({
         </motion.button>
       </Card>
 
-      <Card className="months-card" aria-labelledby="months-heading">
-        {summary.month ? (
-          <DayByDay shown={shown} category={category} label={labels[category]} color={color} nothing={nothing} />
-        ) : (
-          <>
-            <h2 id="months-heading">{category ? `${labels[category]}, month by month` : 'Month by month'}</h2>
-            <MonthBars year={summary.year} months={details ? details.months : summary.months} color={color} nothing={nothing} onMonth={onMonth} />
-          </>
-        )}
-      </Card>
-
-      <Card className="details-card" flat aria-label="Categories">
-        <AnimatePresence mode="wait" initial={false}>
-          {category ? (
-            <CategoryDetails
-              key={category}
-              category={category}
-              label={labels[category]}
-              total={isSavings ? summary.invested : now[category] ?? 0}
-              before={isSavings ? previous.invested : before[category] ?? 0}
-              whole={isSavings ? flow.cameIn : summary.total}
-              details={details}
-              period={summary}
-              previous={previous}
-              onBack={() => onCategory(null)}
-              onLedger={() => onLedger({ category, by: person })}
-            />
+      <div className="wheel-side">
+        <Expected coming={coming} period={summary} spent={summary.total} />
+        <Card className="months-card" aria-labelledby="months-heading">
+          {summary.month ? (
+            <DayByDay shown={shown} category={category} label={labels[category]} color={color} nothing={nothing} />
           ) : (
-            <Ranking
-              key="all"
-              summary={summary}
-              previous={previous}
-              before={before}
-              cameIn={flow.cameIn}
-              labels={labels}
-              onCategory={onCategory}
-              onAdd={onAdd}
-            />
+            <>
+              <h2 id="months-heading">{category ? `${labels[category]}, month by month` : 'Month by month'}</h2>
+              <MonthBars year={summary.year} months={details ? details.months : summary.months} color={color} nothing={nothing} onMonth={onMonth} />
+            </>
           )}
-        </AnimatePresence>
-      </Card>
+        </Card>
+
+        <Card className="details-card" flat aria-label="Categories">
+          <AnimatePresence mode="wait" initial={false}>
+            {category ? (
+              <CategoryDetails
+                key={category}
+                category={category}
+                label={labels[category]}
+                total={isSavings ? summary.invested : now[category] ?? 0}
+                before={isSavings ? previous.invested : before[category] ?? 0}
+                whole={isSavings ? flow.cameIn : summary.total}
+                details={details}
+                coming={comingOfIt}
+                period={summary}
+                previous={previous}
+                onBack={() => onCategory(null)}
+                onLedger={() => onLedger({ category, by: person })}
+              />
+            ) : (
+              <Ranking
+                key="all"
+                summary={summary}
+                previous={previous}
+                before={before}
+                cameIn={flow.cameIn}
+                labels={labels}
+                onCategory={onCategory}
+                onAdd={onAdd}
+              />
+            )}
+          </AnimatePresence>
+        </Card>
+      </div>
     </motion.div>
   )
 }
@@ -210,7 +219,7 @@ function Ranking({ summary, previous, before, cameIn, labels, onCategory, onAdd 
   )
 }
 
-function CategoryDetails({ category, label, total, before, whole, details, period, previous, onBack, onLedger }) {
+function CategoryDetails({ category, label, total, before, whole, details, coming, period, previous, onBack, onLedger }) {
   const { count, largest, takenOut } = details
   const isSavings = category === SAVINGS
   return (
@@ -240,6 +249,7 @@ function CategoryDetails({ category, label, total, before, whole, details, perio
         {count > 0 && <Fact name="On average">{money(Math.round((total + takenOut) / count))}</Fact>}
         {largest && <Fact name="Largest">{money(largest.amount)}<small>{largest.description && `${largest.description}, `}{shortDate(largest)}</small></Fact>}
         {takenOut > 0 && <Fact name="Taken out again">{money(takenOut)}</Fact>}
+        {coming.open > 0 && <Fact name={nameOfOpen(coming, period)}>{money(coming.open)}</Fact>}
         <Fact name={`All of ${nameOf(previous)}`}>{money(before)}</Fact>
       </dl>
       {(count > 0 || takenOut > 0) && (

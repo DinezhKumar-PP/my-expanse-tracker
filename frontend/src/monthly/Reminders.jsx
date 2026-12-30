@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { sumOf } from '../insights.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
-import { SOFT, SPRING } from '../ui/motion.js'
+import { Fold } from '../ui/Folding.jsx'
+import { SPRING } from '../ui/motion.js'
 import Reminder from './Reminder.jsx'
 import './monthly.css'
 
@@ -13,17 +14,8 @@ const AT_FIRST = 3 // more of them would push everything else off a phone's scre
 export default function Reminders({ payments, labels, withNames, onPay, onAdjust, onAllMonths }) {
   const [showsAll, setShowsAll] = useState(false)
   const isAhead = payments.some(({ state }) => state === 'ahead')
-  const isEmpty = payments.length === 0
-
-  // The card is always there, because it only comes into view together with all the others
   return (
-    <motion.div
-      className="folding reminders-fold"
-      inert={isEmpty}
-      initial={false}
-      animate={{ height: isEmpty ? 0 : 'auto', opacity: isEmpty ? 0 : 1 }}
-      transition={SOFT}
-    >
+    <Fold isOpen={payments.length > 0} className="reminders-fold">
       <Card className="reminders" flat aria-labelledby="reminders-heading">
         <div className="reminders-head">
           <h2 id="reminders-heading">{isAhead ? 'Estimated payments' : 'Still to pay'}</h2>
@@ -58,6 +50,6 @@ export default function Reminders({ payments, labels, withNames, onPay, onAdjust
           </button>
         )}
       </Card>
-    </motion.div>
+    </Fold>
   )
 }

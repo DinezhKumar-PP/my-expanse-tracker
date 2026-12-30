@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import { periodOf } from '../monthly.js'
+import { nameOfOpen, periodOf } from '../monthly.js'
 import { nameOf, timeOf } from '../period.js'
 import Counter from '../ui/Counter.jsx'
 import Folding from '../ui/Folding.jsx'
@@ -12,13 +12,14 @@ import './monthly.css'
  * what they are going to cost in the month or the year on screen. `coming` is from comingIn, and atFirst says how many of them
  * there is room for.
  */
-export default function Coming({ coming: { next, month, soon, open, paid }, period, labels, withNames, atFirst, onPay, onAdjust }) {
+export default function Coming({ coming, period, labels, withNames, atFirst, onPay, onAdjust }) {
   const [showsAll, setShowsAll] = useState(false)
+  const { next, month, soon, open, paid } = coming
   const words = timeOf(period) === 'ahead' && paid === 0 ? 'Estimated for' : 'Still to pay for'
   const sums = [
     paid > 0 && ['paid', `Paid for ${nameOf(period)}`, paid],
     soon > 0 && soon < open && ['soon', `${words} ${nameOf(periodOf(month))}`, soon],
-    ['open', `${words} ${nameOf(period)}`, open],
+    ['open', nameOfOpen(coming, period), open],
   ].filter(Boolean)
 
   // Another month has a list of its own, so that they only fold when something is paid

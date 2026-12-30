@@ -223,11 +223,13 @@ test('the report on one person only counts what is theirs', () => {
       ravi(expense('2024-03-01', 300)), asha(expense('2024-03-02', 99.5, 'Vegetables', 'GROCERIES')), ravi(investment('2024-03-03', 250)),
     ],
     entriesBefore: [ravi(expense('2023-02-01', 80)), asha(expense('2023-02-01', 1000))],
+    monthly: [asha({ id: 1 }), ravi({ id: 2 })],
   }
 
   const report = dataOf(data, 'ravi')
   assert.deepEqual(report.categories, ['kept as it is'])
   assert.deepEqual(report.entries.map(({ amount }) => amount), [400, 300, 250])
+  assert.deepEqual(report.monthly.map(({ id }) => id), [2])
   assert.deepEqual(report.summary, {
     year: 2024, total: 700, invested: 250, count: 2, previousTotal: 80, openingBalance: 0, openingInvested: 0,
     categories: [{ category: 'GROCERIES', total: 400 }, { category: 'HOUSING', total: 300 }],
@@ -252,6 +254,7 @@ test('the report on one person compares a year that still goes on with the same 
     summary: { year },
     entries: [mine(today(), 10)],
     entriesBefore: [mine(`${year - 1}-01-01`, 5), mine(`${year - 1}-12-31`, 7)],
+    monthly: [],
   }, 'asha')
   assert.equal(report.summary.previousTotal, today().endsWith('12-31') ? 12 : 5)
   assert.equal(report.previous.total, 12)

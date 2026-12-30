@@ -168,9 +168,10 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
   const flow = useMemo(() => shown && periodFlow(shown), [shown])
   const reader = people?.includes(person) ? person : null
   const report = useMemo(() => {
-    if (!data || !reader) return { shown, flow }
-    const part = partOf(dataOf(data, reader), month)
-    return { shown: part, flow: periodFlow(part) }
+    if (!data || !reader) return { shown, flow, monthly: data?.monthly }
+    const own = dataOf(data, reader)
+    const part = partOf(own, month)
+    return { shown: part, flow: periodFlow(part), monthly: own.monthly }
   }, [data, month, reader, shown, flow])
 
   const reload = () => setReloads((count) => count + 1)
@@ -525,6 +526,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               categories={data.categories}
               shown={report.shown}
               flow={report.flow}
+              monthly={report.monthly}
               labels={labels}
               category={category}
               onCategory={setCategory}

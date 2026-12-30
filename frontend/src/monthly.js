@@ -4,7 +4,7 @@
 import { addDays, addMonths } from './calendar.js'
 import { daysInMonth, shortDate, today, yearOf } from './format.js'
 import { sumOf } from './insights.js'
-import { fullNameOf, timeOf } from './period.js'
+import { fullNameOf, nameOf, timeOf } from './period.js'
 
 const DAYS_BEFORE = 3 // when the first notification comes, see ReminderService in the backend
 
@@ -83,8 +83,9 @@ export function remindersFor(items, period) {
 
 /**
  * What comes back every month within a month or a year. next has the first payment of each that is not paid yet, the earliest
- * first. The others are sums: what is paid, what is still open and, of that, what is due soon. That is in `month`, the current
- * one or, in a year ahead, the first with something to pay.
+ * first. paid, open and soon are sums: what is paid, what is still open and, of that, what is due soon. That is in `month`, the
+ * current one or, in a year ahead, the first with something to pay. hasEstimates says whether some of what is open is for a
+ * month that is still ahead.
  */
 export function comingIn(items, period) {
   const payments = paymentsFrom(items, ...endsOf(period))
@@ -97,7 +98,14 @@ export function comingIn(items, period) {
     paid: sum(payments.filter(({ state }) => state === 'paid')),
     open: sum(open),
     soon: sum(open.filter((payment) => payment.month === month)),
+    hasEstimates: open.some(({ state }) => state === 'ahead'),
   }
+}
+
+/** What the open sum of comingIn is called: "Estimated for 2027", or "Still to pay for May" once none of it is ahead. */
+export function nameOfOpen({ paid, hasEstimates }, period) {
+  if (!hasEstimates) return `Still to pay for ${nameOf(period)}`
+  return `Estimated for ${paid > 0 ? 'the rest of ' : ''}${nameOf(period)}`
 }
 
 /** What has to be paid about now, whatever is on screen: all that is overdue, and what is due within the next days. */
