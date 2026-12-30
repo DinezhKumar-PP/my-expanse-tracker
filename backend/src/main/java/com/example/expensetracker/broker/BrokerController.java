@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.example.expensetracker.ApiErrors;
+import com.example.expensetracker.broker.BrokerMonths.MonthEnd;
 import com.example.expensetracker.profile.OpenProfile;
 import com.example.expensetracker.profile.ProfileService;
 import com.example.expensetracker.user.LoggedInUser;
@@ -56,9 +57,11 @@ class BrokerController {
     /**
      * Says whether there is a token or an API key, but never what they are. The amounts are the last known ones: null until a
      * token has worked, and as they were at readAt while the broker is silent or no longer accepts the token.
+     *
+     * @param months what was there at the end of each month in which it was read, the oldest first
      */
     record BrokerResponse(Broker code, String label, boolean connected, boolean hasKey, boolean silent, BigDecimal shares,
-            BigDecimal cash, Instant readAt) {
+            BigDecimal cash, Instant readAt, List<MonthEnd> months) {
     }
 
     /** What is there, and the token that showed it. */
@@ -67,6 +70,7 @@ class BrokerController {
 
     private final BrokerAccountRepository accounts;
     private final BrokerKeyRepository keys;
+    private final BrokerMonths months;
     private final ContributionRepository contributions;
     private final ProfileService profiles;
     private final Map<Broker, BrokerReader> readers = new EnumMap<>(Broker.class);
@@ -74,10 +78,12 @@ class BrokerController {
     private final TokenVault vault;
     private final Clock clock;
 
-    BrokerController(BrokerAccountRepository accounts, BrokerKeyRepository keys, ContributionRepository contributions,
-            ProfileService profiles, List<BrokerReader> readers, GrowwTokens growwTokens, TokenVault vault, Clock clock) {
+    BrokerController(BrokerAccountRepository accounts, BrokerKeyRepository keys, BrokerMonths months,
+            ContributionRepository contributions, ProfileService profiles, List<BrokerReader> readers, GrowwTokens growwTokens,
+            TokenVault vault, Clock clock) {
         this.accounts = accounts;
         this.keys = keys;
+        this.months = months;
         this.contributions = contributions;
         this.profiles = profiles;
         readers.forEach(reader -> this.readers.put(reader.broker(), reader));
@@ -99,7 +105,7 @@ class BrokerController {
         String token = cleaned(request.token(), "token", "a token");
         BrokerAccount account = accountAt(broker, user);
         try {
-            account.setMoney(readers.get(broker).read(token), clock.instant());
+            takeOver(account, readers.get(broker).read(token));
         }
         catch (TokenRefusedException e) {
             throw ApiErrors.forField(HttpStatus.BAD_REQUEST, "token", broker == Broker.GROWW
@@ -167,7 +173,7 @@ class BrokerController {
         }
         if (reading != null) {
             account.setLockedToken(reading.lockedToken());
-            account.setMoney(reading.money(), clock.instant());
+            takeOver(account, reading.money());
             account = accounts.save(account);
             tellTheOthers(user);
         }
@@ -176,6 +182,11 @@ class BrokerController {
             account = accounts.save(account);
         }
         return response(account, user, reading != null, false);
+    }
+
+    private void takeOver(BrokerAccount account, Money money) {
+        months.keepEnded(account);
+        account.setMoney(money, clock.instant());
     }
 
     /** Null without a token, or if the broker refuses it. */
@@ -207,11 +218,12 @@ class BrokerController {
         }
     }
 
-    /** Forgets the token, the API key and the amounts. */
+    /** Forgets the token, the API key and the amounts, those of earlier months too. */
     @DeleteMapping("/{broker}")
     BrokerResponse remove(@PathVariable Broker broker, @AuthenticationPrincipal LoggedInUser user) {
         accounts.findByUserIdAndBroker(user.getId(), broker).ifPresent(accounts::delete);
         keys.findByUserIdAndBroker(user.getId(), broker).ifPresent(keys::delete);
+        months.forget(user.getId(), broker);
         tellTheOthers(user);
         return response(accountAt(broker, user), user);
     }
@@ -229,7 +241,7 @@ class BrokerController {
     private BrokerResponse response(BrokerAccount account, LoggedInUser user, boolean connected, boolean silent) {
         Broker broker = account.getBroker();
         return new BrokerResponse(broker, broker.getLabel(), connected, hasKey(broker, user), silent, account.getShares(),
-            account.getCash(), account.getReadAt());
+            account.getCash(), account.getReadAt(), months.of(account));
     }
 
     private boolean hasKey(Broker broker, LoggedInUser user) {

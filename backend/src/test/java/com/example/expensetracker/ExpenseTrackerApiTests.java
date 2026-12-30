@@ -619,6 +619,42 @@ class ExpenseTrackerApiTests {
     }
 
     @Test
+    void whatWasAtABrokerWhenAMonthEndedIsKept() throws InterruptedException {
+        Browser browser = loggedInBrowser();
+        assertThat(monthEnds(browser.get("/api/brokers").body().get(2))).isEmpty();
+        assertThat(monthEnds(browser.connect("DHAN", BROKERS.newToken()).body())).containsExactly("2026-03 2901.50 + 24287.03");
+        String march = "2026-03 3100.50 + 24287.03";
+        now = Instant.parse("2026-03-31T20:00:00Z");
+        BROKERS.priceOfReliance = "1500";
+        assertThat(monthEnds(readDhan(browser))).containsExactly(march); // what was read last
+
+        now = Instant.parse("2026-05-01T06:00:00Z"); // nobody looked in April
+        BROKERS.priceOfReliance = "1600";
+        BROKERS.down = true;
+        assertThat(monthEnds(readDhan(browser))).containsExactly(march);
+        BROKERS.down = false;
+        String may = "2026-05 3300.50 + 24287.03";
+        assertThat(atTheSameMoment(4, () -> browser.send("POST", "/api/brokers/DHAN/read", null)))
+            .extracting(Response::status).containsOnly(200);
+        assertThat(monthEnds(browser.get("/api/brokers").body().get(2))).containsExactly(march, may);
+        assertThat(monthEnds(browser.connect("DHAN", BROKERS.newToken()).body())).containsExactly(march, may);
+
+        assertThat(monthEnds(browser.send("DELETE", "/api/brokers/DHAN", null).body())).isEmpty();
+        assertThat(monthEnds(browser.connect("DHAN", BROKERS.newToken()).body())).containsExactly(may); // all else is forgotten
+    }
+
+    private static JsonNode readDhan(Browser browser) {
+        return browser.send("POST", "/api/brokers/DHAN/read", null).body();
+    }
+
+    /** What was there at the end of each month, such as "2026-03 2901.50 + 24287.03". */
+    private static List<String> monthEnds(JsonNode broker) {
+        return broker.get("months").valueStream()
+            .map(end -> end.get("month").asString() + " " + inRupees(end.get("shares")) + " + " + inRupees(end.get("cash")))
+            .toList();
+    }
+
+    @Test
     void anApiKeyLeavesTokensForOtherPrograms() {
         Browser owner = loggedInBrowser();
         int before = BROKERS.tokenRequests.get();
@@ -743,6 +779,37 @@ class ExpenseTrackerApiTests {
 
         asha.send("DELETE", "/api/brokers/DHAN", null);
         assertThat(added(ravi.get("/api/contributions"))).containsExactly("asha: ");
+    }
+
+    @Test
+    void theOthersInAJointProfileSeeEarlierMonthsOnlySinceItWasAdded() {
+        Browser asha = loggedInBrowser("asha");
+        Browser ravi = loggedInBrowser("ravi");
+        asha.connect("INDMONEY", BROKERS.newToken());
+        asha.connect("DHAN", BROKERS.newToken());
+        asha.createProfile("Home");
+        asha.invite(ravi.username);
+        ravi.send("POST", "/api/profiles/" + asha.profile + "/join", null);
+        ravi.open("Home");
+
+        now = Instant.parse("2026-05-20T06:00:00Z");
+        BROKERS.priceOfReliance = "1500";
+        readDhan(asha);
+        asha.addMine();
+        now = Instant.parse("2026-07-02T06:00:00Z");
+        BROKERS.priceOfReliance = "1600";
+        readDhan(asha);
+        assertThat(monthEnds(asha.get("/api/brokers").body().get(2))).hasSize(3);
+        JsonNode added = ravi.get("/api/contributions").body().get("added").get(0);
+        assertThat(added.get("since").asString()).isEqualTo("2026-05");
+        assertThat(monthEnds(added.get("brokers").get(0))).containsExactly("2026-05 5223.00 + 2983.47"); // known since March
+        assertThat(monthEnds(added.get("brokers").get(1)))
+            .containsExactly("2026-05 3100.50 + 24287.03", "2026-07 3300.50 + 24287.03");
+
+        asha.takeMineOut();
+        added = asha.addMine().body().get("added").get(0);
+        assertThat(added.get("since").asString()).isEqualTo("2026-07");
+        assertThat(monthEnds(added.get("brokers").get(1))).containsExactly("2026-07 3300.50 + 24287.03");
     }
 
     @Test

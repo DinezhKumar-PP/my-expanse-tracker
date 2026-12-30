@@ -146,11 +146,15 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
     const [next, withEntries] = [thisYear() + 1, (data?.years ?? []).map((item) => item.year)]
     return data && areIn(data.monthly, next) ? [...withEntries, next] : withEntries
   }, [data])
+  const mine = useMemo(
+    () => ({ username: user.username, brokers: brokers.list, areSamples: brokers.areSamples }),
+    [user, brokers.list, brokers.areSamples],
+  )
   // Nobody's brokers count in a joint profile before they were added to it, because the others see how much is there
-  const together = useMemo(() => {
-    const mine = { username: user.username, brokers: brokers.list, areSamples: brokers.areSamples }
-    return joint ? togetherOf(profile, data.contributions, mine, thisYear()) : undefined
-  }, [joint, profile, data, user, brokers.list, brokers.areSamples])
+  const together = useMemo(
+    () => (joint ? togetherOf(profile, data.contributions, mine, thisYear()) : undefined),
+    [joint, profile, data, mine],
+  )
   const portfolio = useMemo(() => data && portfolioOf(data, brokers.list ?? [], now(), together), [data, brokers.list, together])
   const pastTargets = useMemo(() => data && pastTargetsOf(data), [data])
   const paid = useMemo(() => data && paidMonths(data.monthly), [data])
@@ -496,6 +500,7 @@ export default function Dashboard({ user, androidApp, onLoggedOut, onSessionEnde
               onSpending={openSpending}
               onLedger={openLedger}
               brokers={brokers}
+              mine={mine}
               onRefresh={() => brokers.ask()}
               onConnect={() => setOptions('investments')}
               together={together}

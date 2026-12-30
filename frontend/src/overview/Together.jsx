@@ -1,13 +1,12 @@
 import { useId, useRef, useState } from 'react'
 import { canBeRead, isInUse, lagOf, totalOf } from '../brokers.js'
-import { putInTogether } from '../contributions.js'
 import { isFromToday, money, shortMoney, timeOrDay } from '../format.js'
 import { sumOf } from '../insights.js'
 import { membersOf } from '../profiles.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
-import { Details, Nothing, PutAway, Refresh } from './Invested.jsx'
+import { Details, Nothing, Refresh } from './Invested.jsx'
 import Vials, { Parts } from './Vials.jsx'
 
 /**
@@ -29,12 +28,6 @@ export default function Together(props) {
       <AddMine {...props} />
     </Card>
   )
-}
-
-/** The same for a month or a year that is over, from the joint ledger. */
-export function PutAwayTogether({ profile, data, period }) {
-  const { people, lately } = putInTogether(profile, data, period)
-  return <PutAway lately={lately} people={people} />
 }
 
 /** Reads one's own brokers again. The others do that on their own pages. */

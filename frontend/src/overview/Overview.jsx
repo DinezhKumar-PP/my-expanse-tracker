@@ -1,17 +1,18 @@
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
-import { climbOf, investedLately, keptSoFar, monthFlows, sumOf, usualMonth } from '../insights.js'
+import { climbOf, keptSoFar, monthFlows, sumOf, usualMonth } from '../insights.js'
+import { investedThen } from '../investments.js'
 import { timeOf } from '../period.js'
 import { awaitedIn, isJoint, peopleOf } from '../profiles.js'
 import { DECK } from '../ui/motion.js'
 import Climb from './Climb.jsx'
 import DayStrip from './DayStrip.jsx'
-import AtBrokers, { PutAway } from './Invested.jsx'
+import AtBrokers, { InvestedThen } from './Invested.jsx'
 import KeptRing from './KeptRing.jsx'
 import MonthDial from './MonthDial.jsx'
 import Recent from './Recent.jsx'
 import SpentGlass from './SpentGlass.jsx'
-import Together, { PutAwayTogether } from './Together.jsx'
+import Together from './Together.jsx'
 import WhoSpent from './WhoSpent.jsx'
 import './overview.css'
 
@@ -21,7 +22,7 @@ import './overview.css'
  */
 export default function Overview({
   data, shown, flow, labels, isPayment, onMonth, onAdd, onEdit, onDelete, onPay, onAdjust, onAllMonths, onSpending, onLedger, brokers,
-  onRefresh, onConnect, together, onShare, profile, isAlone, onPeople, children,
+  mine, onRefresh, onConnect, together, onShare, profile, isAlone, onPeople, children,
 }) {
   const { summary, entries } = shown
   const time = timeOf(summary)
@@ -49,22 +50,20 @@ export default function Overview({
           withInvestments={summary.openingInvested + summary.invested !== 0}
           onOpenLedger={() => onLedger({})}
         />
-        {time === 'now'
-          ? joint
-            ? <Together profile={profile} together={together} brokers={brokers} onRefresh={onRefresh} onConnect={onConnect} onShare={onShare} />
-            : brokers.list && (
-              <AtBrokers
-                brokers={brokers.list}
-                areSamples={brokers.areSamples}
-                asking={brokers.asking}
-                onRefresh={onRefresh}
-                onApprove={brokers.askOnReturn}
-                onConnect={onConnect}
-              />
-            )
-          : joint
-            ? <PutAwayTogether profile={profile} data={data} period={summary} />
-            : <PutAway lately={investedLately(data, summary)} />}
+        {time === 'now' && joint && (
+          <Together profile={profile} together={together} brokers={brokers} onRefresh={onRefresh} onConnect={onConnect} onShare={onShare} />
+        )}
+        {time === 'now' && !joint && brokers.list && (
+          <AtBrokers
+            brokers={brokers.list}
+            areSamples={brokers.areSamples}
+            asking={brokers.asking}
+            onRefresh={onRefresh}
+            onApprove={brokers.askOnReturn}
+            onConnect={onConnect}
+          />
+        )}
+        {time !== 'now' && (joint || brokers.list) && <InvestedThen {...investedThen(profile, data, mine, summary)} />}
         {joint && (
           <WhoSpent
             profile={profile}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { putInTogether, togetherOf } from './contributions.js'
+import { togetherOf } from './contributions.js'
 import { colorOf } from './profiles.js'
 
 const member = (username, joined = true) => ({ username, joined })
@@ -71,22 +71,4 @@ test('people have different colours, the same ones for everybody', () => {
   const colors = ['asha', 'ravi', 'mira', 'tara'].map((name) => colorOf(HOME, name))
   assert.equal(new Set(colors).size, 4)
   assert.equal(colorOf(HOME, 'uma'), colorOf(HOME, 'tara')) // both are not in it
-})
-
-test('months and years that are over show what each person put in', () => {
-  const entry = (by, date, amount, type = 'investment') => ({ by, date, amount, type })
-  const data = {
-    years: [{ year: 2025, invested: 5000 }, { year: 2026, invested: 500.5 }],
-    contributions: { added: [], ledger: LEDGER },
-    entriesBefore: [entry('asha', '2025-12-05', 4000), entry('ravi', '2025-12-06', 1000)],
-    entries: [entry('ravi', '2026-01-02', 600.5), entry('ravi', '2026-02-02', 100, 'withdrawal'), entry('asha', '2026-02-02', 9, 'expense')],
-  }
-  const months = putInTogether(HOME, data, { year: 2026, month: 2 })
-  assert.deepEqual(months.lately.map(({ month, invested, amounts }) => [month, invested, amounts]),
-    [[12, 5000, [4000, 1000]], [1, 600.5, [0, 600.5]], [2, -100, [0, -100]]])
-  assert.deepEqual(sums(months), [['asha', 0], ['ravi', -100]])
-
-  const years = putInTogether(HOME, data, { year: 2026, month: null })
-  assert.deepEqual(years.lately.map(({ year, invested, amounts }) => [year, invested, amounts]),
-    [[2024, 0, [0, 0]], [2025, 5000, [4000, 1000]], [2026, 500.5, [0, 500.5]]])
 })

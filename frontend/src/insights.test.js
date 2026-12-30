@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { addDays } from './calendar.js'
 import { dateOfDay, dayOfYear, daysIn, daysInMonth, thisYear, today, weekday } from './format.js'
 import {
-  brightness, cashToday, categoryOf, climbOf, dataOf, dayFlows, flowOf, glassOf, investedLately, investedPart, keptShare, keptSoFar,
+  brightness, cashToday, categoryOf, climbOf, dataOf, dayFlows, flowOf, glassOf, investedPart, keptShare, keptSoFar,
   monthFlows, monthOfYear, nextRoundSum, pastYears, periodFlow, resultOf, runningTotals, spentBy, sumOf, usualMonth,
 } from './insights.js'
 
@@ -159,15 +159,6 @@ test('a month that still goes on is compared with as many days of the month befo
   assert.deepEqual([4, 5, 14, 15, 31].map((day) => monthOfYear(YEARS, 2, day).summary.previousTotal), [0, 300.1, 300.1, 350.3, 350.3])
   assert.equal(monthOfYear(YEARS, 1, 10).summary.previousTotal, 25.5)
   assert.equal(monthOfYear(YEARS, 1, 10).previous.total, 125.5) // which is the whole month all the same
-})
-
-test('money that was put away is known for the latest three months or years', () => {
-  const years = [{ year: 2024, invested: 7 }, { year: 2026, invested: 139.6 }]
-  const amounts = (period) => investedLately({ ...YEARS, years }, period).map(({ year, month, invested }) => [year, month, invested])
-  assert.deepEqual(amounts({ year: 2026, month: 1 }), [[2025, 11, 30], [2025, 12, 10], [2026, 1, 200]])
-  assert.deepEqual(amounts({ year: 2026, month: 2 }), [[2025, 12, 10], [2026, 1, 200], [2026, 2, -60.4]])
-  assert.deepEqual(amounts({ year: 2026, month: 12 }), [[2026, 10, 0], [2026, 11, 0], [2026, 12, 0]])
-  assert.deepEqual(amounts({ year: 2026 }), [[2024, undefined, 7], [2025, undefined, 0], [2026, undefined, 139.6]])
 })
 
 test('spending adds up from day to day', () => {

@@ -1,5 +1,7 @@
 package com.example.expensetracker.broker;
 
+import java.time.Instant;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -16,13 +18,15 @@ class Contribution {
     private Long id;
     private Long profileId;
     private Long userId;
+    private Instant createdAt; // the others see what was there from this month on
 
     protected Contribution() {
         // for JPA
     }
 
-    Contribution(Long profileId, Long userId) {
+    Contribution(Long profileId, Long userId, Instant createdAt) {
         this.profileId = profileId;
         this.userId = userId;
+        this.createdAt = createdAt;
     }
 }

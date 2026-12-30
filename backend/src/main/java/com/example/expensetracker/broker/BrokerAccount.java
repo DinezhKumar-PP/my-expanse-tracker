@@ -49,6 +49,10 @@ class BrokerAccount {
         this.readAt = readAt;
     }
 
+    Long getUserId() {
+        return userId;
+    }
+
     Broker getBroker() {
         return broker;
     }

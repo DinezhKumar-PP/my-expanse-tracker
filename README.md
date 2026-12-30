@@ -264,6 +264,8 @@ private.
   which broker, but never your tokens. The three dots beside your name have **Take mine out**.
 - As long as you have not added any, you count with what you put into savings and investments according to this ledger.
   Nobody counts with both, because most of what goes to a broker is written down as well.
+- Months and years that are over show what you had together at their end. Yours is in there from the month on in which you
+  added it. What you had before that, the others don't see.
 - There is room for 10 people in a joint profile, and you can make 10 of them.
 
 The demo account keeps one, **Home**, together with the sample user `priya.demo`.
@@ -283,6 +285,10 @@ the overview, each time you open the page or press **Refresh**.
   the balance it calls available. Mutual funds and US stocks are not counted. Shares you buy today are listed by the
   brokers from the next day, and a share without a price counts at what you paid for it.
 - These are investments, not income or spending: the ledger and what you kept stay as they are.
+- The card **Investments** shows what is there today. For any other month or year it shows what there was at its end, next to
+  the two before it. Brokers only tell what is there now, so the app keeps the last amount it read in each month. For the time
+  before you connected a broker, it is what you had put into savings and investments according to your ledger. A month that is
+  still ahead starts with what you have today, in a paler test tube.
 - Nobody else sees any of it, unless you add it to a [joint profile](#joint-profiles).
 - When a broker does not answer, or its token has expired, the last known amount stays and counts as before, with the time
   it is from. The page tries again by itself, first after 20 seconds and then with longer and longer pauses.

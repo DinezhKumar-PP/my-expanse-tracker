@@ -133,19 +133,6 @@ export const spentBy = (entries, people) => people
   .map((name) => ({ name, spent: flowOf(entries.filter(({ by }) => by === name)).spent }))
   .sort((a, b) => b.spent - a.spent)
 
-/** What was invested in a year and the two years before it, or in a month and the two before that. The latest is last. */
-export function investedLately({ years, entries, entriesBefore }, { year, month }) {
-  if (!month) {
-    return [year - 2, year - 1, year].map((number) => ({
-      year: number, invested: years.find((item) => item.year === number)?.invested ?? 0,
-    }))
-  }
-  const months = [...monthFlows(entriesBefore), ...monthFlows(entries)]
-  return [month + 9, month + 10, month + 11].map((index) => ({
-    year: index < 12 ? year - 1 : year, month: (index % 12) + 1, invested: months[index].invested,
-  }))
-}
-
 /** 0.31 when ₹31 of every ₹100 that came in was kept. Below zero when more was spent, null without income. */
 export function keptShare({ cameIn, kept }) {
   return cameIn > 0 ? kept / cameIn : null

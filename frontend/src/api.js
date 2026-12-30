@@ -67,9 +67,10 @@ export const yearSummary = (profile, year) => request('GET', within(profile, `/y
 /** What was there before the first entry. The years tell it as their startingBalance, and count it in their openingBalance. */
 export const setOpeningBalance = (profile, amount) => request('PUT', within(profile, '/opening-balance'), { amount })
 
-// The money at each broker: { code, label, connected, hasKey, silent, shares, cash, readAt }. The last three are null until a
-// token has worked. When it stops working, or while the broker is silent because it does not answer, they are the last known
-// ones. With an API key the backend gets each day's token itself, once the day's access has been approved at the broker.
+// The money at each broker: { code, label, connected, hasKey, silent, shares, cash, readAt, months }. shares, cash and readAt are
+// null until a token has worked. When it stops working, or while the broker is silent because it does not answer, they are the last
+// known ones. With an API key the backend gets each day's token itself, once the day's access has been approved at the broker.
+// months: [{ month: "2026-12", shares, cash }], what was there at the end of each month in which it was read, the oldest first.
 // Every call answers with the broker as it is afterwards.
 export const brokers = () => request('GET', '/brokers')
 export const connectBroker = (code, token) => request('PUT', `/brokers/${code}/token`, { token })
@@ -78,9 +79,10 @@ export const readBroker = (code) => request('POST', `/brokers/${code}/read`)
 export const removeBroker = (code) => request('DELETE', `/brokers/${code}`)
 
 // What everyone in a joint profile has invested. Every call answers with { added, ledger } as they are afterwards.
-// added: [{ username, brokers: [{ code, label, shares, cash, readAt }] }], only those who added the money at their brokers, which
-// everyone can do for nobody but themselves. ledger: [{ by, year, invested }], what each person put into savings and investments
-// in the joint ledger, less what they took out again
+// added: [{ username, since, brokers: [{ code, label, shares, cash, readAt, months }] }], only those who added the money at their
+// brokers, which everyone can do for nobody but themselves. since is the month in which they did, such as "2026-12", and the
+// months begin with it. ledger: [{ by, year, invested }], what each person put into savings and investments in the joint ledger,
+// less what they took out again
 export const contributions = (profile) => request('GET', within(profile, '/contributions'))
 export const addMyBrokers = (profile) => request('PUT', within(profile, '/contributions/mine'))
 export const takeMyBrokersOut = (profile) => request('DELETE', within(profile, '/contributions/mine'))

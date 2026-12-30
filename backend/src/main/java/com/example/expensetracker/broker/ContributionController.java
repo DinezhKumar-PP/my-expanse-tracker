@@ -1,12 +1,13 @@
 package com.example.expensetracker.broker;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
-import java.util.LinkedHashMap;
+import java.time.YearMonth;
 import java.util.List;
-import java.util.stream.Collectors;
 
-import com.example.expensetracker.broker.ContributionRepository.Line;
+import com.example.expensetracker.broker.BrokerMonths.MonthEnd;
+import com.example.expensetracker.broker.ContributionRepository.Person;
 import com.example.expensetracker.expense.ExpenseRepository;
 import com.example.expensetracker.expense.ExpenseRepository.YearInvested;
 import com.example.expensetracker.profile.OpenProfile;
@@ -29,10 +30,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/contributions")
 class ContributionController {
 
-    record AtBroker(Broker code, String label, BigDecimal shares, BigDecimal cash, Instant readAt) {
+    /** @param months what was there at the end of each month in which it was read, from the month on in which it was added */
+    record AtBroker(Broker code, String label, BigDecimal shares, BigDecimal cash, Instant readAt, List<MonthEnd> months) {
     }
 
-    record Added(String username, List<AtBroker> brokers) {
+    /** @param since the month in which they added it. What they had before is nobody else's business. */
+    record Added(String username, YearMonth since, List<AtBroker> brokers) {
     }
 
     /**
@@ -43,25 +46,26 @@ class ContributionController {
     }
 
     private final ContributionRepository contributions;
+    private final BrokerAccountRepository accounts;
+    private final BrokerMonths months;
     private final ExpenseRepository expenses;
     private final ProfileService profiles;
+    private final Clock clock;
 
-    ContributionController(ContributionRepository contributions, ExpenseRepository expenses, ProfileService profiles) {
+    ContributionController(ContributionRepository contributions, BrokerAccountRepository accounts, BrokerMonths months,
+            ExpenseRepository expenses, ProfileService profiles, Clock clock) {
         this.contributions = contributions;
+        this.accounts = accounts;
+        this.months = months;
         this.expenses = expenses;
         this.profiles = profiles;
+        this.clock = clock;
     }
 
     @GetMapping
     Contributions list(OpenProfile profile) {
         requireJoint(profile);
-        List<Added> added = contributions.linesOf(profile.id()).stream()
-            .collect(Collectors.groupingBy(Line::username, LinkedHashMap::new,
-                Collectors.filtering(line -> line.broker() != null,
-                    Collectors.mapping(ContributionController::atBroker, Collectors.toList()))))
-            .entrySet().stream()
-            .map(person -> new Added(person.getKey(), person.getValue()))
-            .toList();
+        List<Added> added = contributions.peopleIn(profile.id()).stream().map(this::addedBy).toList();
         return new Contributions(added, expenses.investedByYear(profile.id()));
     }
 
@@ -70,7 +74,7 @@ class ContributionController {
         requireJoint(profile);
         if (contributions.findByProfileIdAndUserId(profile.id(), profile.userId()).isEmpty()) {
             try {
-                contributions.save(new Contribution(profile.id(), profile.userId()));
+                contributions.save(new Contribution(profile.id(), profile.userId(), clock.instant()));
                 profiles.changed(profile);
             }
             catch (DataIntegrityViolationException e) {
@@ -89,8 +93,13 @@ class ContributionController {
         return list(profile);
     }
 
-    private static AtBroker atBroker(Line line) {
-        return new AtBroker(line.broker(), line.broker().getLabel(), line.shares(), line.cash(), line.readAt());
+    private Added addedBy(Person person) {
+        YearMonth since = months.monthOf(person.addedAt());
+        List<AtBroker> brokers = accounts.findByUserIdOrderById(person.userId()).stream()
+            .map(account -> new AtBroker(account.getBroker(), account.getBroker().getLabel(), account.getShares(), account.getCash(),
+                account.getReadAt(), months.of(account, since)))
+            .toList();
+        return new Added(person.username(), since, brokers);
     }
 
     /** In one's own ledger there is nobody else to show anything to. */

@@ -3,7 +3,7 @@
 // Never with both, because most of what goes to a broker is written down as well.
 
 import { SAMPLES, totalOf } from './brokers.js'
-import { investedLately, sumOf } from './insights.js'
+import { sumOf } from './insights.js'
 import { colorOf, membersOf } from './profiles.js'
 
 const LEDGER = { code: 'LEDGER', label: 'Ledger' } // the test tube for what is not at a broker
@@ -17,7 +17,7 @@ function samplesOf(index, amount) {
 }
 
 /** Those in the profile, and those who have left it but still have something in its ledger. */
-const everyoneIn = (profile, ledger) => [...new Set([...membersOf(profile), ...ledger.map(({ by }) => by)])]
+export const everyoneIn = (profile, ledger) => [...new Set([...membersOf(profile), ...ledger.map(({ by }) => by)])]
 
 /**
  * How it is today. contributions: what the backend knows, as api.js describes it, mine: { username, brokers, areSamples }, the
@@ -50,27 +50,4 @@ export function togetherOf(profile, { added, ledger }, { username, brokers, areS
   }))
   if (people.some(({ putIn }) => putIn !== 0)) places.push({ ...LEDGER, amounts: people.map(({ putIn }) => putIn || null) })
   return { people, places, total: sumOf(people.map(({ total }) => total)) }
-}
-
-/**
- * What everyone put in according to the ledger, in a year and the two years before it, or in a month and the two before that.
- * people: [{ name, color, isMe, total }], with what it was in the last of the three. lately: the same as investedLately gives, with
- * one amount for each of the people.
- */
-export function putInTogether(profile, data, period) {
-  const { ledger } = data.contributions
-  const isBy = (name) => ({ by }) => by === name
-  const members = membersOf(profile)
-  const each = everyoneIn(profile, ledger).map((name) => ({
-    name,
-    lately: investedLately({
-      years: ledger.filter(isBy(name)),
-      entries: data.entries.filter(isBy(name)),
-      entriesBefore: data.entriesBefore.filter(isBy(name)),
-    }, period).map(({ invested }) => invested),
-  })).filter(({ name, lately }) => members.includes(name) || lately.some((amount) => amount !== 0))
-  return {
-    people: each.map(({ name, lately }) => ({ name, color: colorOf(profile, name), total: lately.at(-1) })),
-    lately: investedLately(data, period).map((item, index) => ({ ...item, amounts: each.map(({ lately }) => lately[index]) })),
-  }
 }

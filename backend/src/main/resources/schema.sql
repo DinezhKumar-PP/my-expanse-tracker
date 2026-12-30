@@ -109,8 +109,8 @@ CREATE TABLE IF NOT EXISTS income (
     INDEX ix_income_profile_date (profile_id, received_on)
 );
 
--- Accounts at brokers, which are nobody else's business, so they belong to no profile. The table after the next one says who added
--- the amounts to one. The token is encrypted, and goes once the broker refuses it; the amounts stay as last read.
+-- Accounts at brokers, which are nobody else's business, so they belong to no profile. The table contributions says who added the
+-- amounts to one. The token is encrypted, and goes once the broker refuses it; the amounts stay as last read.
 CREATE TABLE IF NOT EXISTS broker_accounts (
     id           BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id      BIGINT         NOT NULL,
@@ -121,6 +121,19 @@ CREATE TABLE IF NOT EXISTS broker_accounts (
     read_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_broker_accounts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT uk_broker_accounts_broker UNIQUE (user_id, broker)
+);
+
+-- What was at a broker when a month ended. The latest amounts are in broker_accounts. Before a new month's first ones take their
+-- place, they are copied here.
+CREATE TABLE IF NOT EXISTS broker_months (
+    id         BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id    BIGINT         NOT NULL,
+    broker     VARCHAR(30)    NOT NULL,
+    read_month DATE           NOT NULL, -- its first day
+    shares     DECIMAL(14, 2) NOT NULL,
+    cash       DECIMAL(14, 2) NOT NULL,
+    CONSTRAINT fk_broker_months_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_broker_months_month UNIQUE (user_id, broker, read_month)
 );
 
 -- API keys and their secrets, which some brokers swap for a new token every day. Both are encrypted like the tokens.

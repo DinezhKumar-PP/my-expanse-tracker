@@ -1,7 +1,7 @@
 import { canBeRead, lagOf, lookOf, totalOf } from '../brokers.js'
-import { shortMoney, timeOrDay } from '../format.js'
+import { money, shortMoney, timeOrDay } from '../format.js'
 import { sumOf } from '../insights.js'
-import { fullNameOf, shortNameOf } from '../period.js'
+import { fullNameOf, nameOf, shortNameOf, timeOf } from '../period.js'
 import Card from '../ui/Card.jsx'
 import Counter from '../ui/Counter.jsx'
 import Icon from '../ui/Icon.jsx'
@@ -109,29 +109,37 @@ function Approval({ broker, onApprove }) {
 }
 
 /**
- * What was put into savings and investments in a month or a year that is not the current one. Brokers can only tell what is
- * there today, so this comes from the ledger. The last test tube is the one on screen, after the two before it. In a joint
- * profile, people: [{ name, color, total }], and each of the tubes has one amount for every one of them.
+ * What the investments came to at the end of a month or a year that is not the current one, as investedThen gives it. The last test
+ * tube is the one on screen, after the two before it. One that is still ahead is pale, because it only has what there is today.
  */
-export function PutAway({ lately, people }) {
-  const { invested, ...period } = lately.at(-1)
-  const words = invested === 0 ? 'Nothing was put in during' : invested > 0 ? 'Put in during' : 'Taken out in'
+export function InvestedThen({ lately, people }) {
   return (
     <Card className="invested" aria-labelledby="invested-heading">
       <h2 id="invested-heading">Investments</h2>
-      <p className="invested-total"><Counter value={Math.round(Math.abs(invested))} /></p>
-      <p className="note">{words} {fullNameOf(period)}</p>
-      {people && <Parts parts={people.map(({ name, color, total }) => ({ name, color, amount: total }))} />}
+      <p className="invested-total"><Counter value={Math.round(lately.at(-1).amount)} /></p>
+      <p className="note">{wordsFor(lately.map((item) => ({ ...item, amount: Math.round(item.amount) })))}</p>
+      {people && <Parts parts={people} />}
       <Vials
         items={lately.map((item) => ({
           id: shortNameOf(item),
           label: shortNameOf(item),
-          amount: item.invested,
+          amount: item.amount,
           parts: people
             ? people.map(({ name, color }, index) => ({ name, color, amount: item.amounts[index] }))
-            : [{ color: GREEN, amount: item.invested }],
+            : [{ color: GREEN, amount: item.amount }],
+          isOld: timeOf(item) === 'ahead',
         }))}
       />
     </Card>
   )
+}
+
+/** From when the total is, and how it compares with the one before. */
+function wordsFor([, before, { amount, ...period }]) {
+  const name = fullNameOf(period)
+  if (timeOf(period) === 'ahead') return `${amount === 0 ? 'Nothing yet' : 'What you have today'}. ${name} is still to come.`
+  if (amount === 0 && before.amount === 0) return `Nothing was invested by the end of ${name}`
+  const more = amount - before.amount
+  const compared = more === 0 ? 'as much as' : `${money(Math.abs(more))} ${more > 0 ? 'more' : 'less'} than`
+  return `At the end of ${name}, ${compared} in ${nameOf(before)}`
 }
